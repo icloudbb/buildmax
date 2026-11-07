@@ -1,8 +1,11 @@
 name: Release snapshot
 
+# The full 15-binary snapshot and the native archive checks run once per release
+# candidate -- release-prepare.yml dispatches this on release/next -- and on
+# demand. They used to run on every merge too; with the repository private, the
+# macOS leg alone bills ten times its minutes, and a merge that changes no
+# release input proves nothing new about the release.
 on:
-  push:
-    branches: [main]
   pull_request:
     paths:
       - '.goreleaser.yaml'
@@ -20,14 +23,15 @@ jobs:
   release-snapshot:
     name: Release snapshot
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       # A relevant pull request only needs to prove that the release
-      # configuration is valid. The full 15-binary snapshot remains a
-      # post-merge and manual check, where its runtime does not hold up review.
+      # configuration is valid. The full 15-binary snapshot is the candidate
+      # and manual check, where its runtime does not hold up review.
       - name: Check release configuration
         if: github.event_name == 'pull_request'
         uses: goreleaser/goreleaser-action@v7
@@ -89,6 +93,7 @@ jobs:
           - name: Windows
             os: windows-latest
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 

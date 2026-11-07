@@ -1,60 +1,37 @@
 # Runs the desktop UI's core (@smoke) browser cases through `wails dev`, so a
 # desktop change cannot break the app's boot into the real Wails bridge without a
-# CI signal. Only the @smoke subset runs here; the fuller suite is the on-demand
-# `./make e2e desktop-ui` run and the release matrix, kept out of every PR so the
-# gate stays fast.
+# CI signal before it ships. Only the @smoke subset runs here; the fuller suite is
+# the on-demand `./make e2e desktop-ui` run.
 #
-# It is intentionally not a required check: `wails dev` plus a browser is more
-# prone to environmental flake than a unit test, and a flaky required gate would
-# block every merge (the lesson deployment-smoke.yml records). Promote it once it
-# has proven stable.
+# It runs once per release candidate -- release-prepare.yml dispatches it on
+# release/next -- and on demand, not on every desktop pull request: it is macOS
+# only, macOS minutes bill at ten times the Linux rate against the private
+# repository's monthly allowance, and one run costs about thirty Linux minutes.
+# A pull request that changes the desktop app's boot or bridge should dispatch it
+# on its branch: `gh workflow run desktop-ui.yml --ref <branch>`.
 #
 # macOS only: `wails dev` builds and shows a native window, which works on a
 # macOS runner without the webkit apt packages and virtual display a Linux runner
 # would need for the same smoke.
 name: Desktop UI
 
-# The two path lists are duplicated rather than shared through a YAML anchor: the
-# Actions workflow parser does not resolve anchors, so one would silently leave a
-# trigger with no filter at all.
 on:
-  pull_request:
-    paths:
-      - 'desktop/**'
-      - 'gui/**'
-      - 'cmd/buildmax-desktop/**'
-      - 'internal/interface/desktop/**'
-      - 'tools/mk/desktop_ui.go'
-      - 'tools/mk/e2e.go'
-      - '.node-version'
-      - '.github/workflows/desktop-ui.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'desktop/**'
-      - 'gui/**'
-      - 'cmd/buildmax-desktop/**'
-      - 'internal/interface/desktop/**'
-      - 'tools/mk/desktop_ui.go'
-      - 'tools/mk/e2e.go'
-      - '.node-version'
-      - '.github/workflows/desktop-ui.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  # One group per pull request, one per commit on main. A superseded pull request
-  # run is worth cancelling; a run on main is not, for the reason
-  # desktop-package.yml records.
-  group: desktop-ui-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # Per commit and never cancelling, for the reason deployment-smoke.yml
+  # records.
+  group: desktop-ui-${{ github.sha }}
+  cancel-in-progress: false
 
 jobs:
   core:
     name: Desktop UI (core)
     runs-on: macos-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
 

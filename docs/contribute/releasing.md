@@ -37,7 +37,11 @@ repository must allow GitHub Actions to create pull requests, and branch
 protection must permit the `github-actions[bot]` branch push. Because pushes
 made with `GITHUB_TOKEN` do not start another workflow, the preparation job
 explicitly dispatches CI, the full release snapshot, the Portal image build,
-and the Compose upgrade drill on `release/next`.
+the native Windows suite, the desktop package and Desktop UI checks, and the
+Compose upgrade drill on `release/next`, and deployment smoke on `main`. These
+are the only scheduled runs of the macOS, Windows, and deployment suites: the
+repository's Actions time is metered, so they verify each candidate rather than
+each merge.
 
 Run **Prepare release** manually to prepare a release before the 72-hour window;
 it still refuses to create an empty release. Close its pull request to defer the

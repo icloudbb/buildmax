@@ -23,6 +23,7 @@ jobs:
     # analyzing by itself the moment visibility changes.
     if: github.event.repository.visibility == 'public'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       security-events: write
       actions: read
