@@ -9,14 +9,20 @@ name: Portal image
 # A tag publishes and is deliberately not path-filtered: `paths` under `push`
 # applies to tags too, so filtering here would skip the release build whenever a
 # release commit happened not to touch portal/. Pull requests carry the filter
-# instead, since their job is only to prove the image still builds.
+# instead, since their job is only to prove the image still builds and scans
+# clean. The filter names what only the image exercises -- its Dockerfile, its
+# base, and the dependency set it installs -- because the frontend job in ci.yml
+# already builds every Portal and gui source change, and the repository's
+# Actions time is metered. release-prepare.yml dispatches the full build on
+# each release candidate.
 on:
   push:
     tags: ['v*']
   pull_request:
     paths:
-      - 'portal/**'
-      - 'gui/**'
+      - 'portal/package-lock.json'
+      - 'gui/package-lock.json'
+      - '.node-version'
       - 'deployment/docker/Dockerfile.portal'
       - '.github/workflows/portal-image.yml'
   workflow_dispatch:
@@ -35,6 +41,7 @@ jobs:
   image:
     name: Build and publish
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write

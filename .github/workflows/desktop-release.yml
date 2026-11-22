@@ -36,6 +36,7 @@ jobs:
   package:
     name: Package (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       # Both platforms report rather than the first failure cancelling the other:
       # a release missing one platform is a finding, not a reason to hide the rest.
@@ -79,13 +80,38 @@ jobs:
         shell: cmd
         run: .\make.bat release desktop
 
-      # bash on both platforms: gh ships on every runner and Git Bash gives
-      # Windows the same glob and loop. The release is created by release.yml on
-      # the same tag; the two workflows run in parallel, so wait for it rather
-      # than assume the ordering. release.yml publishes only after its own build
-      # (about 13 minutes for v0.2.0-alpha.15), so allow 30 minutes.
+      # Handed to the publish job rather than uploaded from here, because the
+      # upload has to wait for release.yml to create the Release, and waiting
+      # on this runner bills macOS minutes at ten times the Linux rate.
+      - name: Hand the artifact to the publish job
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-${{ runner.os }}
+          path: dist/desktop/*
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Attach to the release
+    needs: package
+    # Whatever packaged is attached even when the other platform failed: a
+    # release missing one platform is a finding, not a reason to hide the rest.
+    # The failed leg still turns the run red.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: desktop-*
+          path: dist/desktop
+          merge-multiple: true
+
+      # The release is created by release.yml on the same tag; the two workflows
+      # run in parallel, so wait for it rather than assume the ordering.
+      # release.yml publishes only after its own build (about 13 minutes for
+      # v0.2.0-alpha.15), so allow 30 minutes.
       - name: Upload to the release
-        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.event.inputs.tag || github.ref_name }}
