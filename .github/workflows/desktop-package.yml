@@ -7,11 +7,14 @@
 # against WebKit and WebView2 had no coverage at all: a break in any of them
 # surfaced when a contributor next ran `./make build`, which could be weeks.
 #
-# Path-filtered on pull requests. Moving end-to-end suites off the pull-request
-# gate was about suites that need containers, a cluster, or a browser; this is a
-# compile, it runs only when the app's own inputs change, and catching a broken
-# build before the merge beats catching it after. It also runs after merge,
-# weekly, and on demand.
+# It runs once per release candidate -- release-prepare.yml dispatches it on
+# release/next -- and on demand, not on pull requests, merges, or a schedule.
+# macOS minutes bill at ten times the Linux rate and Windows at twice against
+# the private repository's monthly allowance, so one run of this matrix costs
+# about as much as a dozen Linux CI runs. A pull request that changes the
+# desktop app's native inputs (cmd/buildmax-desktop, internal/interface/desktop,
+# wails.json, the Wails dependency) should dispatch it on its branch:
+# `gh workflow run desktop-package.yml --ref <branch>`.
 #
 # After building, it launches the packaged app and requires it to stay up
 # briefly (`./make e2e desktop-launch`) — a build proves it compiles, this proves
@@ -20,61 +23,29 @@
 # apply.
 #
 # It builds and does not publish. Publishing is desktop-release.yml's job, gated
-# on a version tag; this one is the pull-request check that the bundle still
-# builds and starts. It does not upload its output as a workflow artifact: a
+# on a version tag; this one is the candidate check that the bundle still
+# builds and starts before a tag is cut. It does not upload its output as a workflow artifact: a
 # downloaded unsigned macOS bundle is held by Gatekeeper, and the point here is
 # the build result, not a download to hand out.
 name: Desktop package
 
-# The two path lists are duplicated rather than shared through a YAML anchor:
-# the Actions workflow parser does not resolve anchors, so one would silently
-# leave a trigger with no filter at all.
 on:
-  pull_request:
-    paths:
-      - 'cmd/buildmax-desktop/**'
-      - 'desktop/**'
-      - 'gui/**'
-      - 'internal/interface/desktop/**'
-      - 'tools/mk/build.go'
-      - 'go.mod'
-      - 'go.sum'
-      - '.node-version'
-      - '.github/workflows/desktop-package.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'cmd/buildmax-desktop/**'
-      - 'desktop/**'
-      - 'gui/**'
-      - 'internal/interface/desktop/**'
-      - 'tools/mk/build.go'
-      - 'go.mod'
-      - 'go.sum'
-      - '.node-version'
-      - '.github/workflows/desktop-package.yml'
-  schedule:
-    # Weekly. The inputs change rarely; what this catches between merges is
-    # drift underneath — a runner image, a WebView runtime, a toolchain.
-    - cron: '41 4 * * 1'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  # One group per pull request, one per commit elsewhere. A superseded pull
-  # request run is worth cancelling; a run on main is not, because there the ref
-  # is constant and cancelling would let a second merge discard the first one's
-  # result and leave that commit unproved -- the lesson deployment-smoke.yml
-  # records.
-  group: desktop-package-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # Per commit and never cancelling, for the reason deployment-smoke.yml
+  # records: a cancelled run leaves that commit unproved.
+  group: desktop-package-${{ github.sha }}
+  cancel-in-progress: false
 
 jobs:
   package:
     name: Package (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       # Both platforms report, rather than the second being cancelled by the
       # first: "it builds on macOS and not on Windows" is the finding.

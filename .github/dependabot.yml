@@ -1,9 +1,12 @@
 version: 2
+# Monthly rather than weekly: every update pull request runs CI, and the
+# repository's Actions time is metered while it is private. Security updates
+# are not governed by this schedule and still open as soon as an advisory lands.
 updates:
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
       minor-and-patch:
         applies-to: version-updates
@@ -13,7 +16,7 @@ updates:
   - package-ecosystem: gomod
     directory: "/"
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
       minor-and-patch:
         applies-to: version-updates
@@ -23,7 +26,7 @@ updates:
   - package-ecosystem: npm
     directory: "/gui"
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
       minor-and-patch:
         applies-to: version-updates
@@ -35,7 +38,7 @@ updates:
   - package-ecosystem: npm
     directories: ["/portal", "/desktop/frontend"]
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
       playwright:
         applies-to: version-updates

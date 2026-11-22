@@ -21,6 +21,7 @@ jobs:
       (startsWith(github.event.comment.body, '/assign') ||
        startsWith(github.event.comment.body, '/unassign'))
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       issues: write
     steps:
