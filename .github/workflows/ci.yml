@@ -1,8 +1,19 @@
 name: CI
 
+# The repository is private, so every runner minute comes out of a fixed
+# monthly allowance. Each job therefore runs only when the change touches what
+# it checks; the `changes` job below is the one place that decides.
 on:
+  # The pull request already verified the merge, so main is not re-verified.
+  # A push runs only to refresh the Go build cache, which only main may write:
+  # a pull request's cache is visible to that pull request alone. Dependencies
+  # and the toolchain are what that cache is keyed on, so only their files
+  # trigger it.
   push:
     branches: [main]
+    paths:
+      - 'go.mod'
+      - 'go.sum'
   pull_request:
   workflow_dispatch:
 
@@ -13,10 +24,71 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # Declared at the top because the secret scan runs in the open-source policy
+  # job, away from the other tool pins; its cache key reads it.
+  GITLEAKS_VERSION: v8.30.1
+
 jobs:
+  # Documentation and the frontend packages are the common changes that need
+  # neither the Go suite nor MySQL; Go changes need neither the frontend builds
+  # nor the screenshot suite. Anything the patterns do not recognize runs Go,
+  # and anything unreadable runs everything.
+  changes:
+    name: Decide what to check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      go: ${{ steps.paths.outputs.go }}
+      frontend: ${{ steps.paths.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # A pull request checks out its merge commit and a push its own
+          # commit; either way HEAD^ is the main it lands on.
+          fetch-depth: 2
+      - name: Decide from the changed paths
+        id: paths
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = push ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+            echo "frontend=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed=""
+          if [ "$EVENT" = pull_request ]; then
+            changed=$(git diff --name-only HEAD^ HEAD || true)
+          fi
+          if [ -z "$changed" ]; then
+            echo "Running everything: $EVENT, or the changed paths could not be read."
+            echo "go=true" >> "$GITHUB_OUTPUT"
+            echo "frontend=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # docs/ is excluded from Go because the open-source policy job runs
+          # the architecture tests that read it.
+          # A here-string, not a pipe: under pipefail, grep -q exiting at its
+          # first match can kill echo with SIGPIPE and read as no match.
+          if grep -Eqv '^(docs|gui|portal|desktop/frontend)/|^[^/]+\.md$|^\.node-version$' <<< "$changed"; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          fi
+          if grep -Eq '^(gui|portal|desktop/frontend|tools/mk)/|^\.node-version$|^\.github/workflows/ci\.yml$' <<< "$changed"; then
+            echo "frontend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "frontend=false" >> "$GITHUB_OUTPUT"
+          fi
+
   go:
     name: Go (build, vet, test)
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       # An explicit GOBIN, so the cached path below is exactly where `go install`
       # writes rather than wherever GOPATH resolves to on the runner. Guessing
@@ -27,7 +99,6 @@ jobs:
       # tool cache key below invalidates on a bump instead of serving a stale
       # binary.
       ACTIONLINT_VERSION: v1.7.12
-      GITLEAKS_VERSION: v8.30.1
       GOLANGCI_LINT_VERSION: v2.12.2
       GOVULNCHECK_VERSION: v1.7.0
       GO_LICENSES_VERSION: v1.6.0
@@ -74,13 +145,12 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ${{ github.workspace }}/.ci-tools
-          key: go-tools-${{ runner.os }}-${{ hashFiles('go.mod') }}-${{ env.ACTIONLINT_VERSION }}-${{ env.GITLEAKS_VERSION }}-${{ env.GOLANGCI_LINT_VERSION }}-${{ env.GOVULNCHECK_VERSION }}-${{ env.GO_LICENSES_VERSION }}
+          key: go-tools-${{ runner.os }}-${{ hashFiles('go.mod') }}-${{ env.ACTIONLINT_VERSION }}-${{ env.GOLANGCI_LINT_VERSION }}-${{ env.GOVULNCHECK_VERSION }}-${{ env.GO_LICENSES_VERSION }}
 
       - name: Install Go tools
         if: steps.go-tools-cache.outputs.cache-hit != 'true'
         run: |
           go install "github.com/rhysd/actionlint/cmd/actionlint@$ACTIONLINT_VERSION"
-          go install "github.com/zricethezav/gitleaks/v8@$GITLEAKS_VERSION"
           go install "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$GOLANGCI_LINT_VERSION"
           go install "golang.org/x/vuln/cmd/govulncheck@$GOVULNCHECK_VERSION"
           go install "github.com/google/go-licenses@$GO_LICENSES_VERSION"
@@ -108,12 +178,6 @@ jobs:
 
       - name: Check GitHub Actions workflows
         run: actionlint
-
-      # Only the history this commit carries: with fetch-depth 0 every branch is
-      # fetched, and scanning them all let any open branch fail every other PR.
-      # A branch's own commits are scanned by its own CI run.
-      - name: Scan Git history for secrets
-        run: gitleaks git --redact --no-banner --exit-code 1 --log-opts=HEAD
 
       - name: Build
         run: go build ./...
@@ -180,7 +244,10 @@ jobs:
   # See docs/design/verification-program.md §4.
   mysql:
     name: Persistence (MySQL)
+    needs: changes
+    if: needs.changes.outputs.go == 'true' && github.event_name != 'push'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       mysql:
         # The version the deployment manifests run (deployment/kind/mysql.yaml).
@@ -231,7 +298,10 @@ jobs:
 
   frontend:
     name: Frontend (gui, portal, desktop)
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
 
@@ -287,7 +357,10 @@ jobs:
   # diff images.
   visual:
     name: Visual (Portal, Desktop)
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
 
@@ -325,11 +398,20 @@ jobs:
           path: .artifacts/e2e/visual
           if-no-files-found: ignore
 
+  # Runs on every pull request whatever it touches, so it holds the checks that
+  # apply to any file: the secret scan, the Markdown lint, and the architecture
+  # tests, which also read docs/ and so must run when only documentation moved.
   open-source-policy:
     name: Open source policy
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GOBIN: ${{ github.workspace }}/.ci-tools
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       # Node for markdownlint; Go because the license check is a tools/mk task and
       # reads the lockfiles directly rather than through npm.
@@ -345,15 +427,39 @@ jobs:
           go-version-file: go.mod
           cache: true
 
+      - name: Cache gitleaks
+        id: gitleaks-cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ github.workspace }}/.ci-tools
+          key: gitleaks-${{ runner.os }}-${{ env.GITLEAKS_VERSION }}
+
+      - name: Install gitleaks
+        if: steps.gitleaks-cache.outputs.cache-hit != 'true'
+        run: go install "github.com/zricethezav/gitleaks/v8@$GITLEAKS_VERSION"
+
+      # Only the history this commit carries: with fetch-depth 0 every branch is
+      # fetched, and scanning them all let any open branch fail every other PR.
+      # A branch's own commits are scanned by its own CI run.
+      - name: Scan Git history for secrets
+        run: |
+          "$GOBIN/gitleaks" git --redact --no-banner --exit-code 1 --log-opts=HEAD
+
       - name: Lint Markdown
         run: npm exec --yes --package=markdownlint-cli2@0.23.2 -- markdownlint-cli2
+
+      - name: Architecture and documentation tests
+        env:
+          BUILDMAX_HOME: ./testing-sandbox
+        run: go test ./internal/architecture
 
       - name: Check npm production dependency licenses
         run: go run ./tools/mk release licenses
 
-  # Deployment and browser E2E run after merge, not here: they need a stack, and
-  # putting one in front of every pull request was judged too slow. The cost of
-  # that choice is that a break only appears once it is already on main, and the
+  # Deployment and browser E2E run on each release candidate, not here: they
+  # need a stack, and putting one in front of every pull request was judged too
+  # slow and, with metered minutes, too expensive. The cost of that choice is
+  # that a break only appears once it is already on main, and the
   # policy covering it — the author of the breaking merge triages it the same
   # day — turned out to hold for exactly as long as someone was watching. It
   # went red on a merge and stayed red through four more, none of which had any
@@ -368,6 +474,7 @@ jobs:
     name: Deployment smoke health
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       actions: read
     steps:

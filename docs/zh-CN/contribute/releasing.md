@@ -17,7 +17,7 @@ BuildMax 遵循语义化版本。alpha 阶段使用 `v0.2.0-alpha.1` 这样的�
 
 ## 准备
 
-定时创建的拉取请求完成步骤 1、2 中的机械操作。仓库必须允许 GitHub Actions 创建拉取请求，分支保护必须允许 `github-actions[bot]` 推送分支。由于 `GITHUB_TOKEN` 推送不会启动另一个工作流，准备作业会显式在 `release/next` 上触发 CI、完整发布快照、Portal 镜像构建和 Compose 升级演练。
+定时创建的拉取请求完成步骤 1、2 中的机械操作。仓库必须允许 GitHub Actions 创建拉取请求，分支保护必须允许 `github-actions[bot]` 推送分支。由于 `GITHUB_TOKEN` 推送不会启动另一个工作流，准备作业会显式在 `release/next` 上触发 CI、完整发布快照、Portal 镜像构建、原生 Windows 套件、桌面打包与 Desktop UI 检查和 Compose 升级演练，并在 `main` 上触发部署冒烟测试。这是 macOS、Windows 与部署套件唯一的定期运行：仓库的 Actions 时长是计量的，所以它们验证每个候选，而不是每次合并。
 
 要在 72 小时窗口之前准备发布，可手动运行 **Prepare release**；它仍会拒绝创建空发布。关闭其拉取请求可推迟发布。后续符合条件的运行会基于当时的 `main` 和全部 changelog 条目重新创建请求。请求保持打开期间，定时运行不会修改候选版本及维护者的编辑。
 

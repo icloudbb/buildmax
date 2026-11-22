@@ -28,8 +28,8 @@
   process gets when one is already open, proves a batched turn produces one
   canonical history at concurrency limits 1 and 8, and reports a refused
   credential with an exit code, a message naming the fix, and no retry; the
-  deployment workflow is post-merge,
-  scheduled, and dispatchable and reports what verified a commit; the suites
+  deployment workflow runs once per release candidate and on demand, with
+  each suite reporting its own result; the suites
   have names, preflight, artifacts, and an owning local mode; and the runbook is
   [../contribute/testing.md](../contribute/testing.md). Step 4's browser half is
   done — agent execution and its trace, workflows and their execution, a
@@ -65,8 +65,8 @@ loop. It is not a required pull-request gate.
 Pull requests keep their fast, deterministic checks: build, lint, unit tests,
 integration tests, and scoped frontend tests. A contributor or agent runs the
 smallest relevant E2E suite after changing a user flow, then uses its artifacts
-to diagnose a failure. Comprehensive deployment verification runs after merge,
-on a schedule, or when explicitly dispatched; it provides release confidence
+to diagnose a failure. Comprehensive deployment verification runs on each
+release candidate or when explicitly dispatched; it provides release confidence
 without making every iteration wait for containers, browsers, or a cluster.
 
 "Comprehensive" means every important user outcome has at least one
@@ -584,17 +584,28 @@ the trade-offs; it must not become the runbook.
 
 | Trigger | Verification |
 |---|---|
-| Pull request | Fast existing checks only. E2E is not a required gate. |
-| Merge to `main` | Deployment and browser E2E, with artifacts retained on failure. |
-| Scheduled run | Full direct and managed deployment matrix plus the platform-native Desktop smoke that the available runner supports. |
-| Manual dispatch | Any expensive suite for release preparation or a suspected environment regression. |
+| Pull request | Fast existing checks only, scoped to the paths the change touches. E2E is not a required gate. |
+| Release candidate | Full direct and managed deployment matrix, with artifacts retained on failure, plus the platform-native Desktop smoke and package checks. |
+| Manual dispatch | Any expensive suite on any branch, for a change that needs the evidence before merge or a suspected environment regression. |
 
-Path filters may decide which post-merge suite is worth running, but they must
-never silently turn a skipped E2E result into proof that a user journey passed.
-The workflow summary must identify tests as run, skipped by policy, or failed.
+Path filters may decide which suite is worth running, but they must never
+silently turn a skipped E2E result into proof that a user journey passed. A
+skipped job reports as skipped, never as passed.
 
 Moving E2E off the PR gate has costs, and they have to be paid explicitly
 rather than discovered later.
+
+- **Runner time is a budget.** The suites first ran on every merge and daily.
+  When the repository became private, Actions time became a fixed monthly
+  allowance, and measured usage was about three times it: deployment smoke
+  alone took roughly 25 runner minutes per run, and macOS minutes bill ten times
+  over. The deployment matrix and the native Desktop and Windows suites now run
+  once per release candidate, which `release-prepare.yml` dispatches, and on
+  demand. A break can therefore sit on `main` until the next candidate instead
+  of the next merge. The candidate is the commit whose evidence a release needs,
+  and releases are prepared within days of any changelog-bearing merge, so the
+  window is bounded; a change that needs the evidence sooner dispatches the
+  suite on its own branch.
 
 - **Concurrency must stop cancelling evidence.** `deployment-smoke.yml`
   currently groups on `github.ref` with `cancel-in-progress: true`, which is
@@ -611,7 +622,8 @@ rather than discovered later.
   reason to notice, until an unrelated change looked at the run.
 
   So the red state now stops the next merge. `ci.yml`'s **Deployment smoke
-  health** job reads the last completed `deployment-smoke.yml` run on `main` and
+  health** job reads the last completed `deployment-smoke.yml` run on `main` —
+  which is why the candidate dispatch runs it on `main`, not `release/next` — and
   fails the pull request when that run failed, naming the run and the commit
   that left it red. It verifies nothing about the pull request in front of it —
   it refuses to add to an unverified `main`, which is the pressure this bullet
@@ -682,8 +694,8 @@ rather than discovered later.
    `go build ./...` compiles the desktop packages through the `!desktop` half
    of the build tag, and the frontend job builds `desktop/dist` without ever
    embedding it. A smoke has nothing to launch until something builds one, so
-   the first half of the step is the build — now running post-merge, weekly,
-   and on demand on macOS and Windows via `./make build desktop`.
+   the first half of the step is the build — now running on each release
+   candidate and on demand on macOS and Windows via `./make build desktop`.
 
    Signing is not part of that prerequisite, which is worth stating because it
    reads like it should be. Gatekeeper refuses a bundle that arrives with a
@@ -720,12 +732,11 @@ repair a failure. Concretely:
 - the CLI suite runs inside the default `./make test` loop within its budget,
   including the terminal-driven approval path;
 - a batched turn is proved to produce one canonical history and prompt order;
-- every post-merge run reports each suite as run, skipped by policy, cancelled,
-  or failed, and no commit reaches a release with its verification silently
+- every candidate run reports each suite as run, skipped, cancelled, or
+  failed, and no commit reaches a release with its verification silently
   cancelled;
 - a failure hands back the scenario, the transcript, the redacted logs, and one
   command that reproduces it.
 
-Pull-request latency remains governed by fast checks, while post-merge and
-scheduled runs continuously verify the broader deployment and native-surface
-claims.
+Pull-request latency remains governed by fast checks, while release-candidate
+and dispatched runs verify the broader deployment and native-surface claims.
