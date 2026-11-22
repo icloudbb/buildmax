@@ -122,10 +122,10 @@ No suite needs a provider API key. Every one of them answers the model from
 
 `./make e2e desktop-ui` is a fixed, scripted check. It runs in two tiers: the
 full command runs every case; `./make e2e desktop-ui core` runs only the cases
-tagged `@smoke`, which is what the Desktop UI workflow gates every desktop change
-on (a non-required check, on macOS, since `wails dev` shows a native window). Tag
-a new case `@smoke` only when it is worth running on every desktop PR; leave the
-rest for the full run and the release matrix. For poking at desktop/frontend's UI
+tagged `@smoke`, which is what the Desktop UI workflow runs on each release
+candidate (on macOS, since `wails dev` shows a native window). Tag a new case
+`@smoke` only when it is worth running on every candidate; leave the rest for
+the full run. For poking at desktop/frontend's UI
 ad hoc (click through a flow, screenshot a view, read what a bound Go method
 returns, before you know what to assert), start `./make run desktop-dev` and
 drive it with
@@ -361,20 +361,34 @@ becomes a weakened assertion.
 
 ## What CI Runs
 
+The repository is private, so GitHub Actions time comes out of a fixed monthly
+allowance in which macOS minutes count ten times and Windows minutes twice.
+Every workflow therefore runs only where its evidence is needed: cheap Linux
+checks scoped to what a pull request touches, and the expensive suites once per
+release candidate.
+
 | Trigger | What runs |
 |---|---|
-| Every pull request | The required `ci.yml` jobs: Go, frontend, open-source policy, and deployment smoke health; and `Visual (Portal, Desktop)`, the screenshot and contrast suite |
-| Relevant pull request | Release configuration validation or a Portal image build |
-| Merge to `main` | Required CI, native Windows for Go/task-runner changes, CodeQL, release snapshot, and path-scoped deployment smoke |
-| Schedule | Daily deployment smoke and native Windows suite, weekly CodeQL analysis |
-| Manual dispatch | The selected workflow, for release preparation or a suspected environment regression |
+| Every pull request | `ci.yml`'s open-source policy job (secret scan, Markdown lint, architecture and documentation tests, npm licenses) and deployment smoke health |
+| Pull request touching Go or anything outside `docs/` and the frontend packages | Go (build, vet, lint, race tests, licenses) and Persistence (MySQL) |
+| Pull request touching `gui/`, `portal/`, `desktop/frontend/`, or `tools/mk/` | Frontend and `Visual (Portal, Desktop)`, the screenshot and contrast suite |
+| Relevant pull request | Release configuration validation, or a Portal image build when its Dockerfile or lockfiles change |
+| Merge to `main` | Nothing, except the Go job when `go.mod` or `go.sum` changed, to refresh the build cache only `main` may write |
+| Release candidate | Dispatched by **Prepare release**: CI, the full release snapshot with native archive checks, the Portal image, native Windows, the desktop package and Desktop UI, the Compose upgrade drill, and deployment smoke on `main` |
+| Schedule | **Prepare release** daily, and CodeQL weekly once the repository is public |
+| Manual dispatch | Any workflow, on any branch |
+
+A pull request that changes Windows-specific behavior, the desktop app's native
+inputs, or a deployment shape should dispatch the matching workflow on its own
+branch rather than wait for the candidate, for example
+`gh workflow run desktop-package.yml --ref <branch>`.
 
 End-to-end verification is deliberately not a pull-request gate. The visual
 suite is the exception because it needs no deployment: it renders the
-production builds from fixtures, so it is as deterministic as a unit test. A post-merge
-failure is triaged by the author of the merge that broke it, and that merge is
-reverted if it is not fixed within one working day. A test that fails
-intermittently is quarantined the same day rather than retried.
+production builds from fixtures, so it is as deterministic as a unit test. A
+deployment smoke failure is triaged by the author of the merge that broke it,
+and that merge is reverted if it is not fixed within one working day. A test
+that fails intermittently is quarantined the same day rather than retried.
 
 What holds anyone to that is the **Deployment smoke health** job: it does not
 verify your pull request, it refuses to add to a `main` whose last deployment
@@ -382,9 +396,8 @@ smoke failed, and it names the run and the commit that left it that way. A pull
 request whose purpose is to repair the suite carries the
 `deployment-smoke-fix` label and is let through.
 
-Every post-merge run reports each suite as passed, failed, cancelled, or skipped
-by policy with the reason. A skipped suite is never evidence that a journey
-passed.
+A job that path scoping skipped shows as skipped, never as passed. A skipped
+suite is never evidence that a journey passed.
 
 ## Before A Release
 

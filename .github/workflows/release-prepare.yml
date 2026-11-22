@@ -21,6 +21,7 @@ jobs:
   prepare:
     name: Prepare the next alpha
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
@@ -102,6 +103,16 @@ jobs:
           # The candidate against the release deployments upgrade from; its
           # record is the run's summary. See docs/contribute/releasing.md.
           gh workflow run upgrade-drill.yml --ref release/next
+          # The expensive suites run here, once per candidate, rather than on
+          # every merge or a timer: the repository is private, its Actions
+          # time is metered, and macOS and Windows bill at a multiple of Linux.
+          gh workflow run windows.yml --ref release/next
+          gh workflow run desktop-package.yml --ref release/next
+          gh workflow run desktop-ui.yml --ref release/next
+          # On main rather than release/next: the candidate differs from main
+          # only by the changelog fold, and ci.yml's Deployment smoke health
+          # job reads main's last run to decide whether main is verified.
+          gh workflow run deployment-smoke.yml --ref main
 
       - name: Create the release pull request
         if: steps.due.outputs.ready == 'true'
@@ -119,7 +130,7 @@ jobs:
 
           ## Verification
 
-          The workflow dispatches CI, the full release snapshot, the Portal image build, and the Compose upgrade drill from the previous release against this frozen candidate branch.
+          The workflow dispatches CI, the full release snapshot, the Portal image build, the native Windows suite, the desktop package and UI checks, and the Compose upgrade drill from the previous release against this frozen candidate branch, and deployment smoke against main.
 
           ## Notes for the reviewer
 

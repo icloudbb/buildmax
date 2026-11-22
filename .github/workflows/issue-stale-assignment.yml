@@ -18,7 +18,12 @@ concurrency:
 
 jobs:
   sweep:
+    # Claiming issues is for outside contributors, who cannot see a private
+    # repository; until it is public the sweep has nothing to release and would
+    # spend metered minutes every day finding that out.
+    if: github.event.repository.visibility == 'public'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       issues: write
     steps:
