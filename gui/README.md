@@ -19,7 +19,7 @@ Shared React UI components and styles for BuildMax portal and desktop app. Imple
 - **Spinner and Skeleton**: `role="status"` progress for a section still loading, and placeholder rows for content whose shape is known. Neither claims a count.
 - **statusLabel, useStatusLabel, statusTone, and StatusLabel**: The one status vocabulary. `statusLabel` maps a business, run, or lifecycle status to its label in either case the server stores it; `StatusLabel` renders the label with a tone mark. Import `feedback.css` for these and the toast and progress styles.
 - **PageHeader, DetailHeader, CollectionFrame, and EditorActions**: The page anatomy of [the page-system record](../docs/design/portal-frontend-page-system.md#page-anatomy-and-templates). `CollectionFrame` shows rows or the empty state, never both, and no count or pagination while loading; `EditorActions` becomes a sticky Save/Cancel bar on narrow screens. Import `page.css`.
-- **Avatar**: Shared avatar presentation and `getInitials` helper.
+- **Avatar**: Shared avatar presentation and `getInitials` helper. `getInitials` returns at most two displayed characters (grapheme clusters), uppercased, so an emoji or accented letter is never split; with no usable name or fallback it returns `?`.
 - **ChatComposer**: Shared chat input and submission presentation.
 - **ChatThread**: Shared transcript presentation and item types.
 - **Modal styles**: `modal.css` — base modal layout (overlay, `.modal`, `.modal--large`, `.modal__header`, `.modal__title`, `.modal__close`, `.modal__body`, `.modal__actions`). Uses theme variables; import `theme.css` first, then `@buildmax/gui/modal.css`. It holds no input styling: form controls come from `field.css`.
