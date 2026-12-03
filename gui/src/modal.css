@@ -246,6 +246,20 @@ button.modal__group-header:hover {
   margin-top: 0.75rem;
 }
 
+/* A large modal's form keeps its action row stuck to the bottom of the
+   scrolling body, so its primary action and any error in the row stay in view
+   on a short window. Margins and padding cancel out, so a form that fits
+   looks the same as before. Narrow layouts restyle the row below. */
+@media (min-width: 768px) {
+  .modal--large .modal__actions {
+    position: sticky;
+    bottom: 0;
+    margin: 0 -1.75rem -1.75rem;
+    padding: 0.75rem 1.75rem 1.75rem;
+    background: var(--color-bg-elevated);
+  }
+}
+
 /* Narrow layouts (320–767px, per the Portal responsive design): the dialog
    becomes a full-height sheet. The header stays pinned; everything below it
    scrolls in one region, with a form's action row stuck to the bottom of

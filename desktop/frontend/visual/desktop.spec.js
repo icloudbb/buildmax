@@ -31,6 +31,43 @@ const worked = {
   ],
 }
 
+// Two local schedules, one paused, with a long working directory, and their
+// last two runs. Times are fixed instants shown in each schedule's own zone.
+const scheduled = {
+  ...fresh,
+  ListScheduledTasks: [
+    {
+      id: 'sch_1', name: 'Morning summary', working_dir: '/home/ada/src/clients/northwind/platform/services/billing/workers/analytical-engine',
+      prompt: 'Summarize what changed overnight.', model: 'Fast', destination: 'local', cron_expr: '0 9 * * 1-5',
+      timezone: 'Asia/Shanghai', enabled: true, next_fire_at: '2026-03-05T01:00:00Z', last_fire_at: '2026-03-04T01:00:00Z',
+      consecutive_failures: 0,
+    },
+    {
+      id: 'sch_2', name: 'Weekly dependency check', working_dir: '/home/ada/notes', prompt: 'List outdated dependencies.',
+      model: 'Fast', destination: 'local', cron_expr: '0 17 * * 5', timezone: 'Europe/Berlin', enabled: false,
+      next_fire_at: '2026-03-06T16:00:00Z', last_fire_at: '2026-02-27T16:00:00Z', consecutive_failures: 1,
+    },
+  ],
+  ListScheduleRuns: [
+    { id: 'run_1', schedule_id: 'sch_1', schedule_name: 'Morning summary', session_id: 'ses_9', model: 'Fast', fired_at: '2026-03-04T01:00:00Z', status: 'ok' },
+    { id: 'run_2', schedule_id: 'sch_2', schedule_name: 'Weekly dependency check', session_id: 'ses_8', model: 'Fast', fired_at: '2026-02-27T16:00:00Z', status: 'failed' },
+  ],
+  GetSlashModels: { current: 'Fast', models: [{ name: 'Fast' }, { name: 'Deep' }] },
+  // The Go check's answer to an empty prompt and the cron "every 5 minutes".
+  CheckScheduledTask: {
+    errors: [
+      { field: 'prompt', code: 'required', message: 'Enter a prompt.' },
+      { field: 'cron_expr', code: 'invalid_cron', message: 'This is not a cron expression.' },
+    ],
+    next_runs: [],
+  },
+}
+
+async function openSchedules(page) {
+  await page.locator('.sidebar__row-label', { hasText: 'Schedules' }).click()
+  await expect(page.getByText('Morning summary').first()).toBeVisible()
+}
+
 const views = [
   {
     name: 'home-fresh',
@@ -97,6 +134,26 @@ const views = [
       await page.getByRole('button', { name: '简体中文' }).click()
       await page.getByRole('button', { name: '在浏览器中登录' }).click()
       await expect(page.getByRole('button', { name: '重新打开浏览器' })).toBeVisible()
+    },
+  },
+  {
+    name: 'schedules',
+    bridge: scheduled,
+    open: openSchedules,
+  },
+  {
+    // The dialog after an empty submit with an invalid cron, at the native
+    // window's default height: both errors and the footer in view.
+    name: 'schedule-form-errors',
+    bridge: scheduled,
+    open: async (page) => {
+      await openSchedules(page)
+      await page.getByRole('button', { name: 'New Schedule' }).click()
+      const form = page.getByRole('dialog', { name: 'New schedule' })
+      await form.getByLabel('Cron').fill('every 5 minutes')
+      await form.getByRole('button', { name: 'Create schedule' }).click()
+      await expect(form.getByText(/^This is not a cron expression/)).toBeVisible()
+      await expect(form.getByRole('button', { name: 'Create schedule' })).toBeInViewport({ ratio: 1 })
     },
   },
 ]
