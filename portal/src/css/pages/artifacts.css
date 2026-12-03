@@ -52,6 +52,35 @@
   color: var(--color-text-muted);
 }
 
+/* Share state reads as a tag so a shared row stands out while scanning. */
+.artifact-row__shared {
+  align-self: flex-start;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--color-text);
+  background: var(--color-bg-muted);
+}
+
+.artifact-list__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.artifact-list__search {
+  flex: 0 1 260px;
+  min-width: 160px;
+}
+
+.artifact-list__shared-only {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
 .artifact-row__actions {
   display: flex;
   gap: 8px;

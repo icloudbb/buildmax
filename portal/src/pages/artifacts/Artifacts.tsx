@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { Button, CollectionFrame, PageHeader, Spinner } from "@buildmax/gui"
+import { Button, CollectionFrame, Input, PageHeader, Spinner } from "@buildmax/gui"
 import type { ApiArtifact } from "../../lib/api/types"
 import { getErrorMessage } from "../../lib/errorMessage"
 import { downloadAuthenticated } from "../../lib/download"
@@ -24,6 +24,8 @@ import { useStableT, useT } from "../../i18n"
 import { useTimestamp } from "../../lib/dateFormat"
 
 const PAGE_SIZE = 50
+// Long enough that typing a name sends one request, not one per key.
+const SEARCH_DEBOUNCE_MS = 300
 
 /**
  * Every durable file the current space holds.
@@ -58,6 +60,17 @@ export function Artifacts({ spaceId }: ArtifactsProps) {
   // renders next to that row instead of a page-level banner.
   const [rowError, setRowError] = useState<{ id: string; message: string } | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
+  const [searchText, setSearchText] = useState("")
+  const [search, setSearch] = useState("")
+  const [sharedOnly, setSharedOnly] = useState(false)
+  // Only the latest request may write the list: a slow answer to an earlier
+  // search must not replace the answer to the current one.
+  const requestSeq = useRef(0)
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSearch(searchText.trim()), SEARCH_DEBOUNCE_MS)
+    return () => window.clearTimeout(timer)
+  }, [searchText])
 
   const load = useCallback(
     (offset: number) => {
@@ -65,20 +78,27 @@ export function Artifacts({ spaceId }: ArtifactsProps) {
         setLoading(false)
         return
       }
+      const seq = ++requestSeq.current
       setLoading(true)
       setListError(null)
-      listArtifacts(spaceId, token, { limit: PAGE_SIZE, offset })
+      listArtifacts(spaceId, token, { limit: PAGE_SIZE, offset, search, sharedOnly })
         .then((res) => {
+          if (seq !== requestSeq.current) return
           setItemsData((prev) => (offset === 0 ? res.items : [...(prev ?? []), ...res.items]))
           setTotal(res.total)
         })
         // itemsData from a prior successful fetch (if any) is left in place,
         // so a failed refresh reads as Stale rather than wiping the list.
-        .catch((err) => setListError(classifyError(err, stableT("artifacts.error.load"))))
-        .finally(() => setLoading(false))
+        .catch((err) => {
+          if (seq === requestSeq.current) setListError(classifyError(err, stableT("artifacts.error.load")))
+        })
+        .finally(() => {
+          if (seq === requestSeq.current) setLoading(false)
+        })
     },
-    [spaceId, token, stableT]
+    [spaceId, token, search, sharedOnly, stableT]
   )
+  const filtered = search !== "" || sharedOnly
 
   useEffect(() => {
     load(0)
@@ -183,8 +203,28 @@ export function Artifacts({ spaceId }: ArtifactsProps) {
       <CollectionFrame
         label={t("artifacts.list")}
         loading={itemsState.kind === "loading"}
-        toolbar={countLabel ? <span className="page-activity__meta">{countLabel}</span> : null}
-        empty={itemsState.kind === "readyEmpty" ? <EmptyState message={t("artifacts.empty")} /> : null}
+        toolbar={
+          <div className="artifact-list__filters">
+            <Input
+              type="search"
+              className="artifact-list__search"
+              value={searchText}
+              placeholder={t("artifacts.searchPlaceholder")}
+              aria-label={t("artifacts.searchLabel")}
+              onChange={(e) => setSearchText(e.target.value)}
+            />
+            <label className="artifact-list__shared-only">
+              <input type="checkbox" checked={sharedOnly} onChange={(e) => setSharedOnly(e.target.checked)} />
+              {t("artifacts.sharedOnly")}
+            </label>
+            {countLabel ? <span className="page-activity__meta">{countLabel}</span> : null}
+          </div>
+        }
+        empty={
+          itemsState.kind === "readyEmpty" ? (
+            <EmptyState message={filtered ? t("artifacts.noMatch") : t("artifacts.empty")} />
+          ) : null
+        }
         footer={
           // Loading an older page keeps the rows already shown.
           loading ? (
@@ -210,6 +250,14 @@ export function Artifacts({ spaceId }: ArtifactsProps) {
                     {artifact.filename} · {formatSize(artifact.size_bytes)} ·{" "}
                     {sourceLabel(artifact, t)}
                   </span>
+                  {artifact.public_links ? (
+                    <span className="artifact-row__shared">
+                      {t("artifacts.publicLinks", { count: artifact.public_links.live_links })}
+                      {artifact.public_links.expires_at
+                        ? t("artifacts.publicLinksExpire", { time: formatTime(artifact.public_links.expires_at) })
+                        : null}
+                    </span>
+                  ) : null}
                 </div>
                 <div className="artifact-row__meta">
                   <time>{formatTime(artifact.created_at)}</time>

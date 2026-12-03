@@ -4,6 +4,9 @@ import { isFolder } from "../lib/explore"
 export interface TreePanelProps {
   node: ExploreNode
   depth: number
+  /** Shown in place of the root folder's stored name, so the tree and the
+   *  panel title call it the same thing in the reader's language. */
+  rootLabel: string
   expandedIds: Set<string>
   selectedFolderId: string
   onToggle: (id: string) => void
@@ -14,6 +17,7 @@ export interface TreePanelProps {
 export function TreePanel({
   node,
   depth,
+  rootLabel,
   expandedIds,
   selectedFolderId,
   onToggle,
@@ -46,7 +50,7 @@ export function TreePanel({
         ) : (
           <span className="explore-tree__icon explore-tree__icon--empty" aria-hidden />
         )}
-        <span className="explore-tree__label">{node.name}</span>
+        <span className="explore-tree__label">{depth === 0 ? rootLabel : node.name}</span>
       </button>
       {isExpanded && folderChildren.length > 0 && (
         <ul className="explore-tree__list">
@@ -55,6 +59,7 @@ export function TreePanel({
               key={child.id}
               node={child}
               depth={depth + 1}
+              rootLabel={rootLabel}
               expandedIds={expandedIds}
               selectedFolderId={selectedFolderId}
               onToggle={onToggle}

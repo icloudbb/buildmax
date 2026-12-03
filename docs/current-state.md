@@ -915,7 +915,14 @@ supports arrow keys and narrow-screen scrolling. Agent schedules name a failed
 triggered-task load and offer local retry.
 Artifacts use the same Upload, Download, Share, and Delete action roles. The
 collection waits for a successful load before stating a count, artifact names
-are links, and a failed preview offers local retry.
+are links, and a failed preview offers local retry. Each listed Artifact
+carries `public_links` (live link count and, when every live link expires, the
+latest expiry; never a token), and the list route filters by name (`q`) and to
+shared Artifacts (`shared=true`); the page marks shared rows and offers a name
+search and a **Shared only** filter.
+Files names its root **All files** in both the tree and the panel title, and
+keeps the open folder in the route (`#/spaces/{id}/files?folder=…`), so a
+reload, Back, or a copied link returns to it.
 Issue Detail's sub-issue, run, discussion, and result actions, Administration,
 Space settings, Files, Marketplace, sign-in, and the shared unavailable, copy,
 and revision controls now use the same action roles, and the legacy Portal

@@ -174,3 +174,37 @@ func (s *Store) RecordArtifactShareRetrieval(ctx context.Context, shareID string
 			"last_retrieved_at": at,
 		}).Error
 }
+
+// LiveShareStates counts each artifact's live links in one grouped query. The
+// latest expiry is reported only when every live link has one: a link without
+// an expiry keeps the artifact shared until someone revokes it.
+func (s *Store) LiveShareStates(ctx context.Context, artifactIDs []string, now time.Time) (map[string]coreartifact.ShareState, error) {
+	out := map[string]coreartifact.ShareState{}
+	if len(artifactIDs) == 0 {
+		return out, nil
+	}
+	var rows []struct {
+		ArtifactPublicID string     `gorm:"column:artifact_public_id"`
+		LiveLinks        int        `gorm:"column:live_links"`
+		OpenLinks        int        `gorm:"column:open_links"`
+		LastExpiry       *time.Time `gorm:"column:last_expiry"`
+	}
+	err := s.db.WithContext(ctx).Table("artifact_share s").
+		Select("a.public_id AS artifact_public_id, COUNT(*) AS live_links,"+
+			" SUM(CASE WHEN s.expires_at IS NULL THEN 1 ELSE 0 END) AS open_links, MAX(s.expires_at) AS last_expiry").
+		Joins("INNER JOIN artifact a ON a.id = s.artifact_id").
+		Where("a.public_id IN ? AND s.revoked_at IS NULL AND (s.expires_at IS NULL OR s.expires_at > ?)", artifactIDs, now.UTC()).
+		Group("a.public_id").
+		Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		state := coreartifact.ShareState{LiveLinks: r.LiveLinks}
+		if r.OpenLinks == 0 {
+			state.ExpiresAt = r.LastExpiry
+		}
+		out[r.ArtifactPublicID] = state
+	}
+	return out, nil
+}

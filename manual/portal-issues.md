@@ -16,7 +16,8 @@ for a [chat app](chat-apps.md) conversation. The assistant works in the current
 space and can list your spaces; switch spaces in the sidebar to work elsewhere.
 Use the **Recent Conversations** and **Files** tabs to switch between the list
 and a link to the space's working files; Left and Right Arrow switch tabs when
-one has keyboard focus. A background task started by a conversation appears
+one has keyboard focus. In Files, the open folder is part of the page address,
+so a reload, Back, or a copied link returns to the same folder. A background task started by a conversation appears
 in the thread with its status and output. Its card offers **Stop** while it is
 running, **Run again** when it ends, and **Run details** for the trace.
 If its action fails, the card keeps the error visible. If the task list cannot
