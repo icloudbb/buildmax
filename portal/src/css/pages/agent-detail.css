@@ -290,6 +290,33 @@
   color: var(--color-danger);
 }
 
+/* A workflow's input errors, listed together under its generated form. */
+.agent-schedules__field-errors {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.82rem;
+  color: var(--color-danger);
+}
+
+/* The next runs the server computed, on the schedule's own clock. */
+.agent-schedules__preview:empty {
+  display: none;
+}
+
+.agent-schedules__preview-title {
+  margin: 0 0 0.25rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.agent-schedules__preview-list {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .agent-schedules__list {
   list-style: none;
   margin: 0;

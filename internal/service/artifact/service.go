@@ -292,12 +292,52 @@ func (s *Service) Open(ctx context.Context, rec *coreartifact.Artifact) (io.Read
 	return body, nil
 }
 
-// List returns a space's live artifacts, newest first, with the total.
-func (s *Service) List(ctx context.Context, spaceID string, limit, offset int) ([]coreartifact.Artifact, int, error) {
+// ListOptions narrows List. The zero value lists every live artifact.
+type ListOptions struct {
+	// Search keeps artifacts whose filename or title contains it.
+	Search string
+	// SharedOnly keeps artifacts with a live public link.
+	SharedOnly bool
+}
+
+// ListPage is one page of a space's artifacts and the total that matches.
+// Shares holds each listed artifact's live links, keyed by ID; an unshared one
+// is absent. It never carries a link or its token.
+type ListPage struct {
+	Items  []coreartifact.Artifact
+	Shares map[string]coreartifact.ShareState
+	Total  int
+}
+
+// List returns a space's live artifacts, newest first, with their share state.
+// Without a share store nothing can be shared, so SharedOnly lists nothing.
+func (s *Service) List(ctx context.Context, spaceID string, opts ListOptions, limit, offset int) (ListPage, error) {
 	if !s.Available() {
-		return nil, 0, ErrNotConfigured
+		return ListPage{}, ErrNotConfigured
 	}
-	return s.Artifacts.ListArtifactsBySpace(ctx, spaceID, limit, offset)
+	now := s.now()
+	if opts.SharedOnly && s.Shares == nil {
+		return ListPage{Shares: map[string]coreartifact.ShareState{}}, nil
+	}
+	q := coreartifact.ListQuery{Search: opts.Search}
+	if opts.SharedOnly {
+		q.SharedAt = &now
+	}
+	items, total, err := s.Artifacts.ListArtifactsBySpace(ctx, spaceID, q, limit, offset)
+	if err != nil {
+		return ListPage{}, err
+	}
+	page := ListPage{Items: items, Total: total, Shares: map[string]coreartifact.ShareState{}}
+	if s.Shares != nil && len(items) > 0 {
+		ids := make([]string, len(items))
+		for i := range items {
+			ids[i] = items[i].ID
+		}
+		if page.Shares, err = s.Shares.LiveShareStates(ctx, ids, now); err != nil {
+			return ListPage{}, err
+		}
+	}
+	return page, nil
 }
 
 // ListBySource returns what the given operations published, keyed by source ID.

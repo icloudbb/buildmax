@@ -22,7 +22,7 @@ Shared React UI components and styles for BuildMax portal and desktop app. Imple
 - **Avatar**: Shared avatar presentation and `getInitials` helper. `getInitials` returns at most two displayed characters (grapheme clusters), uppercased, so an emoji or accented letter is never split; with no usable name or fallback it returns `?`.
 - **ChatComposer**: Shared chat input and submission presentation.
 - **ChatThread**: Shared transcript presentation and item types.
-- **Modal styles**: `modal.css` — base modal layout (overlay, `.modal`, `.modal--large`, `.modal__header`, `.modal__title`, `.modal__close`, `.modal__body`, `.modal__actions`). Uses theme variables; import `theme.css` first, then `@buildmax/gui/modal.css`. It holds no input styling: form controls come from `field.css`.
+- **Modal styles**: `modal.css` — base modal layout (overlay, `.modal`, `.modal--large`, `.modal__header`, `.modal__title`, `.modal__close`, `.modal__body`, `.modal__actions`). A large modal keeps its `.modal__actions` row stuck to the bottom of its scrolling body, so a tall form's primary action stays in view. Uses theme variables; import `theme.css` first, then `@buildmax/gui/modal.css`. It holds no input styling: form controls come from `field.css`.
 - **Widget styles**: `widgets.css` — styles for the shared avatar and chat components.
 
 ## Local dependency (portal & desktop)

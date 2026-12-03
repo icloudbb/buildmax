@@ -215,9 +215,15 @@ folder's.
 
 Desktop also has local scheduled tasks: a Schedules view (a first-class sidebar
 entry) where a user schedules a fixed prompt to run in a working directory —
-their home directory by default, so a task needs no project — under a model they
-pick, on a standard cron expression and timezone, with a live
-preview of the expression's next fires. Saving pins the model and the mode it
+the open project's folder by default, or their home directory when no project
+is open, so a task needs no project — under a model they pick, on a standard
+cron expression and timezone (the system zone by default). As they type, the
+dialog runs the same `schedule.PreviewRuns` check a save runs and Portal's form
+uses: every invalid field is worded beside it, each message clears once its
+field changes, and a valid cadence lists its next fires in the schedule's zone.
+The dialog's action row stays at the bottom of its scrolling body, and each
+card shows its folder name, its next fire in its zone or "Paused", and its runs'
+statuses in gui's vocabulary. Saving pins the model and the mode it
 runs in (this machine, or the signed-in deployment's URL); choosing "Default"
 saves the model the default names at that moment, so neither a later default
 change nor signing in moves the task, and the card shows both. When the app is
@@ -859,8 +865,13 @@ can no longer run work in the Space — disabled, or removed from it. A schedule
 names its executor with `executor_kind`/`executor_id`; a workflow run records the
 `schedule_id` that fired it. Portal creates and manages schedules on the Agent
 detail page, the Workflow detail page, and the Space-wide Schedules page (which
-lists every schedule across agents and workflows and picks what runs); the pause
-reason is recorded on the schedule (`pause_reason`) but not yet shown in Portal.
+lists every schedule across agents and workflows and picks what runs, and edits
+or deletes one from its row). The form defaults the timezone to the browser's
+and checks the timetable through `GET /api/spaces/{space_id}/schedule-preview`,
+which reports every invalid cron or timezone field at once and lists the next five
+runs from the same parser a save uses, so Portal has no cron parser of its own.
+The pause reason is recorded on the schedule (`pause_reason`) but not yet shown
+in Portal.
 They are not a conversation channel
 ([`internal/core/schedule`](../internal/core/schedule/schedule.go),
 [`internal/server/scheduler`](../internal/server/scheduler),
@@ -926,7 +937,14 @@ supports arrow keys and narrow-screen scrolling. Agent schedules name a failed
 triggered-task load and offer local retry.
 Artifacts use the same Upload, Download, Share, and Delete action roles. The
 collection waits for a successful load before stating a count, artifact names
-are links, and a failed preview offers local retry.
+are links, and a failed preview offers local retry. Each listed Artifact
+carries `public_links` (live link count and, when every live link expires, the
+latest expiry; never a token), and the list route filters by name (`q`) and to
+shared Artifacts (`shared=true`); the page marks shared rows and offers a name
+search and a **Shared only** filter.
+Files names its root **All files** in both the tree and the panel title, and
+keeps the open folder in the route (`#/spaces/{id}/files?folder=…`), so a
+reload, Back, or a copied link returns to it.
 Issue Detail's sub-issue, run, discussion, and result actions, Administration,
 Space settings, Files, Marketplace, sign-in, and the shared unavailable, copy,
 and revision controls now use the same action roles, and the legacy Portal

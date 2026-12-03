@@ -3,6 +3,8 @@ package artifact
 import (
 	"errors"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 
 	coreartifact "github.com/icloudbb/buildmax/internal/core/artifact"
@@ -47,6 +49,9 @@ type artifactResponse struct {
 	// still here, so the caller reports the error rather than a missing link.
 	Share      *shareResponse `json:"share,omitempty"`
 	ShareError string         `json:"share_error,omitempty"`
+	// PublicLinks is set on a listed artifact with a live public link: how many
+	// and when the last expires. It never carries a link or its token.
+	PublicLinks *coreartifact.ShareState `json:"public_links,omitempty"`
 }
 
 type artifactListResponse struct {
@@ -145,8 +150,18 @@ func (h *Handler) listArtifactsHandler(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	limit, offset := httputil.LimitOffset(r.URL.Query(), "limit", "offset", 50, 200)
-	items, total, err := svc.List(r.Context(), spaceID, limit, offset)
+	query := r.URL.Query()
+	limit, offset := httputil.LimitOffset(query, "limit", "offset", 50, 200)
+	opts := artifactsvc.ListOptions{Search: strings.TrimSpace(query.Get("q"))}
+	if raw := query.Get("shared"); raw != "" {
+		shared, err := strconv.ParseBool(raw)
+		if err != nil {
+			httputil.WriteJSONError(w, http.StatusBadRequest, "shared must be true or false")
+			return
+		}
+		opts.SharedOnly = shared
+	}
+	page, err := svc.List(r.Context(), spaceID, opts, limit, offset)
 	if err != nil {
 		if httputil.WriteServiceError(w, err) {
 			return
@@ -154,11 +169,14 @@ func (h *Handler) listArtifactsHandler(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteInternalError(w, err, "handler error", "handler", "list_artifacts", "space_id", spaceID)
 		return
 	}
-	out := make([]artifactResponse, len(items))
-	for i := range items {
-		out[i] = toResponse(&items[i])
+	out := make([]artifactResponse, len(page.Items))
+	for i := range page.Items {
+		out[i] = toResponse(&page.Items[i])
+		if state, ok := page.Shares[page.Items[i].ID]; ok {
+			out[i].PublicLinks = &state
+		}
 	}
-	httputil.WriteJSON(w, http.StatusOK, artifactListResponse{Items: out, Total: total})
+	httputil.WriteJSON(w, http.StatusOK, artifactListResponse{Items: out, Total: page.Total})
 }
 
 func (h *Handler) getArtifactHandler(w http.ResponseWriter, r *http.Request) {

@@ -1316,7 +1316,7 @@ export default function App() {
                 </div>
               )}
               {view === 'schedules' ? (
-                <SchedulesView app={app} />
+                <SchedulesView app={app} defaultWorkingDir={currentProject?.default_workspace ?? ''} />
               ) : view === 'issues' ? (
                 <IssuesView
                   app={app}

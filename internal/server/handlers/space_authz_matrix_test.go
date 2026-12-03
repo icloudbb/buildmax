@@ -80,6 +80,7 @@ var spaceRoutes = []authzCase{
 	{"PATCH", "/api/spaces/{space_id}/schedules/{schedule_id}", corespace.RoleMember, false},
 	{"DELETE", "/api/spaces/{space_id}/schedules/{schedule_id}", corespace.RoleMember, false},
 	{"GET", "/api/spaces/{space_id}/schedules/{schedule_id}/deliveries", corespace.RoleMember, false},
+	{"GET", "/api/spaces/{space_id}/schedule-preview", corespace.RoleMember, false},
 
 	// Reading what a space activated answers "why did this run have this
 	// plugin", which is any member's question. Changing an activation is the

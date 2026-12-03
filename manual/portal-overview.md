@@ -63,7 +63,9 @@ client. If less than an hour of your Portal session is left, the page offers
 - **Workflows** — reusable, step-by-step plans. See
   [Agents & workflows](portal-agents-workflows.md).
 - **Agents** — saved, reusable agent definitions.
-- **Artifacts** — files and outputs produced by runs.
+- **Artifacts** — files and outputs produced by runs. A row with a live public
+  link says so and when the last link expires. Search by name, or tick
+  **Shared only** to list just the shared ones.
 - **Administration** — deployment-wide settings. This appears only if you hold a
   system-administrator grant.
 
