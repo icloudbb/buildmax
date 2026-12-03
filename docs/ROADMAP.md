@@ -202,8 +202,8 @@ database password rotation, and disk and bucket monitoring, accepted the
 remaining partial rows as limits, and signed the decision on 2026-10-04; the
 redacted evidence bundle is published on the release.
 
-**Next:** requalify a later candidate once the R6 rework tasks land, then cut
-the Beta from it. The gate qualifies the immutable artifacts proposed for
+**Next:** requalify a later candidate once the R6 re-audit's two Major findings
+are fixed or accepted, then cut the Beta from it. The gate qualifies the immutable artifacts proposed for
 release, and v0.2.0-alpha.23 through v0.2.0-alpha.25 shipped Portal, Desktop,
 sign-in, and security updates without qualification. On 2026-12-03 the project
 owner chose this over cutting the Beta from the qualified v0.2.0-alpha.22
@@ -347,7 +347,7 @@ being duplicated here.
 
 **Status:** in-progress
 
-**Opened 2026-10-05; the Beta candidate waits on its rework tasks.** The
+**Opened 2026-10-05; the Beta candidate waits on its re-audit findings.** The
 v0.2.0-alpha.22 qualification proved the journeys work, but only their
 implementers drove them: the non-author operator journey was waived, the Desktop
 UI suite and packaged launch were accepted as partial, and no Portal or Desktop
@@ -357,7 +357,7 @@ design tokens, hard-coded colors that ignore dark mode, no visual-regression or
 contrast guardrail, a Desktop that reuses almost none of `@buildmax/gui`, and an
 English-only interface.
 
-**Foundation done; rework partly shipped.** Every Portal page composes its
+**Foundation and rework shipped.** Every Portal page composes its
 fields, menus, toasts, loading, status, and page anatomy from `@buildmax/gui`,
 and Desktop takes its dialogs, drawer, buttons, and icons from it, with one icon
 set across Portal, Desktop, and gui. Every referenced token is defined for both
@@ -372,13 +372,20 @@ visual language rather than replace it, and decided that whatever page a
 signed-in person lands on shows the work that needs them. The Portal rework
 shipped its landing on Issues with what is waiting on the person, real sidebar
 navigation, run and work naming, Administration in human labels, and full-page
-Workflow authoring by 2026-10-21. The CLI/TUI is out of scope.
+Workflow authoring by 2026-10-21. Portal's schedule form and Files and
+Artifacts findability, and Desktop's narrow windows, first launch, diff and
+terminal tabs, schedule form, and a Home across Spaces that shows what waits on
+the person followed by 2026-12-03. The CLI/TUI is out of scope.
 
-**Next:** the remaining rework tasks in the [backlog](backlog/README.md):
-Portal's schedule form (48) and Files and Artifacts (50); Desktop's narrow
-window and first launch (52), diff and terminal tabs (54), schedule form (56),
-and a Home that shows the work that needs the person (58). Then re-run the
-phase 0 journeys in both locales against the audit baseline.
+**Next:** triage the
+[Portal](contribute/exploratory-runs/2026-12-03-portal-ui-reaudit.md) and
+[Desktop](contribute/exploratory-runs/2026-12-03-desktop-ui-reaudit.md)
+re-audit of 2026-12-03, which ran after the last rework tasks shipped. It
+resolved seven of the eight baseline Majors and found one new Major. Desktop's
+Start chat still opens no chat the first time after the app starts (D3), and a
+member of several Spaces lands in Portal where nothing waits while their work
+waits in another Space (N1), which revisits the navigation record's decision on
+Space-scoped landing and needs the maintainer's decision.
 
 **Done when:** every Blocker and Major audit finding is resolved or accepted
 with a reason and a re-audit finds none new, the token, contrast, and
