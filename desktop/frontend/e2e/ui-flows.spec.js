@@ -80,13 +80,17 @@ test('collapses and re-expands the sidebar', async ({ page }) => {
 test('a narrow window hides the sidebar and opens it over the content', async ({ page }) => {
   const shell = page.locator('.shell')
   const title = page.locator('.page-home__title')
+  const lines = async () => {
+    const box = await title.boundingBox()
+    const lineHeight = await title.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight))
+    return box.height / lineHeight
+  }
   for (const width of [390, 768]) {
     await page.setViewportSize({ width, height: 800 })
     // The heading keeps whole words on a line: its line count is what a
-    // letter-by-letter break would inflate.
-    const box = await title.boundingBox()
-    const lineHeight = await title.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight))
-    expect(box.height / lineHeight, `${width}px heading lines`).toBeLessThan(2.5)
+    // letter-by-letter break would inflate. Polled, because the sidebar
+    // collapses a render after the resize, widening the column.
+    await expect.poll(lines, { message: `${width}px heading lines` }).toBeLessThan(2.5)
   }
 
   await page.setViewportSize({ width: 390, height: 800 })
