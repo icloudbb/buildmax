@@ -1,8 +1,14 @@
 import { Button, useLocale } from '@buildmax/gui';
 import { folderBaseName, formatSessionMeta } from '../lib/format';
 import { useT } from '../i18n';
+import { NeedsMeSection } from './NeedsMeSection';
 
-export function HomeDashboard({ recentSessions, recentProjects, projectById, onSelectSession, onOpenProject, onCreateProject }) {
+// While signed in to a server, Home opens with what waits on the person across
+// their Spaces (`app` and `onOpenIssue` are given only then); the local Home
+// is the recent lists alone.
+export function HomeDashboard({
+  recentSessions, recentProjects, projectById, onSelectSession, onOpenProject, onCreateProject, app, onOpenIssue,
+}) {
   const t = useT();
   const { locale } = useLocale();
   // Nothing to continue yet: invite a start instead.
@@ -18,6 +24,8 @@ export function HomeDashboard({ recentSessions, recentProjects, projectById, onS
           {t('shell.newProject')}
         </Button>
       </div>
+
+      {app && onOpenIssue && <NeedsMeSection app={app} onOpenIssue={onOpenIssue} />}
 
       <div className="page-home__grid">
         <section className="page-home__section" aria-label={t('home.recentChats')}>

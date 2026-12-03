@@ -121,6 +121,8 @@ export default function App() {
   // The primary center view. 'workbench' is Home or a project workspace;
   // 'schedules' and 'issues' are first-class surfaces reached from the sidebar.
   const [view, setView] = useState('workbench');
+  // The Issue Home's "Waiting on you" asked the Issues view to open, if any.
+  const [issueToOpen, setIssueToOpen] = useState(null);
   const [leftCollapsed, setLeftCollapsed] = useState(() => readStored(LS_SIDEBAR_COLLAPSED, false) === true);
   const narrowWindow = useMediaQuery(NARROW_WINDOW_QUERY);
   const [narrowSidebarFor, setNarrowSidebarFor] = useState(null);
@@ -1237,7 +1239,7 @@ export default function App() {
             view={view}
             onHome={handleGoHome}
             onSchedules={() => setView('schedules')}
-            onIssues={serverMode ? () => setView('issues') : undefined}
+            onIssues={serverMode ? () => { setIssueToOpen(null); setView('issues'); } : undefined}
             projects={projects}
             currentProject={currentProject}
             sessionsByProject={sessionsByProject}
@@ -1319,6 +1321,8 @@ export default function App() {
                 <SchedulesView app={app} />
               ) : view === 'issues' ? (
                 <IssuesView
+                  key={issueToOpen ? `${issueToOpen.space_id}/${issueToOpen.id}` : 'inbox'}
+                  initialIssue={issueToOpen}
                   app={app}
                   projects={projects}
                   currentProject={currentProject}
@@ -1332,6 +1336,8 @@ export default function App() {
                   onSelectSession={handleSelectSession}
                   onOpenProject={enterProject}
                   onCreateProject={() => setShowCreateModal(true)}
+                  app={serverMode ? app : undefined}
+                  onOpenIssue={serverMode ? (issue) => { setIssueToOpen(issue); setView('issues'); } : undefined}
                 />
               ) : (
                 <div className={`workspace-grid${totalPanes > 1 ? ' workspace-grid--split' : ''}`}>
