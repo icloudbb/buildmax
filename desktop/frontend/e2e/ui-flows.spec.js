@@ -56,7 +56,8 @@ test('the New Project form keeps Create disabled until a folder is chosen', asyn
 })
 
 test('the home page shows its empty-state guidance in a fresh sandbox', async ({ page }) => {
-  await expect(page.locator('.page-home__title')).toHaveText('Continue your work')
+  // Nothing to continue yet, so the heading invites a start.
+  await expect(page.locator('.page-home__title')).toHaveText('Open a project to start')
   await expect(page.getByRole('heading', { name: 'Recent chats' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Recent projects' })).toBeVisible()
   // No account, no history: both collections render their empty copy, not rows.
@@ -76,6 +77,42 @@ test('collapses and re-expands the sidebar', async ({ page }) => {
   await expect(shell).not.toHaveClass(/shell--left-collapsed/)
 })
 
+test('a narrow window hides the sidebar and opens it over the content', async ({ page }) => {
+  const shell = page.locator('.shell')
+  const title = page.locator('.page-home__title')
+  const lines = async () => {
+    const box = await title.boundingBox()
+    const lineHeight = await title.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight))
+    return box.height / lineHeight
+  }
+  for (const width of [390, 768]) {
+    await page.setViewportSize({ width, height: 800 })
+    // The heading keeps whole words on a line: its line count is what a
+    // letter-by-letter break would inflate. Polled, because the sidebar
+    // collapses a render after the resize, widening the column.
+    await expect.poll(lines, { message: `${width}px heading lines` }).toBeLessThan(2.5)
+  }
+
+  await page.setViewportSize({ width: 390, height: 800 })
+  await expect(shell).toHaveClass(/shell--left-collapsed/)
+  await page.getByRole('button', { name: 'Show sidebar' }).click()
+  await expect(shell).toHaveClass(/shell--sidebar-overlay/)
+  await expect(page.locator('.sidebar')).toBeVisible()
+  // Over the content, not beside it: the content column keeps the window's width.
+  expect((await page.locator('.shell__main').boundingBox()).width).toBeGreaterThan(380)
+
+  // A click outside closes it, and so does going somewhere.
+  await page.locator('.sidebar-backdrop').click({ position: { x: 380, y: 400 } })
+  await expect(shell).toHaveClass(/shell--left-collapsed/)
+  await page.getByRole('button', { name: 'Show sidebar' }).click()
+  await page.locator('.sidebar').getByRole('button', { name: 'Schedules' }).click()
+  await expect(shell).toHaveClass(/shell--left-collapsed/)
+
+  // Back at full width the remembered, shown sidebar returns beside the content.
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect(shell).not.toHaveClass(/shell--left-collapsed|shell--sidebar-overlay/)
+})
+
 test('opening the server sign-in and cancelling returns to local mode', async ({ page }) => {
   await page.locator('.sidebar__user-trigger').click()
   await page.getByText('Sign in to a server', { exact: true }).click()
@@ -88,7 +125,7 @@ test('opening the server sign-in and cancelling returns to local mode', async ({
 
   await login.locator('.login-page__local').click()
   await expect(login).toBeHidden()
-  await expect(page.locator('.page-home__title')).toHaveText('Continue your work')
+  await expect(page.locator('.page-home__title')).toHaveText('Open a project to start')
 })
 
 test('the sign-in page asks for the server before offering a way in, and switches language in place', async ({ page }) => {

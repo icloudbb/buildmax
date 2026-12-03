@@ -99,7 +99,10 @@ export function TabBar({
   };
 
   return (
-    <div className="workspace-tabs__bar" role="tablist" aria-label={t('chat.tabs.label')}>
+    <div className="workspace-tabs__bar">
+      {/* Only the tabs scroll, so the new-tab and split controls stay in
+          reach however many tabs are open. */}
+      <div className="workspace-tabs__strip" role="tablist" aria-label={t('chat.tabs.label')}>
       {tabs.map((tab, i) => (
         <div
           key={tab.key}
@@ -182,6 +185,7 @@ export function TabBar({
           )}
         </div>
       ))}
+      </div>
       {onNewTab && (
         <button
           type="button"

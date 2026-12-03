@@ -4,6 +4,8 @@ export const homeMessages = {
   en: {
     'home.title': 'Continue your work',
     'home.subtitle': 'Pick up a recent chat or open a project workspace.',
+    'home.titleFresh': 'Open a project to start',
+    'home.subtitleFresh': 'Create a project from a folder, then start a chat in it.',
     'home.recentChats': 'Recent chats',
     'home.noRecentChats': 'No recent chats yet.',
     'home.unknownProject': 'Unknown project',
@@ -15,7 +17,7 @@ export const homeMessages = {
     'home.age.days': '{n}d',
 
     'home.create.name': 'Name',
-    'home.create.namePlaceholder': 'My Project',
+    'home.create.namePlaceholder': 'Defaults to the folder name',
     'home.create.folder': 'Folder',
     'home.create.chooseFolder': 'Choose folder…',
     'home.create.browseFailed': 'Could not open folder picker.',
@@ -40,6 +42,8 @@ export const homeMessages = {
   'zh-CN': {
     'home.title': '继续你的工作',
     'home.subtitle': '接着最近的对话，或打开一个项目工作区。',
+    'home.titleFresh': '打开一个项目开始工作',
+    'home.subtitleFresh': '用一个文件夹创建项目，然后在其中开始对话。',
     'home.recentChats': '最近的对话',
     'home.noRecentChats': '还没有最近的对话。',
     'home.unknownProject': '未知项目',
@@ -51,7 +55,7 @@ export const homeMessages = {
     'home.age.days': '{n} 天',
 
     'home.create.name': '名称',
-    'home.create.namePlaceholder': '我的项目',
+    'home.create.namePlaceholder': '默认使用文件夹名称',
     'home.create.folder': '文件夹',
     'home.create.chooseFolder': '选择文件夹…',
     'home.create.browseFailed': '无法打开文件夹选择器。',

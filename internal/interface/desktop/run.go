@@ -17,6 +17,10 @@ func Run(assets fs.FS) error {
 		Title:  "BuildMax",
 		Width:  1280,
 		Height: 800,
+		// Below this the sidebar hides and opens over the content (App.jsx),
+		// and the content column itself stops being readable.
+		MinWidth:  640,
+		MinHeight: 480,
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 		},

@@ -41,6 +41,8 @@
   display: flex;
   flex: 1;
   min-height: 0;
+  /* Anchors the narrow-window sidebar overlay. */
+  position: relative;
 }
 
 .shell__main {
@@ -95,11 +97,24 @@
   color: var(--color-text-muted);
 }
 
+/* Two columns while both fit their minimums, one below, decided by the
+   content column's own width rather than the window's, since the sidebar
+   takes a variable share of the window. */
 .page-home__grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(16rem, 0.8fr);
+  display: flex;
+  flex-wrap: wrap;
   gap: 1rem;
-  align-items: start;
+  align-items: flex-start;
+}
+
+.page-home__grid > .page-home__section:first-child {
+  flex: 1.2 1 0;
+  min-width: min(100%, 20rem);
+}
+
+.page-home__grid > .page-home__section:nth-child(2) {
+  flex: 0.8 1 0;
+  min-width: min(100%, 16rem);
 }
 
 .page-home__section {
@@ -180,10 +195,6 @@
 
   .page-home__header {
     flex-direction: column;
-  }
-
-  .page-home__grid {
-    grid-template-columns: 1fr;
   }
 }
 
