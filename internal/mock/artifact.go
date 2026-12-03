@@ -3,6 +3,7 @@ package mock
 import (
 	"context"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -16,6 +17,8 @@ type MockArtifactStore struct {
 	// CreateErr, when set, fails every create — the case where content is
 	// already durable and the record is not.
 	CreateErr error
+	// shares answers ListQuery.SharedAt; NewMockArtifactShareStore sets it.
+	shares *MockArtifactShareStore
 }
 
 func (m *MockArtifactStore) CreateArtifact(_ context.Context, in coreartifact.CreateInput) (*coreartifact.Artifact, error) {
@@ -57,14 +60,29 @@ func (m *MockArtifactStore) GetArtifact(_ context.Context, artifactID string) (*
 	return nil, nil
 }
 
-func (m *MockArtifactStore) ListArtifactsBySpace(_ context.Context, spaceID string, limit, offset int) ([]coreartifact.Artifact, int, error) {
+func (m *MockArtifactStore) ListArtifactsBySpace(_ context.Context, spaceID string, q coreartifact.ListQuery, limit, offset int) ([]coreartifact.Artifact, int, error) {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	var live []coreartifact.Artifact
+	search := strings.ToLower(q.Search)
 	for i := range m.items {
-		if m.items[i].SpaceID == spaceID && m.items[i].DeletedAt == nil {
-			live = append(live, m.items[i])
+		it := m.items[i]
+		if it.SpaceID != spaceID || it.DeletedAt != nil {
+			continue
 		}
+		if search != "" && !strings.Contains(strings.ToLower(it.Filename), search) && !strings.Contains(strings.ToLower(it.Title), search) {
+			continue
+		}
+		live = append(live, it)
+	}
+	m.mu.Unlock()
+	if q.SharedAt != nil {
+		shared := live[:0]
+		for _, it := range live {
+			if m.shares != nil && m.shares.hasLiveShare(it.ID, *q.SharedAt) {
+				shared = append(shared, it)
+			}
+		}
+		live = shared
 	}
 	sort.SliceStable(live, func(i, j int) bool { return live[i].CreatedAt.After(live[j].CreatedAt) })
 	page, total := paginate(live, limit, offset)

@@ -9,7 +9,7 @@ export const filesMessages = {
     "files.uploadFiles": "Upload Files",
     "files.uploadFolder": "Upload Folder",
     "files.back": "Back",
-    "files.root": "home",
+    "files.root": "All files",
     "files.emptyRoot":
       "Nothing uploaded yet. Upload files or a folder above, or have an agent write here during a run.",
     "files.emptyFolder": "(empty)",
@@ -31,7 +31,7 @@ export const filesMessages = {
     "files.uploadFiles": "上传文件",
     "files.uploadFolder": "上传文件夹",
     "files.back": "返回",
-    "files.root": "根目录",
+    "files.root": "全部文件",
     "files.emptyRoot": "还没有上传任何内容。可在上方上传文件或文件夹，或让 Agent 在运行时写入这里。",
     "files.emptyFolder": "（空）",
     "files.directoryTree": "目录树",

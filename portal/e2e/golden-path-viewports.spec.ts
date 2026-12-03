@@ -138,7 +138,7 @@ test("switch Space, start Chat, open an Issue's latest run, browse Files, and re
 
     // --- Browse Files ---
     await page.goto(`/#/spaces/${current.spaceId}/files`)
-    await expect(page.getByRole("heading", { name: "Files" })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Files", level: 1 })).toBeVisible()
     await expectNoHorizontalOverflow(page, `${width}px browse Files`)
 
     // --- Reach Space settings ---

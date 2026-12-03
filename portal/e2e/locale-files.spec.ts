@@ -17,6 +17,9 @@ test("the Files page reads in Chinese", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "文件", level: 1 })).toBeVisible()
   await expect(page.getByRole("button", { name: "上传文件", exact: true })).toBeVisible()
   await expect(page.getByRole("button", { name: "上传文件夹", exact: true })).toBeVisible()
+  // The tree root and the panel title name the root the same way.
+  await expect(page.getByRole("list", { name: "文件夹树" }).getByRole("button", { name: "全部文件", exact: true })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "全部文件", level: 2 })).toBeVisible()
 
   await page.getByRole("button", { name }).click()
   const viewer = page.getByLabel("文件内容")
