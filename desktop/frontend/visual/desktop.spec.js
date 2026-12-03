@@ -75,6 +75,31 @@ const changed = {
   },
 }
 
+// Signed in to a server, with work across two Spaces waiting on the person.
+const waiting = {
+  ...worked,
+  GetAuthStatus: { logged_in: true, server_url: 'https://buildmax.example.com', email: 'ada@example.com', user_id: 'usr_ada' },
+  ListNeedsMe: {
+    issues: {
+      items: [{ issue: { id: 'iss_1', space_id: 'spc_eng', space_name: 'Engine', title: 'Unblock the release report', status: 'todo', version: 4, updated_at: '2026-03-04T14:50:00Z' }, reason: 'run_failed' }],
+      total: 1,
+    },
+    awaiting: {
+      items: [{ space_id: 'spc_eng', space_name: 'Engine', id: 'tsk_2', title: 'Summarize the checklist', origin_kind: 'workflow', origin_name: 'Release readiness', origin_step: 2, at: '2026-03-04T15:00:00Z', error: '', portal_path: '#/spaces/spc_eng/tasks/tsk_2' }],
+      total: 1,
+    },
+    requests: {
+      items: [{ space_id: 'spc_docs', space_name: 'Docs', id: 'req_1', kind: 'input', node_id: 'approve', summary: 'Approve the draft release notes, or decline them with a reason.', created_at: '2026-03-04T13:30:00Z', portal_path: '#/spaces/spc_docs/workflow-runs/wfr_1' }],
+      total: 1,
+    },
+    failed: {
+      items: [{ space_id: 'spc_eng', space_name: 'Engine', id: 'tsk_3', title: 'Report the endpoint', origin_kind: 'issue', origin_name: 'Unblock the release report', origin_step: 0, at: '2026-03-04T14:45:00Z', error: 'secret grant unavailable', portal_path: '#/spaces/spc_eng/tasks/tsk_3' }],
+      total: 14,
+    },
+    warnings: [],
+  },
+}
+
 // Two local schedules, one paused, with a long working directory, and their
 // last two runs. Times are fixed instants shown in each schedule's own zone.
 const scheduled = {
@@ -135,6 +160,14 @@ const views = [
       await page.getByRole('button', { name: 'Changes' }).click()
       await page.getByRole('button', { name: /main\.go/ }).first().dblclick()
       await expect(page.getByRole('table', { name: 'src/main.go' })).toBeVisible()
+    },
+  },
+  {
+    name: 'home-waiting',
+    bridge: waiting,
+    open: async (page) => {
+      await expect(page.getByRole('heading', { name: 'Waiting on you' })).toBeVisible()
+      await expect(page.getByText('Release readiness · Step 2')).toBeVisible()
     },
   },
   {

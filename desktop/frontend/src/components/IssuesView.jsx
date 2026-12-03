@@ -20,12 +20,13 @@ function errorText(err) {
 // the open Issues they own, one Issue's detail, and the three things a person
 // does from a local workbench — move its status, comment on it, and start a
 // local chat from it. Planning the whole Space stays in Portal.
-export function IssuesView({ app, projects, currentProject, onStartChat }) {
+// initialIssue, when given, is the Issue Home asked to open.
+export function IssuesView({ app, projects, currentProject, onStartChat, initialIssue = null }) {
   const t = useT();
   const { locale } = useLocale();
   const [inbox, setInbox] = useState(null);
   const [inboxError, setInboxError] = useState(null);
-  const [selected, setSelected] = useState(null);
+  const [selected, setSelected] = useState(initialIssue);
   const [detail, setDetail] = useState(null);
   const [detailError, setDetailError] = useState(null);
   const [statusBusy, setStatusBusy] = useState(false);

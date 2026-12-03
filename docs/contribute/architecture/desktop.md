@@ -404,6 +404,14 @@ status it was given and reports a 409 as `conflict`, which the view answers by
 reloading. `CommentOnIssue` posts without `author_kind`, so the comment is the
 person's, not a `local_agent` report.
 
+In server mode Home opens with "Waiting on you" (`components/NeedsMeSection.jsx`).
+`ListNeedsMe` in `internal/interface/desktop/needs_me.go` reads
+`GET /api/spaces/{space_id}/needs-me` for each Space, adds the Spaces' group
+totals, keeps up to ten items per group, and returns unreadable Spaces as
+warnings, as `ListMyIssues` does. An Issue opens in the Issues view, selected.
+Runs and Workflow requests carry a Portal hash route; `OpenInPortal` accepts
+only such a route and opens it on the signed-in server in the system browser.
+
 **Start chat** is a hand-off, not a link. `src/lib/useChatStart.js` owns
 starting a new chat in a project, for the sidebar's "+", a newly opened project,
 and an Issue: it holds a one-shot draft keyed by project and, when the project

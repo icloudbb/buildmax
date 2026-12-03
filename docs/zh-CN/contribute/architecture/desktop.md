@@ -131,6 +131,8 @@ Issue，显示单个 Issue 的描述、子 Issue 和最近讨论，可以改变�
 `SetIssueStatus` 只发送给定的版本号和状态，并把 409 报告为 `conflict`，视图据此重新加载。
 `CommentOnIssue` 发送时不带 `author_kind`，因此评论属于本人，而不是一条 `local_agent` 汇报。
 
+服务器模式下，Home 以“等待你处理”开头（`components/NeedsMeSection.jsx`）。`internal/interface/desktop/needs_me.go` 中的 `ListNeedsMe` 为每个 Space 读取 `GET /api/spaces/{space_id}/needs-me`，把各 Space 的分组总数相加，每组最多保留十项，并像 `ListMyIssues` 一样把无法读取的 Space 作为警告返回。Issue 在 Issues 视图中以选中状态打开。运行与 Workflow 请求带有 Portal 的 hash 路由；`OpenInPortal` 只接受这种路由，并在系统浏览器中于已登录的服务器上打开它。
+
 **Start chat** 是一次交接，而不是关联。`src/lib/useChatStart.js` 负责在 Project 中新开聊天，供侧边栏的
 “+”、新打开的 Project 和 Issue 使用：它按 Project 保存一份一次性草稿；当该 Project 不是当前 Project 时，
 它记下这次新开，等 App 的 Project 切换 effect 恢复该 Project 的布局时，聚焦一个新聊天，而不是上次位于

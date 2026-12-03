@@ -181,6 +181,75 @@
   color: var(--color-text-subtle);
 }
 
+/* "Waiting on you", above the recent lists while signed in to a server. */
+.needs-me__count {
+  font-size: 0.78rem;
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+.needs-me__groups {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-top: 0.5rem;
+}
+
+.needs-me__group-title {
+  margin: 0;
+  padding-top: 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.needs-me__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.needs-me__list li:last-child .page-home__item {
+  border-bottom: none;
+}
+
+.needs-me__item-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.needs-me__item-head .page-home__item-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.needs-me__action {
+  flex-shrink: 0;
+  font-size: 0.78rem;
+  color: var(--color-link);
+}
+
+.needs-me__more {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+}
+
+.needs-me__notice {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.5rem 0 0;
+  font-size: 0.82rem;
+  color: var(--color-text-muted);
+}
+
+.needs-me__notice--error {
+  color: var(--color-danger);
+}
+
 .page-home__empty {
   margin: 0;
   padding: 1rem 0;

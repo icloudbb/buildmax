@@ -24,6 +24,14 @@ vi.mock('./lib/wailsRuntime', () => ({
   },
 }));
 
+// signInOutcome delivers the browser sign-in's outcome once the page listens
+// for it. The code is on screen a render before the listening effect runs, so
+// firing straight after it appears can reach no listener.
+async function signInOutcome(result) {
+  await waitFor(() => expect(listeners['desktop/browser-sign-in']).toBeTypeOf('function'));
+  act(() => listeners['desktop/browser-sign-in'](result));
+}
+
 afterEach(() => {
   cleanup();
   configuredServer = '';
@@ -248,13 +256,13 @@ describe('LoginPage waiting for a browser sign-in', () => {
     const onLogin = vi.fn();
     await startWaiting({ onLogin });
     const status = { logged_in: true, server_url: 'https://buildmax.corp.example', email: 'alice@example.com' };
-    act(() => listeners['desktop/browser-sign-in']({ outcome: 'signed_in', status }));
+    await signInOutcome({ outcome: 'signed_in', status });
     expect(onLogin).toHaveBeenCalledWith(status);
   });
 
   it('returns to the form saying the sign-in was denied', async () => {
     await startWaiting();
-    act(() => listeners['desktop/browser-sign-in']({ outcome: 'denied' }));
+    await signInOutcome({ outcome: 'denied' });
     expect(screen.queryByText('WDJB-MJHT')).toBeNull();
     expect(screen.getByRole('alert').textContent).toBe('Sign-in was denied in the browser.');
   });
@@ -269,7 +277,7 @@ describe('LoginPage waiting for a browser sign-in', () => {
     expect(screen.getByRole('button', { name: '重新打开浏览器' })).toBeTruthy();
     expect(screen.getByRole('button', { name: '复制链接' })).toBeTruthy();
 
-    act(() => listeners['desktop/browser-sign-in']({ outcome: 'expired' }));
+    await signInOutcome({ outcome: 'expired' });
     expect(screen.getByRole('alert').textContent).toBe('登录请求已过期，请重新开始。');
     fireEvent.click(screen.getByRole('button', { name: 'English' }));
     expect(screen.getByRole('alert').textContent).toBe('The sign-in request expired. Start again.');

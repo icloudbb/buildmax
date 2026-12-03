@@ -1003,7 +1003,12 @@ caller's Tasks — created, requested through a Space Assistant, or started on a
 Issue they own — whose latest run failed or ended on questions; and every
 pending Workflow request in the Space. Each group holds up to ten items and its
 total, nothing is stored to dismiss an item, and a Workflow step's Task is left
-to its Workflow run. It is Space-scoped; Desktop's Home does not use it yet. A
+to its Workflow run. It is Space-scoped. Signed in to a server, Desktop's Home
+opens with the same section across every Space the person belongs to: the
+`ListNeedsMe` binding reads each Space's needs-me and names any Space it could
+not read rather than dropping it. An Issue opens in Desktop's Issues view; a run
+or a Workflow request opens in Portal, on the signed-in server, where it is
+resolved. A
 component
 specimen is now served at `/specimen`, outside the authenticated shell: it
 renders the shared action grammar, semantic tokens, status vocabulary, and every
