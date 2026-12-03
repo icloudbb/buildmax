@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from "react"
+import { useEffect, useId, useMemo, useState } from "react"
 import {
   Background,
   Controls,
@@ -13,6 +13,7 @@ import {
   type Node,
   type NodeChange,
   type NodeProps,
+  useUpdateNodeInternals,
 } from "@xyflow/react"
 import "@xyflow/react/dist/style.css"
 import { Button, Field, Input, Select, Textarea } from "@buildmax/gui"
@@ -95,6 +96,19 @@ function StepNodeComponent({ data, selected }: NodeProps<StepNode>) {
 }
 
 const nodeTypes = { wfStep: StepNodeComponent }
+
+/** Measures the nodes again each time they are rebuilt. A rebuilt node carries
+ *  no measurements, so React Flow hides it, and draws none of its edges, until
+ *  its ResizeObserver reports; a rebuild landing just after that report waits
+ *  forever, because a node whose size does not change is not reported again.
+ *  Rendered inside ReactFlow, so this runs after the rebuild reaches its store. */
+function MeasureRebuiltNodes({ nodes }: { nodes: StepNode[] }) {
+  const updateNodeInternals = useUpdateNodeInternals()
+  useEffect(() => {
+    updateNodeInternals(nodes.map((node) => node.id))
+  }, [nodes, updateNodeInternals])
+  return null
+}
 
 /** Column-by-longest-dependency-chain layout, so a node sits to the right of
  *  every node it needs. Positions are UI-only and never leave this component. */
@@ -382,6 +396,7 @@ export function WorkflowVisualEditor({ state, agents, disabled }: WorkflowVisual
                   fitView
                   minZoom={0.2}
                 >
+                  <MeasureRebuiltNodes nodes={nodes} />
                   <Background />
                   <Controls showInteractive={false} />
                 </ReactFlow>
