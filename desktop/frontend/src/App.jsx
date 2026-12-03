@@ -1003,6 +1003,16 @@ export default function App() {
       </ThemeProvider>
     );
   }
+  // Terminals are portalled into a per-terminal host element (moved between
+  // slot and park with appendChild), so they stay mounted -- and keep their
+  // scrollback -- across tab switches, pane moves, grid re-tiling, and project
+  // switches. The sign-in page renders them at the same place in the tree as
+  // the shell does, so opening it does not dispose a terminal either.
+  const terminalLayer = [
+    <div key="terminal-park" className="terminal-park" ref={setTermPark} aria-hidden />,
+    <TerminalHost key="terminal-host" hosts={termHosts} activeById={terminalActiveById} metaById={terminalMetaById} />,
+  ];
+
   // An expired login is not silently swapped for local models: that would send
   // prompts somewhere nobody chose. Signing in again or signing out are the two
   // ways on, and signing out is what returns this app to local mode.
@@ -1022,6 +1032,7 @@ export default function App() {
             setSignInOpen(false);
           }}
         />
+        {terminalLayer}
       </ThemeProvider>
     );
   }
@@ -1421,12 +1432,7 @@ export default function App() {
         </div>
       </div>
 
-      {/* Terminals are portalled into a per-terminal host element (moved between
-          slot and park with appendChild), so they stay mounted — and keep their
-          scrollback — across tab switches, pane moves, grid re-tiling, and
-          project switches. */}
-      <div className="terminal-park" ref={setTermPark} aria-hidden />
-      <TerminalHost hosts={termHosts} activeById={terminalActiveById} metaById={terminalMetaById} />
+      {terminalLayer}
 
       {showCreateModal && (
         <CreateProjectModal

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildDiffTree, parsePatchLines, toolCallTarget } from './format.js'
+import { buildDiffTree, parsePatchLines, patchHunks, toolCallTarget } from './format.js'
 
 describe('toolCallTarget', () => {
   it('names the file a call acts on, in full', () => {
@@ -45,6 +45,19 @@ describe('parsePatchLines', () => {
     const secondHunkRows = rows.filter((r) => r.kind !== 'header' && r.hunk === 1)
     expect(firstHunkRows.map((r) => r.text)).toEqual(['@@ -1,2 +1,2 @@', '-old first', '+new first', ' context one'])
     expect(secondHunkRows.map((r) => r.text)).toEqual(['@@ -10,2 +10,2 @@', '-old second', '+new second', ' context two'])
+  })
+})
+
+describe('patchHunks', () => {
+  it('drops Git headers and markers, keeping one group per hunk', () => {
+    const hunks = patchHunks(parsePatchLines(`${TWO_HUNK_PATCH}\n\\ No newline at end of file\n`))
+    expect(hunks).toHaveLength(2)
+    expect(hunks[0].rows).toEqual([
+      { kind: 'del', oldLine: 1, newLine: undefined, text: 'old first', tokens: undefined },
+      { kind: 'add', oldLine: undefined, newLine: 1, text: 'new first', tokens: undefined },
+      { kind: 'context', oldLine: 2, newLine: 2, text: 'context one', tokens: undefined },
+    ])
+    expect(hunks[1].rows.map((r) => r.text)).toEqual(['old second', 'new second', 'context two'])
   })
 })
 

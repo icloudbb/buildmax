@@ -227,7 +227,10 @@ the files it changed against its first parent (`GetCommit`), so a merge commit
 shows what its branch brought in. A single click opens a preview file or diff
 tab, which the next browse click replaces; a double-click opens a pinned one. A
 commit's file opens as a diff tab that carries the commit and reads that one
-patch (`GetCommitFileDiff`). All of these resolve the workspace from the session
+patch (`GetCommitFileDiff`). A diff tab renders through `LineDiff`, the
+approval card's renderer: `patchHunks` in `lib/format.js` drops Git's file
+headers and turns each hunk's rows into marker-and-text rows, carrying Shiki
+tokens from the high-contrast GitHub themes. All of these resolve the workspace from the session
 the way the file tree does, so a session in its own worktree shows that
 worktree's branch and history.
 
@@ -254,7 +257,9 @@ its scrollback. A parked or hidden terminal measures 0×0, so `TerminalPane`
 skips a fit whose proposed size is degenerate -- reflowing the buffer to a
 sliver would evict scrollback and resize the PTY -- and refits when its tab
 becomes active. Switching projects stashes the outgoing layout with its shells
-parked, not killed.
+parked, not killed. The sign-in page replaces the shell, so `App` renders the
+park and `TerminalHost` at the same place in the tree on that page too; an
+unmounted `TerminalHost` would dispose every emulator while its PTY lived on.
 
 Each project's layout is saved in the webview's `localStorage` under
 `bm.desktop.workspace.<project_id>`. A terminal tab is saved with its title and

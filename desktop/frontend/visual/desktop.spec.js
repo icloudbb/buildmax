@@ -31,6 +31,50 @@ const worked = {
   ],
 }
 
+// The worked machine with an Agent's uncommitted change to one file, for the
+// diff tab: hunks with +/− markers and their tints, in both themes.
+const changed = {
+  ...worked,
+  // Opening the project starts a new chat behind the diff tab, and the
+  // Explorer's Changes mode lists history beside the change.
+  ProjectNotices: [],
+  ListJobs: [],
+  GetRunStatus: null,
+  QueuedMessages: [],
+  GetSlashModels: { models: [], current: '' },
+  GetSlashSkills: { skills: [] },
+  GetSlashCommands: [],
+  GetGitBranch: 'main',
+  ListCommits: { commits: [], has_more: false, branch: 'main' },
+  ListWorkspaceDir: [{ name: 'src', path: 'src', is_dir: true }],
+  GetWorkspaceDiff: {
+    files: [{
+      path: 'src/main.go',
+      status: 'modified',
+      additions: 3,
+      deletions: 1,
+      patch: [
+        'diff --git a/src/main.go b/src/main.go',
+        'index 3b18e51..a9c2f07 100644',
+        '--- a/src/main.go',
+        '+++ b/src/main.go',
+        '@@ -1,7 +1,9 @@',
+        ' package main',
+        ' ',
+        ' import "fmt"',
+        ' ',
+        ' func main() {',
+        '-\tfmt.Println("hello")',
+        '+\tfor _, word := range []string{"hello", "goodbye"} {',
+        '+\t\tfmt.Println(word)',
+        '+\t}',
+        ' }',
+        '',
+      ].join('\n'),
+    }],
+  },
+}
+
 // Two local schedules, one paused, with a long working directory, and their
 // last two runs. Times are fixed instants shown in each schedule's own zone.
 const scheduled = {
@@ -81,6 +125,16 @@ const views = [
     bridge: worked,
     open: async (page) => {
       await expect(page.getByText('Tighten the retry policy').first()).toBeVisible()
+    },
+  },
+  {
+    name: 'diff',
+    bridge: changed,
+    open: async (page) => {
+      await page.getByRole('region', { name: 'Recent projects' }).getByRole('button', { name: /^analytical-engine/ }).click()
+      await page.getByRole('button', { name: 'Changes' }).click()
+      await page.getByRole('button', { name: /main\.go/ }).first().dblclick()
+      await expect(page.getByRole('table', { name: 'src/main.go' })).toBeVisible()
     },
   },
   {

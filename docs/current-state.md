@@ -192,7 +192,11 @@ terminal, file, and diff — fed by a project-scoped Explorer sidebar with
 Directory and Changes views. Tabs can be dragged between panes and split into a
 rows-and-columns grid or collapsed back to one tab strip; the layout is
 remembered per project, and terminal tabs restore their scrollback across a
-restart. A file tab can edit and save a workspace file. Each chat tab is its own
+restart and keep it while another view or the sign-in page is open. A diff tab
+shows the file's hunks without Git's headers, with a "+" or "−" on every
+changed line over a tint that meets contrast in both themes, through the same
+renderer as an approval's proposed change. Tabs close from the keyboard with
+Delete. A file tab can edit and save a workspace file. Each chat tab is its own
 session, so chats in different sessions run concurrently, and each session's
 tool approvals and `AskUser` questions appear and are answered in its own chat
 tab; a chat waiting on one while off screen shows an amber dot on its tab and

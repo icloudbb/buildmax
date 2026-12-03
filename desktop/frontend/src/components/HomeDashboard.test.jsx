@@ -75,10 +75,12 @@ describe('the home-to-chat journey in Chinese', () => {
       { key: 'chat:new-1', kind: 'chat', title: 'New Chat' },
       { key: 'terminal:t1', kind: 'terminal', title: 'Terminal 2' },
       { key: 'chat:s2', kind: 'chat', title: 'Fix login redirect' },
+      { key: 'diff:src/main.go', kind: 'diff', ref: 'src/main.go', title: 'main.go (diff)' },
     ];
     inChinese(<TabBar tabs={tabs} activeKey="chat:new-1" onSelect={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByRole('tab', { name: /新对话/ })).toBeTruthy();
     expect(screen.getByRole('tab', { name: /终端 2/ })).toBeTruthy();
     expect(screen.getByRole('tab', { name: /Fix login redirect/ })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /main\.go（变更）/ })).toBeTruthy();
   });
 });
