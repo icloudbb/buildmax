@@ -10,6 +10,7 @@ import type {
 } from "../../lib/api/types"
 import { getErrorMessage } from "../../lib/errorMessage"
 import { pageWindow } from "./pagination"
+import { useScrollToOpenedDetail } from "./useScrollToOpenedDetail"
 import { formatCount, quotaTierLabel } from "./labels"
 import { describeTierLimits } from "./quotaTier"
 import { roleLabel } from "./roles"
@@ -103,11 +104,7 @@ export function AdminSpaces({
     }
   }
 
-  // The detail panel renders below the list, so on a long list it opens off
-  // screen and the click reads as having done nothing.
-  useEffect(() => {
-    if (selected) detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
-  }, [selected])
+  useScrollToOpenedDetail(detailRef, selected, loading)
 
   const load = useCallback(
     (q: string, off: number) => {

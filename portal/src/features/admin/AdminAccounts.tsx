@@ -8,6 +8,7 @@ import { describeDisableOutcome } from "./disableOutcome"
 import { getErrorMessage } from "../../lib/errorMessage"
 import { navigate } from "../../router"
 import { pageWindow } from "./pagination"
+import { useScrollToOpenedDetail } from "./useScrollToOpenedDetail"
 import { roleLabel } from "./roles"
 import { lastSeenAt } from "../sessions/model"
 import {
@@ -105,11 +106,7 @@ export function AdminAccounts({
   const [sessions, setSessions] = useState<ApiAdminSession[]>([])
   const detailRef = useRef<HTMLElement | null>(null)
 
-  // The detail panel renders below the list, so on a long list it opens off
-  // screen and the click reads as having done nothing.
-  useEffect(() => {
-    if (selected) detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
-  }, [selected])
+  useScrollToOpenedDetail(detailRef, selected, loading)
   const [newEmail, setNewEmail] = useState("")
   const [busy, setBusy] = useState(false)
   const [disableTarget, setDisableTarget] = useState<ApiAdminUser | null>(null)
