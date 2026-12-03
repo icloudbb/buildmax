@@ -129,3 +129,66 @@ func TestListAndRetrievalCount(t *testing.T) {
 			resolved.Share.RetrievalCount, resolved.Share.LastRetrievedAt)
 	}
 }
+
+// The list's share filter and the share summary are one join each; only a real
+// database proves they count a live link and ignore a revoked or lapsed one, and
+// that the count and the page agree.
+func TestListArtifactsByShareStateAndSearch(t *testing.T) {
+	s, ctx := newTestStore(t)
+	spaceID := newTestSpace(t, s, newTestUser(t, s, "share-list"))
+	now := time.Now().UTC().Truncate(time.Second)
+	later, earlier, past := now.Add(48*time.Hour), now.Add(24*time.Hour), now.Add(-time.Hour)
+
+	shared := newTestArtifact(t, s, spaceID, 1, nil)
+	openShared := newTestArtifact(t, s, spaceID, 1, nil)
+	revoked := newTestArtifact(t, s, spaceID, 1, nil)
+	lapsed := newTestArtifact(t, s, spaceID, 1, nil)
+	if err := s.db.Model(&artifactRow{}).Where("public_id = ?", lapsed).
+		Updates(map[string]any{"filename": "Quarterly-NOTES.txt", "title": ""}).Error; err != nil {
+		t.Fatalf("rename: %v", err)
+	}
+	hash := func() string { return "h-" + testPublicID(t) }
+	newTestShare(t, s, shared, spaceID, hash(), &later)
+	newTestShare(t, s, shared, spaceID, hash(), &earlier)
+	newTestShare(t, s, openShared, spaceID, hash(), &later)
+	newTestShare(t, s, openShared, spaceID, hash(), nil)
+	gone := newTestShare(t, s, revoked, spaceID, hash(), &later)
+	if _, err := s.RevokeArtifactShare(ctx, revoked, gone, now); err != nil {
+		t.Fatalf("revoke: %v", err)
+	}
+	newTestShare(t, s, lapsed, spaceID, hash(), &past)
+
+	items, total, err := s.ListArtifactsBySpace(ctx, spaceID, coreartifact.ListQuery{SharedAt: &now}, 50, 0)
+	if err != nil {
+		t.Fatalf("shared list: %v", err)
+	}
+	got := map[string]bool{}
+	for _, it := range items {
+		got[it.ID] = true
+	}
+	if total != 2 || len(items) != 2 || !got[shared] || !got[openShared] {
+		t.Errorf("shared list = %v (total %d), want %s and %s", got, total, shared, openShared)
+	}
+
+	states, err := s.LiveShareStates(ctx, []string{shared, openShared, revoked, lapsed}, now)
+	if err != nil {
+		t.Fatalf("LiveShareStates: %v", err)
+	}
+	if len(states) != 2 {
+		t.Fatalf("states = %+v, want only the two shared artifacts", states)
+	}
+	if st := states[shared]; st.LiveLinks != 2 || st.ExpiresAt == nil || !st.ExpiresAt.Equal(later) {
+		t.Errorf("shared state = %+v, want 2 links expiring %v", st, later)
+	}
+	if st := states[openShared]; st.LiveLinks != 2 || st.ExpiresAt != nil {
+		t.Errorf("open state = %+v, want 2 links and no expiry", st)
+	}
+
+	items, total, err = s.ListArtifactsBySpace(ctx, spaceID, coreartifact.ListQuery{Search: "notes"}, 50, 0)
+	if err != nil {
+		t.Fatalf("search: %v", err)
+	}
+	if total != 1 || len(items) != 1 || items[0].ID != lapsed {
+		t.Errorf("search = %+v (total %d), want only %s", items, total, lapsed)
+	}
+}

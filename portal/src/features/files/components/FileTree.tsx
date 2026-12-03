@@ -45,6 +45,7 @@ export function FileTree({
             <TreePanel
               node={tree}
               depth={0}
+              rootLabel={t("files.root")}
               expandedIds={expandedIds}
               selectedFolderId={selectedFolderId}
               onToggle={onToggle}

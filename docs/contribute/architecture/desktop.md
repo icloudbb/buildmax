@@ -368,7 +368,7 @@ English.
 Dialogs, the drawer, actions, and icons come from `@buildmax/gui`. Every dialog
 is gui's `BaseModal`: `components/Modals.jsx` holds New Project, `InfoModal` (the
 large, scrolling form the slash-command lists, the History picker, and the
-schedule dialogs use), and `ConfirmModal` for a destructive confirmation. The
+schedule dialogs use, with its action row stuck to the bottom), and `ConfirmModal` for a destructive confirmation. The
 background-jobs drawer is gui's `Drawer` from the end edge. Each moves focus
 inside when it opens, keeps Tab inside, closes on Escape, and returns focus to
 what opened it; a confirmation opened over a dialog answers Escape alone.

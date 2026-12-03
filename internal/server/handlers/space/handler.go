@@ -172,6 +172,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("PATCH /api/spaces/{space_id}/schedules/{schedule_id}", h.patchScheduleHandler)
 	mux.HandleFunc("DELETE /api/spaces/{space_id}/schedules/{schedule_id}", h.deleteScheduleHandler)
 	mux.HandleFunc("GET /api/spaces/{space_id}/schedules/{schedule_id}/deliveries", h.listScheduleDeliveriesHandler)
+	mux.HandleFunc("GET /api/spaces/{space_id}/schedule-preview", h.previewScheduleHandler)
 
 	// Plugin activation
 	mux.HandleFunc("GET /api/spaces/{space_id}/plugin-activations", h.listPluginActivationsHandler)

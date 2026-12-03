@@ -33,7 +33,7 @@ const schedulePollInterval = time.Minute
 // directory does not retry forever. Mirrors the server dispatcher's runaway guard.
 const maxScheduleFailures = 5
 
-// schedulePreviewCount is how many upcoming fire times PreviewScheduledTask
+// schedulePreviewCount is how many upcoming fire times CheckScheduledTask
 // returns, enough for the create form to show the cron expression's cadence.
 const schedulePreviewCount = 5
 
@@ -283,25 +283,49 @@ func (a *App) ListScheduledTasks() ([]ScheduledTaskPayload, error) {
 	return out, nil
 }
 
+// checkScheduledTask is the one validation of a task's prompt, cron expression,
+// and timezone: every invalid field at once, each with a code the view words,
+// and the next runs when the cadence is valid. It is schedule.PreviewRuns, the
+// rule Portal's schedules use, plus the prompt a local task requires.
+func checkScheduledTask(prompt, cronExpr, timezone string, now time.Time) schedule.Preview {
+	p := schedule.PreviewRuns(cronExpr, timezone, now, schedulePreviewCount)
+	if prompt == "" {
+		p.Errors = append([]schedule.FieldError{{Field: "prompt", Code: schedule.CodeRequired, Message: "Enter a prompt."}}, p.Errors...)
+	}
+	return p
+}
+
+// scheduleFieldsError is a save's refusal when checkScheduledTask finds a
+// problem. The dialog checks first and words each field itself; this is what a
+// caller that skipped the check reads.
+func scheduleFieldsError(p schedule.Preview) error {
+	if len(p.Errors) == 0 {
+		return nil
+	}
+	msgs := make([]string, len(p.Errors))
+	for i, fe := range p.Errors {
+		msgs[i] = fe.Field + ": " + fe.Message
+	}
+	return errors.New(strings.Join(msgs, " "))
+}
+
+// CheckScheduledTask reports what the dialog's fields would save as, before a
+// save: every invalid field at once, or the next runs. Create and Update apply
+// the same check, so the dialog never disagrees with a save.
+func (a *App) CheckScheduledTask(prompt, cronExpr, timezone string) schedule.Preview {
+	return checkScheduledTask(strings.TrimSpace(prompt), strings.TrimSpace(cronExpr), strings.TrimSpace(timezone), time.Now())
+}
+
 // CreateScheduledTask records a new task that runs prompt in workingDir on the
-// cron expression, in the given IANA timezone (default UTC). An empty workingDir
-// means the user's home directory. It is enabled and its first fire is the next
-// cron slot after now.
+// cron expression, in the given IANA timezone. An empty workingDir means the
+// user's home directory. It is enabled and its first fire is the next cron slot
+// after now.
 func (a *App) CreateScheduledTask(workingDir, name, prompt, cronExpr, timezone, model string) (ScheduledTaskPayload, error) {
 	prompt = strings.TrimSpace(prompt)
 	cronExpr = strings.TrimSpace(cronExpr)
 	timezone = strings.TrimSpace(timezone)
 	model = strings.TrimSpace(model)
-	if timezone == "" {
-		timezone = "UTC"
-	}
-	if prompt == "" {
-		return ScheduledTaskPayload{}, fmt.Errorf("a prompt is required")
-	}
-	if cronExpr == "" {
-		return ScheduledTaskPayload{}, fmt.Errorf("a cron expression is required")
-	}
-	if err := schedule.Validate(cronExpr, timezone); err != nil {
+	if err := scheduleFieldsError(checkScheduledTask(prompt, cronExpr, timezone, time.Now())); err != nil {
 		return ScheduledTaskPayload{}, err
 	}
 	dir, err := resolveWorkingDir(workingDir)
@@ -352,16 +376,7 @@ func (a *App) UpdateScheduledTask(id, workingDir, name, prompt, cronExpr, timezo
 	cronExpr = strings.TrimSpace(cronExpr)
 	timezone = strings.TrimSpace(timezone)
 	model = strings.TrimSpace(model)
-	if timezone == "" {
-		timezone = "UTC"
-	}
-	if prompt == "" {
-		return ScheduledTaskPayload{}, fmt.Errorf("a prompt is required")
-	}
-	if cronExpr == "" {
-		return ScheduledTaskPayload{}, fmt.Errorf("a cron expression is required")
-	}
-	if err := schedule.Validate(cronExpr, timezone); err != nil {
+	if err := scheduleFieldsError(checkScheduledTask(prompt, cronExpr, timezone, time.Now())); err != nil {
 		return ScheduledTaskPayload{}, err
 	}
 	dir, err := resolveWorkingDir(workingDir)
@@ -499,34 +514,6 @@ func (a *App) PickScheduleDir() (string, error) {
 		return "", fmt.Errorf("app not ready")
 	}
 	return wruntime.OpenDirectoryDialog(ctx, wruntime.OpenDialogOptions{Title: "Choose a working directory"})
-}
-
-// PreviewScheduledTask returns the next few UTC fire times of a cron expression
-// in a timezone, so the create form can show the cadence as the user types. It
-// validates the expression and timezone, returning the same error as a save.
-func (a *App) PreviewScheduledTask(cronExpr, timezone string) ([]string, error) {
-	cronExpr = strings.TrimSpace(cronExpr)
-	timezone = strings.TrimSpace(timezone)
-	if timezone == "" {
-		timezone = "UTC"
-	}
-	if cronExpr == "" {
-		return nil, fmt.Errorf("a cron expression is required")
-	}
-	if err := schedule.Validate(cronExpr, timezone); err != nil {
-		return nil, err
-	}
-	out := make([]string, 0, schedulePreviewCount)
-	after := time.Now().UTC()
-	for range schedulePreviewCount {
-		next, err := schedule.Next(cronExpr, timezone, after)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, next.UTC().Format(time.RFC3339))
-		after = next
-	}
-	return out, nil
 }
 
 // ListScheduleRuns returns the run history across every task, newest first, with

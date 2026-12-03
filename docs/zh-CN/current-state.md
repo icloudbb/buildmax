@@ -476,7 +476,10 @@ Task）或已发布的 Workflow（一次 workflow 运行），由常驻循环分
 Space 运行工作（被停用，或被移出该 Space）时，暂停该 schedule。schedule 用
 `executor_kind`/`executor_id` 指明其执行器；workflow 运行记录触发它的 `schedule_id`。
 Portal 在 Agent 详情页、Workflow 详情页以及 Space 级 Schedules 页面（列出跨 Agent 与
-Workflow 的全部 schedule 并选择运行什么）创建和管理 schedule；暂停原因已记录在
+Workflow 的全部 schedule 并选择运行什么，并可在各行中编辑或删除）创建和管理
+schedule。表单默认使用浏览器时区，并通过 `GET /api/spaces/{space_id}/schedule-preview`
+检查时间表：该接口一次报告所有无效的 cron 或时区字段，并用与保存相同的解析器列出
+接下来五次运行时间，因此 Portal 自身没有 cron 解析器。暂停原因已记录在
 schedule 上（`pause_reason`），但 Portal 尚未展示。它们不是
 对话渠道（[`internal/core/schedule`](../../internal/core/schedule/schedule.go)、
 [`internal/server/scheduler`](../../internal/server/scheduler)、
@@ -513,7 +516,12 @@ Workflow 详情通过显式的「存为草稿」「发布」「归档」操作�
 Agent 详情的运行、保存和删除操作也采用同一层级；标签栏支持方向键和窄屏横向滚动。
 Agent 的 schedule 在已触发 Task 加载失败时展示错误并可就地重试。
 Artifacts 的上传、下载、分享和删除也使用共享操作层级。列表成功加载后才显示数量；
-制品名称是链接，预览加载失败时可就地重试。
+制品名称是链接，预览加载失败时可就地重试。列表中的每个 Artifact 带有 `public_links`
+（有效链接数；当所有有效链接都会过期时，给出最晚的过期时间；从不包含 token），列表路由支持
+按名称过滤（`q`）和只列已分享的 Artifact（`shared=true`）；页面标出已分享的行，并提供名称搜索
+和 **仅看已分享** 筛选。
+Files 的树根和面板标题统一称为 **全部文件**，当前打开的文件夹保存在路由中
+（`#/spaces/{id}/files?folder=…`），刷新、后退或复制的链接都会回到该文件夹。
 Issue 详情中的子 Issue、运行、讨论与结果操作，以及 Administration、Space 设置、Files、
 Marketplace、登录页和共享的不可用提示、复制、修订控件，现在都采用同一操作层级；
 旧的 Portal 按钮样式规则已删除。操作进行中时按钮保持文案和宽度，并显示忙碌状态。

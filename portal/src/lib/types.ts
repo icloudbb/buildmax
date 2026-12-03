@@ -50,7 +50,8 @@ export type Route =
   // detail form.
   | { name: "chat"; spaceId: string; conversationId?: string }
   | { name: "task"; spaceId: string; taskId: string }
-  | { name: "explore"; spaceId: string }
+  /** folder is the open folder's id; absent means the root. */
+  | { name: "explore"; spaceId: string; folder?: string }
   | { name: "agents"; spaceId: string }
   | { name: "agent"; spaceId: string; agentId: string }
   | {

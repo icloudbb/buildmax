@@ -8,6 +8,7 @@ import (
 	"time"
 
 	schedstore "github.com/icloudbb/buildmax/internal/infra/localschedulestore"
+	"github.com/icloudbb/buildmax/internal/service/schedule"
 )
 
 func TestApplyFireSuccessAdvancesAndResets(t *testing.T) {
@@ -83,6 +84,7 @@ func TestCreateScheduledTaskValidates(t *testing.T) {
 	}{
 		{"no prompt", "", "", "0 9 * * *", "UTC"},
 		{"no cron", "", "do it", "", "UTC"},
+		{"no timezone", "", "do it", "0 9 * * *", ""},
 		{"bad cron", "", "do it", "not a cron", "UTC"},
 		{"bad timezone", "", "do it", "0 9 * * *", "Mars/Phobos"},
 		{"missing dir", "/no/such/dir/buildmax-schedule-test", "do it", "0 9 * * *", "UTC"},
@@ -96,23 +98,39 @@ func TestCreateScheduledTaskValidates(t *testing.T) {
 	}
 }
 
-func TestPreviewScheduledTaskListsUpcomingFires(t *testing.T) {
+func TestCheckScheduledTaskReportsEveryFieldOrTheNextRuns(t *testing.T) {
 	a := &App{}
-	out, err := a.PreviewScheduledTask("0 9 * * *", "UTC")
-	if err != nil {
-		t.Fatalf("Preview: %v", err)
+	ok := a.CheckScheduledTask("summarize", "0 9 * * *", "Asia/Shanghai")
+	if len(ok.Errors) != 0 || len(ok.NextRuns) != schedulePreviewCount {
+		t.Fatalf("valid check = %+v, want %d runs and no errors", ok, schedulePreviewCount)
 	}
-	if len(out) != schedulePreviewCount {
-		t.Fatalf("want %d previews, got %d", schedulePreviewCount, len(out))
-	}
-	// RFC3339 UTC strings sort in time order, so each must exceed the prior.
-	for i := 1; i < len(out); i++ {
-		if out[i] <= out[i-1] {
-			t.Fatalf("previews not strictly increasing: %v", out)
+	for i := 1; i < len(ok.NextRuns); i++ {
+		if !ok.NextRuns[i].After(ok.NextRuns[i-1]) {
+			t.Fatalf("runs not strictly increasing: %v", ok.NextRuns)
 		}
 	}
-	if _, err := a.PreviewScheduledTask("not a cron", "UTC"); err == nil {
-		t.Fatal("want error for an invalid cron expression")
+
+	// The audit's empty submit, then its wordy cron: every field at once.
+	bad := a.CheckScheduledTask("  ", "every 5 minutes", "")
+	got := map[string]string{}
+	for _, fe := range bad.Errors {
+		got[fe.Field] = fe.Code
+	}
+	want := map[string]string{
+		"prompt":    schedule.CodeRequired,
+		"cron_expr": schedule.CodeInvalidCron,
+		"timezone":  schedule.CodeRequired,
+	}
+	if len(got) != len(want) {
+		t.Fatalf("errors = %+v, want %v", bad.Errors, want)
+	}
+	for field, code := range want {
+		if got[field] != code {
+			t.Errorf("%s code = %q, want %q", field, got[field], code)
+		}
+	}
+	if len(bad.NextRuns) != 0 {
+		t.Errorf("an invalid cadence previewed runs: %v", bad.NextRuns)
 	}
 }
 

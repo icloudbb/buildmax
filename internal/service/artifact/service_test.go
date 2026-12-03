@@ -8,6 +8,7 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"time"
 
 	coreartifact "github.com/icloudbb/buildmax/internal/core/artifact"
 	"github.com/icloudbb/buildmax/internal/mock"
@@ -199,12 +200,12 @@ func TestDeleteHidesTheArtifactImmediately(t *testing.T) {
 	if _, err := svc.Get(context.Background(), rec.ID); !errors.Is(err, ErrNotFound) {
 		t.Errorf("get after delete = %v, want ErrNotFound", err)
 	}
-	items, total, err := svc.List(context.Background(), "tm_1", 10, 0)
+	page, err := svc.List(context.Background(), "tm_1", ListOptions{}, 10, 0)
 	if err != nil {
 		t.Fatalf("list: %v", err)
 	}
-	if total != 0 || len(items) != 0 {
-		t.Errorf("list after delete = %d items (total %d), want none", len(items), total)
+	if page.Total != 0 || len(page.Items) != 0 {
+		t.Errorf("list after delete = %d items (total %d), want none", len(page.Items), page.Total)
 	}
 	// The object stays: reclaiming it is retention's job, and the boundary has
 	// already stopped serving it.
@@ -247,7 +248,7 @@ func TestUnconfiguredServiceRefusesEveryCall(t *testing.T) {
 	if _, err := svc.Get(context.Background(), "hsyt7at6cjfr33d73mta"); !errors.Is(err, ErrNotConfigured) {
 		t.Errorf("get = %v, want ErrNotConfigured", err)
 	}
-	if _, _, err := svc.List(context.Background(), "tm_1", 10, 0); !errors.Is(err, ErrNotConfigured) {
+	if _, err := svc.List(context.Background(), "tm_1", ListOptions{}, 10, 0); !errors.Is(err, ErrNotConfigured) {
 		t.Errorf("list = %v, want ErrNotConfigured", err)
 	}
 }
@@ -258,5 +259,77 @@ func TestMediaTypeFallsBackForUnknownExtensions(t *testing.T) {
 	}
 	if got := mediaTypeFor("noextension"); got != FallbackMediaType {
 		t.Errorf("media type = %q, want %q", got, FallbackMediaType)
+	}
+}
+
+// A list says which artifacts are shared and can keep only those, counting only
+// links that are live now: a revoked or lapsed link does not make an artifact
+// shared.
+func TestListReportsAndFiltersLiveShares(t *testing.T) {
+	svc, store, _ := newService(t)
+	shares := mock.NewMockArtifactShareStore(store)
+	svc.Shares = shares
+	ctx := context.Background()
+	now := time.Now().UTC()
+	later, earlier, past := now.Add(48*time.Hour), now.Add(24*time.Hour), now.Add(-time.Hour)
+
+	shared := createFile(t, svc, "tm_1", "report.pdf", "a")
+	revoked := createFile(t, svc, "tm_1", "draft.txt", "b")
+	lapsed := createFile(t, svc, "tm_1", "old-notes.txt", "c")
+	createFile(t, svc, "tm_1", "plain.txt", "d")
+
+	link := func(a *coreartifact.Artifact, exp *time.Time) *coreartifact.ArtifactShare {
+		t.Helper()
+		rec, err := shares.CreateArtifactShare(ctx, coreartifact.CreateShareInput{ArtifactID: a.ID, SpaceID: a.SpaceID, TokenSHA256: a.ID + exp.String(), ExpiresAt: exp})
+		if err != nil {
+			t.Fatalf("share: %v", err)
+		}
+		return rec
+	}
+	link(shared, &later)
+	link(shared, &earlier)
+	gone := link(revoked, &later)
+	if _, err := shares.RevokeArtifactShare(ctx, revoked.ID, gone.ShareID, now); err != nil {
+		t.Fatalf("revoke: %v", err)
+	}
+	link(lapsed, &past)
+
+	page, err := svc.List(ctx, "tm_1", ListOptions{}, 10, 0)
+	if err != nil {
+		t.Fatalf("list: %v", err)
+	}
+	if page.Total != 4 || len(page.Shares) != 1 {
+		t.Fatalf("list = %d items, shares %+v; want 4 items and one shared", page.Total, page.Shares)
+	}
+	state := page.Shares[shared.ID]
+	if state.LiveLinks != 2 || state.ExpiresAt == nil || !state.ExpiresAt.Equal(later) {
+		t.Errorf("share state = %+v, want 2 live links expiring at the later one", state)
+	}
+
+	page, err = svc.List(ctx, "tm_1", ListOptions{SharedOnly: true}, 10, 0)
+	if err != nil {
+		t.Fatalf("shared list: %v", err)
+	}
+	if page.Total != 1 || len(page.Items) != 1 || page.Items[0].ID != shared.ID {
+		t.Errorf("shared list = %+v, want only %s", page.Items, shared.ID)
+	}
+
+	page, err = svc.List(ctx, "tm_1", ListOptions{Search: "NOTES"}, 10, 0)
+	if err != nil {
+		t.Fatalf("search: %v", err)
+	}
+	if page.Total != 1 || page.Items[0].ID != lapsed.ID {
+		t.Errorf("search = %+v, want only %s", page.Items, lapsed.ID)
+	}
+}
+
+// Without a share store nothing can be shared, so the shared list is empty
+// rather than an error.
+func TestSharedListWithoutSharingIsEmpty(t *testing.T) {
+	svc, _, _ := newService(t)
+	createFile(t, svc, "tm_1", "report.pdf", "a")
+	page, err := svc.List(context.Background(), "tm_1", ListOptions{SharedOnly: true}, 10, 0)
+	if err != nil || page.Total != 0 || len(page.Items) != 0 {
+		t.Errorf("shared list = %+v, %v; want empty", page, err)
 	}
 }

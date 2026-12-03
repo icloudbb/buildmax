@@ -1,29 +1,63 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { EventsOn } from '../lib/wailsRuntime';
 import { InfoModal, ConfirmModal } from './Modals';
 import { ChatSession } from './ChatSession';
-import { Button, CloseIcon, IconButton, useLocale } from '@buildmax/gui';
+import { Button, CloseIcon, IconButton, StatusLabel, useLocale, useStatusLabel } from '@buildmax/gui';
 import { useT } from '../i18n';
 import { intlLocale } from '../lib/format';
 
 const EV_SCHEDULE_UPDATE = 'desktop/schedule-update';
 
-const emptyForm = { workingDir: '', name: '', prompt: '', model: '', cronExpr: '0 9 * * *', timezone: 'UTC' };
+// The zone this machine is set to, so a new schedule's "9:00" means 9:00 here.
+function systemTimeZone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  } catch {
+    return 'UTC';
+  }
+}
 
-function formatWhen(value, locale) {
+function blankForm(workingDir) {
+  return { workingDir, name: '', prompt: '', model: '', cronExpr: '0 9 * * *', timezone: systemTimeZone() };
+}
+
+// formatWhen shows an instant in the given IANA zone, or local time without
+// one. A zone the webview does not know falls back to local time rather than
+// throwing, since Go and the webview ship separate zone databases.
+function formatWhen(value, locale, timeZone) {
   if (!value) return '—';
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleString(intlLocale(locale), {
-    month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
-  });
+  const options = { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' };
+  try {
+    return d.toLocaleString(intlLocale(locale), timeZone ? { ...options, timeZone } : options);
+  } catch {
+    return d.toLocaleString(intlLocale(locale), options);
+  }
 }
 
-// runStatusText turns a stored run status into a short label. A run left
-// "running" is one the app did not see finish — it was closed mid-run.
-function runStatusText(status, t) {
-  if (status === 'ok' || status === 'failed' || status === 'running') return t(`schedules.status.${status}`);
-  return status || '—';
+// The history store says "ok" for a finished run; gui's status vocabulary
+// calls that "succeeded". A run left "running" is one the app did not see
+// finish: it was closed mid-run.
+function runStatus(status) {
+  return status === 'ok' ? 'succeeded' : status || 'pending';
+}
+
+// The Go check names fields by their wire names and conditions by code; the
+// catalog words each pair, and the check's English message covers any new one.
+const FIELD_ERROR_KEYS = {
+  'prompt:required': 'schedules.form.error.promptRequired',
+  'cron_expr:required': 'schedules.form.error.cronRequired',
+  'cron_expr:invalid_cron': 'schedules.form.error.cronInvalid',
+  'timezone:required': 'schedules.form.error.timezoneRequired',
+  'timezone:unknown_timezone': 'schedules.form.error.timezoneUnknown',
+};
+
+const FORM_FIELD = { prompt: 'prompt', cron_expr: 'cronExpr', timezone: 'timezone' };
+
+function fieldErrorText(err, t) {
+  const key = FIELD_ERROR_KEYS[`${err.field}:${err.code}`];
+  return key ? t(key) : err.message;
 }
 
 // whereText names where a task runs: this machine, or a deployment's host.
@@ -68,11 +102,12 @@ function modelProblemText(task, t) {
 function ScheduleRunDetail({ app, run, onClose }) {
   const t = useT();
   const { locale } = useLocale();
+  const statusText = useStatusLabel();
   const sessionId = run?.session_id || '';
   return (
     <InfoModal title={run?.schedule_name || t('schedules.run')} onClose={onClose} className="schedule-run-modal">
       <p className="info-modal__muted">
-        {formatWhen(run?.fired_at, locale)} · {runStatusText(run?.status, t)}
+        {formatWhen(run?.fired_at, locale)} · {statusText(runStatus(run?.status))}
         {run?.model && <> · {run.model}</>}
       </p>
       {run?.error && <p className="info-modal__error">{run.error}</p>}
@@ -98,8 +133,9 @@ function ScheduleRunDetail({ app, run, onClose }) {
 // SchedulesView is the first-class Schedules surface reached from the sidebar.
 // Left column: recent run history, each opening its conversation. Right column:
 // the scheduled tasks themselves. Creating a task happens in a modal behind the
-// New Schedule button, not an always-visible form.
-export function SchedulesView({ app }) {
+// New Schedule button, not an always-visible form. A new task's working
+// directory starts at the open project, when there is one.
+export function SchedulesView({ app, defaultWorkingDir = '' }) {
   const t = useT();
   const { locale } = useLocale();
   const [tasks, setTasks] = useState(null);
@@ -108,11 +144,18 @@ export function SchedulesView({ app }) {
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingID, setEditingID] = useState(null);
-  const [form, setForm] = useState(emptyForm);
+  const [form, setForm] = useState(() => blankForm(defaultWorkingDir));
   const [formError, setFormError] = useState(null);
   const [saving, setSaving] = useState(false);
-  const [preview, setPreview] = useState(null);
-  const [previewError, setPreviewError] = useState(null);
+  // The Go check of the form: every invalid field, or the next runs in the
+  // zone it was checked in. The prompt's error waits for a submit attempt, so
+  // an untouched form does not open with an error.
+  const [check, setCheck] = useState(null);
+  const [submitted, setSubmitted] = useState(false);
+  const promptRef = useRef(null);
+  const cronRef = useRef(null);
+  const timezoneRef = useRef(null);
+  const fieldId = useId();
   const [models, setModels] = useState([]);
   const [defaultModel, setDefaultModel] = useState('');
 
@@ -151,52 +194,63 @@ export function SchedulesView({ app }) {
       .catch(() => { setModels([]); setDefaultModel(''); });
   }, [formOpen, app]);
 
-  // Preview the cron expression's next fires as the user types, so the cadence
-  // is visible before saving. Debounced, and only while the form is open.
+  // Check the schedule as the user types: the same Go check a save runs, so
+  // the preview and a save never disagree. Debounced, and a stale answer is
+  // dropped.
   useEffect(() => {
-    if (!formOpen || !app?.PreviewScheduledTask) return undefined;
-    const cron = form.cronExpr.trim();
-    if (!cron) { setPreview(null); setPreviewError(null); return undefined; }
+    if (!formOpen || !app?.CheckScheduledTask) return undefined;
+    let live = true;
     const timer = setTimeout(() => {
-      app.PreviewScheduledTask(cron, form.timezone)
-        .then((list) => { setPreview(list ?? []); setPreviewError(null); })
-        .catch((err) => { setPreview(null); setPreviewError(err?.message ?? String(err)); });
+      app.CheckScheduledTask(form.prompt, form.cronExpr, form.timezone)
+        .then((res) => { if (live) setCheck({ ...res, timezone: form.timezone.trim() }); })
+        .catch(() => { if (live) setCheck(null); });
     }, 300);
-    return () => clearTimeout(timer);
-  }, [app, formOpen, form.cronExpr, form.timezone]);
+    return () => { live = false; clearTimeout(timer); };
+  }, [app, formOpen, form.prompt, form.cronExpr, form.timezone]);
+
+  // setField edits one field and drops that field's error at once, so a fixed
+  // value never shows a stale message while the next check is pending. The
+  // next runs belong to the old cadence, so they go too.
+  const setField = (name, value) => {
+    setForm((f) => ({ ...f, [name]: value }));
+    if (!['prompt', 'cronExpr', 'timezone'].includes(name)) return;
+    setCheck((c) => (c && {
+      ...c,
+      errors: (c.errors ?? []).filter((e) => FORM_FIELD[e.field] !== name),
+      next_runs: name === 'prompt' ? c.next_runs : [],
+    }));
+  };
+
+  const resetForm = (next) => {
+    setForm(next);
+    setFormError(null);
+    setCheck(null);
+    setSubmitted(false);
+  };
 
   const openCreate = () => {
     setEditingID(null);
-    setForm(emptyForm);
-    setFormError(null);
-    setPreview(null);
-    setPreviewError(null);
+    resetForm(blankForm(defaultWorkingDir));
     setFormOpen(true);
   };
 
   const openEdit = (task) => {
     setEditingID(task.id);
-    setForm({
+    resetForm({
       workingDir: task.working_dir ?? '',
       name: task.name ?? '',
       prompt: task.prompt ?? '',
       model: task.model ?? '',
       cronExpr: task.cron_expr ?? '',
-      timezone: task.timezone ?? 'UTC',
+      timezone: task.timezone ?? '',
     });
-    setFormError(null);
-    setPreview(null);
-    setPreviewError(null);
     setFormOpen(true);
   };
 
   const closeForm = () => {
     setFormOpen(false);
     setEditingID(null);
-    setForm(emptyForm);
-    setFormError(null);
-    setPreview(null);
-    setPreviewError(null);
+    resetForm(blankForm(defaultWorkingDir));
   };
 
   const browse = async () => {
@@ -212,8 +266,20 @@ export function SchedulesView({ app }) {
   const submit = async (e) => {
     e.preventDefault();
     setFormError(null);
+    setSubmitted(true);
     setSaving(true);
     try {
+      // Check now rather than trust the debounced answer, which may predate the
+      // last keystroke, and show every invalid field at once.
+      if (app?.CheckScheduledTask) {
+        const res = await app.CheckScheduledTask(form.prompt, form.cronExpr, form.timezone);
+        setCheck({ ...res, timezone: form.timezone.trim() });
+        const first = res?.errors?.[0];
+        if (first) {
+          ({ prompt: promptRef, cronExpr: cronRef, timezone: timezoneRef })[FORM_FIELD[first.field]]?.current?.focus();
+          return;
+        }
+      }
       if (editingID) {
         await app.UpdateScheduledTask(
           editingID, form.workingDir, form.name, form.prompt, form.cronExpr, form.timezone, form.model,
@@ -271,6 +337,19 @@ export function SchedulesView({ app }) {
   // its placeholder rather than formatted into one string.
   const [deleteBefore, deleteAfter] = t('schedules.deleteConfirm').split('{name}');
   const activeRun = useMemo(() => (runs ?? []).find((r) => r.id === openRunID) ?? null, [runs, openRunID]);
+  const errors = (check?.errors ?? []).filter((e) => e.field !== 'prompt' || submitted);
+  const errorFor = (name) => errors.find((e) => FORM_FIELD[e.field] === name);
+  const nextRuns = check?.next_runs ?? [];
+  // The props that tie a field to its error: invalid state and description.
+  const invalidProps = (name) => (errorFor(name)
+    ? { 'aria-invalid': true, 'aria-describedby': `${fieldId}-${name}-error` }
+    : {});
+  const fieldError = (name) => {
+    const err = errorFor(name);
+    return err && (
+      <span id={`${fieldId}-${name}-error`} className="page-schedules__field-error">{fieldErrorText(err, t)}</span>
+    );
+  };
 
   return (
     <div className="page-schedules">
@@ -325,9 +404,7 @@ export function SchedulesView({ app }) {
                   <span className="page-schedules__run-title">{run.schedule_name || t('schedules.task')}</span>
                   <span className="page-schedules__run-meta">
                     <span>{formatWhen(run.fired_at, locale)}{run.model && ` · ${run.model}`}</span>
-                    <span className={`page-schedules__run-status page-schedules__run-status--${run.status}`}>
-                      {runStatusText(run.status, t)}
-                    </span>
+                    <StatusLabel status={runStatus(run.status)} />
                   </span>
                 </button>
               ))}
@@ -359,10 +436,17 @@ export function SchedulesView({ app }) {
                     )}
                   </div>
                   <div className="page-schedules__card-meta">
-                    <code className="page-schedules__dir" title={task.working_dir}>{task.working_dir}</code>
+                    {/* Cut from the start, so the folder name is what stays. */}
+                    <code className="page-schedules__dir" title={task.working_dir}><bdi>{task.working_dir}</bdi></code>
                   </div>
                   <div className="page-schedules__card-meta">
                     <span><code>{task.cron_expr}</code> {task.timezone}</span>
+                    <span>·</span>
+                    <span>
+                      {task.enabled
+                        ? t('schedules.next', { when: formatWhen(task.next_fire_at, locale, task.timezone) })
+                        : t('schedules.paused')}
+                    </span>
                   </div>
                   <div className="page-schedules__card-meta">
                     <span>{modelText(task, t)}</span>
@@ -371,9 +455,7 @@ export function SchedulesView({ app }) {
                     <p className="page-schedules__card-warn" role="note">{modelProblemText(task, t)}</p>
                   )}
                   <div className="page-schedules__card-meta">
-                    <span>{t('schedules.next', { when: formatWhen(task.next_fire_at, locale) })}</span>
-                    <span>·</span>
-                    <span>{t('schedules.last', { when: formatWhen(task.last_fire_at, locale) })}</span>
+                    <span>{t('schedules.last', { when: formatWhen(task.last_fire_at, locale, task.timezone) })}</span>
                   </div>
                   <div className="page-schedules__card-actions">
                     {/* A task saved before pinning resumes only once saved with a model. */}
@@ -409,7 +491,7 @@ export function SchedulesView({ app }) {
                   type="text"
                   value={form.workingDir}
                   placeholder={t('schedules.form.workingDirPlaceholder')}
-                  onChange={(e) => setForm((f) => ({ ...f, workingDir: e.target.value }))}
+                  onChange={(e) => setField('workingDir', e.target.value)}
                 />
                 {app?.PickScheduleDir && (
                   <Button size="compact" onClick={browse}>{t('schedules.form.browse')}</Button>
@@ -422,14 +504,14 @@ export function SchedulesView({ app }) {
                 type="text"
                 value={form.name}
                 placeholder={t('schedules.form.namePlaceholder')}
-                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                onChange={(e) => setField('name', e.target.value)}
               />
             </label>
             <label className="page-schedules__field">
               <span>{t('schedules.form.model')}</span>
               <select
                 value={form.model}
-                onChange={(e) => setForm((f) => ({ ...f, model: e.target.value }))}
+                onChange={(e) => setField('model', e.target.value)}
               >
                 <option value="">{defaultModel ? t('schedules.form.defaultModel', { model: defaultModel }) : t('schedules.form.default')}</option>
                 {/* A pinned model this mode does not offer stays selectable, so the
@@ -445,43 +527,55 @@ export function SchedulesView({ app }) {
               </select>
               <em>{t('schedules.form.modelHint')}</em>
             </label>
-            <label className="page-schedules__field">
-              <span>{t('schedules.form.prompt')}</span>
+            <div className="page-schedules__field">
+              <label htmlFor={`${fieldId}-prompt`}>{t('schedules.form.prompt')}</label>
               <textarea
+                id={`${fieldId}-prompt`}
+                ref={promptRef}
                 rows={3}
                 value={form.prompt}
                 placeholder={t('schedules.form.promptPlaceholder')}
-                onChange={(e) => setForm((f) => ({ ...f, prompt: e.target.value }))}
+                onChange={(e) => setField('prompt', e.target.value)}
+                {...invalidProps('prompt')}
               />
-            </label>
+              {fieldError('prompt')}
+            </div>
             <div className="page-schedules__field-row">
-              <label className="page-schedules__field">
-                <span>{t('schedules.form.cron')}</span>
+              <div className="page-schedules__field">
+                <label htmlFor={`${fieldId}-cron`}>{t('schedules.form.cron')}</label>
                 <input
+                  id={`${fieldId}-cron`}
+                  ref={cronRef}
                   type="text"
                   value={form.cronExpr}
                   placeholder="0 9 * * *"
-                  onChange={(e) => setForm((f) => ({ ...f, cronExpr: e.target.value }))}
+                  onChange={(e) => setField('cronExpr', e.target.value)}
+                  {...invalidProps('cronExpr')}
                 />
-              </label>
-              <label className="page-schedules__field">
-                <span>{t('schedules.form.timezone')}</span>
+                {fieldError('cronExpr')}
+              </div>
+              <div className="page-schedules__field">
+                <label htmlFor={`${fieldId}-timezone`}>{t('schedules.form.timezone')}</label>
                 <input
+                  id={`${fieldId}-timezone`}
+                  ref={timezoneRef}
                   type="text"
                   value={form.timezone}
                   placeholder="Asia/Shanghai"
-                  onChange={(e) => setForm((f) => ({ ...f, timezone: e.target.value }))}
+                  onChange={(e) => setField('timezone', e.target.value)}
+                  {...invalidProps('timezone')}
                 />
-              </label>
+                {fieldError('timezone')}
+              </div>
             </div>
             <div className="page-schedules__preview" aria-live="polite">
-              {previewError ? (
-                <span className="page-schedules__preview-error">{previewError}</span>
-              ) : preview && preview.length > 0 ? (
+              {nextRuns.length > 0 ? (
                 <>
-                  <span className="page-schedules__preview-label">{t('schedules.form.nextRuns')}</span>
+                  <span className="page-schedules__preview-label">
+                    {t('schedules.form.nextRunsIn', { zone: check.timezone })}
+                  </span>
                   <ul>
-                    {preview.map((when) => <li key={when}>{formatWhen(when, locale)}</li>)}
+                    {nextRuns.map((when) => <li key={when}>{formatWhen(when, locale, check.timezone)}</li>)}
                   </ul>
                 </>
               ) : (
@@ -490,8 +584,10 @@ export function SchedulesView({ app }) {
                 </span>
               )}
             </div>
-            {formError && <p className="page-schedules__form-error">{formError}</p>}
+            {/* The footer sticks to the bottom of the dialog, and a save error
+                sits in it, so both stay in view however tall the form grows. */}
             <div className="modal__actions">
+              {formError && <p className="page-schedules__form-error" role="alert">{formError}</p>}
               <Button onClick={closeForm} disabled={saving}>
                 {t('shell.cancel')}
               </Button>

@@ -175,12 +175,17 @@ An agent can run on a timetable with nobody pressing Run. Open the agent's
 detail view and use the **Schedules** section: give the schedule a name, the
 input the agent should receive each time, a five-field cron expression such as
 `0 9 * * 1-5`, and the IANA timezone the expression is read in, such as
-`Asia/Shanghai`.
+`Asia/Shanghai`. The timezone starts as your browser's. As you type, the form
+lists the next five runs on the schedule's clock, and it reports a cron
+expression or timezone it cannot read beside that field; saving reports every
+field that needs fixing at once.
 
 Each firing creates an ordinary task for that agent, so it shows up in the task
 list with its own status, trace, and artifacts. The section lists each
-schedule's next and last firing and the tasks it created, and lets you disable,
-re-enable, or delete it. Deleting a schedule keeps the tasks it already created.
+schedule's next and last firing and the tasks it created, and lets you edit,
+disable, re-enable, or delete it. **Edit** opens the same form with the
+schedule's values; its agent stays fixed. Deleting a schedule removes its
+timetable, input, and delivery history, and keeps the tasks it already created.
 If its triggered-task list fails to load, the schedule card shows the error and
 offers **Retry triggered tasks**.
 
@@ -224,9 +229,10 @@ run that failed sends nothing.
 
 The **Schedules** entry in the sidebar shows every schedule in the space across
 all agents and workflows, so you can see what unattended work is set up and
-pause any of it; you can also create one there and pick what it runs. **Pause
-all** and **Resume all** flip every schedule in the space at once, to halt or
-restart all unattended work without touching each row.
+edit, pause, or delete any of it from its row; you can also create one there and
+pick what it runs. **Pause all** pauses every schedule in the space at once
+while any is running, and once all are paused it becomes **Resume all**, to halt
+or restart all unattended work without touching each row.
 
 ## Plugins from the Marketplace
 

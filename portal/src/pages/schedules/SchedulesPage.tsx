@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { Button, CollectionFrame, PageHeader, StatusLabel } from "@buildmax/gui"
+import { Button, CollectionFrame, PageHeader, StatusLabel, useToast } from "@buildmax/gui"
 import type { ApiSchedule } from "../../lib/api/types"
 import { navigate } from "../../router"
 import { getErrorMessage } from "../../lib/errorMessage"
 import { getAgents } from "../../features/agents"
 import { getWorkflows } from "../../features/workflows"
-import { listSchedules, updateSchedule } from "../../features/schedules/api"
-import { CreateScheduleForm, type ScheduleExecutorOption } from "../../features/schedules/CreateScheduleForm"
+import { deleteSchedule, listSchedules, updateSchedule } from "../../features/schedules/api"
+import { ScheduleForm, type ScheduleExecutorOption } from "../../features/schedules/ScheduleForm"
 import { useSpace, useSpaceCapability } from "../../contexts/SpaceContext"
 import { Alert } from "../../components/state/Alert"
 import { EmptyState } from "../../components/state/EmptyState"
@@ -23,14 +23,14 @@ interface SchedulesPageProps {
 
 // This is the space-wide overview: every schedule across every agent, so an
 // owner can see what unattended automation is running. A member can create a
-// schedule here (picking which agent runs it), pause or resume one, and open its
-// agent; editing an existing schedule stays on the agent's detail page. See
-// docs/design/scheduled-agent-execution.md.
+// schedule here (picking which agent runs it), edit, pause, resume, or delete
+// one, and open its agent. See docs/design/scheduled-agent-execution.md.
 export function SchedulesPage({ token, spaceId }: SchedulesPageProps) {
   const { currentUserRole } = useSpace()
   const t = useT()
   const stableT = useStableT()
   const formatWhen = useTimestamp()
+  const toast = useToast()
   // Any member may manage schedules (manage_schedules is member-tier), so the
   // capability is membership itself, not the owner/admin gate agents use.
   const canManageState = useSpaceCapability(
@@ -50,6 +50,8 @@ export function SchedulesPage({ token, spaceId }: SchedulesPageProps) {
   const [busyId, setBusyId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
+  // The schedule open in the form for editing; one form shows at a time.
+  const [editing, setEditing] = useState<ApiSchedule | null>(null)
   // Which bulk action, if any, is running — so both buttons and every row action
   // disable together while it does.
   const [bulkBusy, setBulkBusy] = useState<"enable" | "pause" | null>(null)
@@ -115,10 +117,24 @@ export function SchedulesPage({ token, spaceId }: SchedulesPageProps) {
       .finally(() => setBusyId(null))
   }
 
-  // How many schedules a bulk action would touch: pausing affects the enabled
-  // ones, resuming the paused ones. Used to label and disable the buttons.
+  function remove(schedule: ApiSchedule) {
+    if (!token || !spaceId) return
+    const key = schedule.executor_kind === "workflow" ? "schedules.card.confirmDeleteRuns" : "schedules.card.confirmDeleteTasks"
+    if (!window.confirm(t(key, { name: schedule.name || schedule.cron_expr }))) return
+    setBusyId(schedule.id)
+    setActionError(null)
+    deleteSchedule(spaceId, schedule.id, token)
+      .then(() => {
+        if (editing?.id === schedule.id) setEditing(null)
+        return fetchSchedules()
+      })
+      .catch((err) => setActionError(getErrorMessage(err, t("schedules.error.delete"))))
+      .finally(() => setBusyId(null))
+  }
+
+  // Only the bulk action that would change something shows: Pause all while any
+  // schedule runs, Resume all once every one is paused.
   const enabledCount = schedulesData?.filter((s) => s.enabled).length ?? 0
-  const pausedCount = schedulesData?.filter((s) => !s.enabled).length ?? 0
 
   // setAllEnabled flips every schedule that is not already in the target state,
   // reusing the same per-schedule endpoint the row toggle uses. The calls run
@@ -151,27 +167,34 @@ export function SchedulesPage({ token, spaceId }: SchedulesPageProps) {
         actions={
           <>
             {canManage && (schedulesData?.length ?? 0) > 0 ? (
-              <>
+              enabledCount > 0 ? (
                 <Button
                   variant="secondary"
                   busy={bulkBusy === "pause"}
-                  disabled={bulkBusy !== null || busyId !== null || enabledCount === 0}
+                  disabled={bulkBusy !== null || busyId !== null}
                   onClick={() => void setAllEnabled(false)}
                 >
                   {t("schedules.pauseAll")}
                 </Button>
+              ) : (
                 <Button
                   variant="secondary"
                   busy={bulkBusy === "enable"}
-                  disabled={bulkBusy !== null || busyId !== null || pausedCount === 0}
+                  disabled={bulkBusy !== null || busyId !== null}
                   onClick={() => void setAllEnabled(true)}
                 >
                   {t("schedules.resumeAll")}
                 </Button>
-              </>
+              )
             ) : null}
             {canCreate && !creating ? (
-              <Button variant="primary" onClick={() => setCreating(true)}>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setEditing(null)
+                  setCreating(true)
+                }}
+              >
                 {t("schedules.new")}
               </Button>
             ) : null}
@@ -180,16 +203,31 @@ export function SchedulesPage({ token, spaceId }: SchedulesPageProps) {
       />
 
       {canCreate && creating ? (
-        <CreateScheduleForm
+        <ScheduleForm
           token={token as string}
           spaceId={spaceId}
           executors={executors}
           canDeliver={canDeliver}
-          onCreated={async () => {
+          onSaved={async () => {
             setCreating(false)
             await fetchSchedules()
           }}
           onCancel={() => setCreating(false)}
+        />
+      ) : null}
+      {canCreate && editing ? (
+        <ScheduleForm
+          key={editing.id}
+          token={token as string}
+          spaceId={spaceId}
+          executors={executors}
+          existing={editing}
+          onSaved={async (saved) => {
+            setEditing(null)
+            toast(t("schedules.saved", { name: saved.name || saved.cron_expr }))
+            await fetchSchedules()
+          }}
+          onCancel={() => setEditing(null)}
         />
       ) : null}
 
@@ -245,14 +283,40 @@ export function SchedulesPage({ token, spaceId }: SchedulesPageProps) {
                       </span>
                     ) : null}
                     {canManage ? (
-                      <Button
-                        variant="secondary"
-                        size="compact"
-                        disabled={busyId === s.id || bulkBusy !== null}
-                        onClick={() => toggleEnabled(s)}
-                      >
-                        {s.enabled ? t("schedules.pause") : t("schedules.resume")}
-                      </Button>
+                      <>
+                        {/* Editing a delivering schedule changes what the Space's bot says, which only owners and admins may do. */}
+                        {canCreate && (!s.delivery || canDeliver) ? (
+                          <Button
+                            variant="secondary"
+                            size="compact"
+                            disabled={busyId === s.id || bulkBusy !== null}
+                            aria-label={t("schedules.editNamed", { name: s.name || s.cron_expr })}
+                            onClick={() => {
+                              setCreating(false)
+                              setEditing(s)
+                            }}
+                          >
+                            {t("schedules.edit")}
+                          </Button>
+                        ) : null}
+                        <Button
+                          variant="secondary"
+                          size="compact"
+                          disabled={busyId === s.id || bulkBusy !== null}
+                          onClick={() => toggleEnabled(s)}
+                        >
+                          {s.enabled ? t("schedules.pause") : t("schedules.resume")}
+                        </Button>
+                        <Button
+                          variant="danger"
+                          size="compact"
+                          disabled={busyId === s.id || bulkBusy !== null}
+                          aria-label={t("schedules.deleteNamed", { name: s.name || s.cron_expr })}
+                          onClick={() => remove(s)}
+                        >
+                          {t("schedules.delete")}
+                        </Button>
+                      </>
                     ) : null}
                   </div>
                 </li>
