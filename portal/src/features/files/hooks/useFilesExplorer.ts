@@ -1,17 +1,20 @@
-import { useCallback, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import type { ExploreNode } from "../../../lib/types"
 import { findNodeById, findParentId, getChildren } from "../../../lib/explore"
 import { getErrorMessage } from "../../../lib/errorMessage"
 import { useFetch } from "../../../hooks/useFetch"
 import { getFileContent, getFileTree, uploadFiles } from "../api"
 import { useStableT, useT } from "../../../i18n"
+import { navigate, replaceRoute } from "../../../router"
 
 interface UseFilesExplorerOptions {
   spaceId: string | null
   token: string | null
+  /** The open folder, from the route; absent means the root. */
+  folder?: string
 }
 
-export function useFilesExplorer({ spaceId, token }: UseFilesExplorerOptions) {
+export function useFilesExplorer({ spaceId, token, folder }: UseFilesExplorerOptions) {
   const t = useT()
   const stableT = useStableT()
   const {
@@ -30,7 +33,9 @@ export function useFilesExplorer({ spaceId, token }: UseFilesExplorerOptions) {
   )
 
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set(["."]))
-  const [selectedFolderId, setSelectedFolderId] = useState(".")
+  // The route owns the open folder, so a reload, Back, or a copied link
+  // lands on the same one.
+  const selectedFolderId = folder ?? "."
   const [selectedFileId, setSelectedFileId] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
   const [uploadMsg, setUploadMsg] = useState<{ text: string; isError: boolean } | null>(null)
@@ -59,15 +64,42 @@ export function useFilesExplorer({ spaceId, token }: UseFilesExplorerOptions) {
     })
   }, [])
 
-  const selectFolder = useCallback((folderId: string) => {
-    setSelectedFolderId(folderId)
-  }, [])
+  const openFolder = useCallback(
+    (folderId: string) => {
+      if (!spaceId || folderId === selectedFolderId) return
+      navigate(folderId === "." ? { name: "explore", spaceId } : { name: "explore", spaceId, folder: folderId })
+    },
+    [spaceId, selectedFolderId]
+  )
 
-  const selectListFolder = useCallback((folderId: string) => {
-    setSelectedFolderId(folderId)
-    setExpandedIds((prev) => new Set(prev).add(folderId))
-    setSelectedFileId(null)
-  }, [])
+  // A folder opened from a link sits inside collapsed ancestors; open them so
+  // the tree shows where it is. A folder that no longer exists falls back to
+  // the root rather than an empty listing.
+  useEffect(() => {
+    if (!tree || !spaceId || selectedFolderId === ".") return
+    if (findNodeById(tree, selectedFolderId)?.type !== "folder") {
+      replaceRoute({ name: "explore", spaceId })
+      return
+    }
+    setExpandedIds((prev) => {
+      const next = new Set(prev)
+      for (let id = findParentId(tree, selectedFolderId); id !== null && id !== "."; id = findParentId(tree, id)) {
+        next.add(id)
+      }
+      return next.size === prev.size ? prev : next
+    })
+  }, [tree, spaceId, selectedFolderId])
+
+  const selectFolder = openFolder
+
+  const selectListFolder = useCallback(
+    (folderId: string) => {
+      openFolder(folderId)
+      setExpandedIds((prev) => new Set(prev).add(folderId))
+      setSelectedFileId(null)
+    },
+    [openFolder]
+  )
 
   const selectFile = useCallback((node: ExploreNode) => {
     if (node.type !== "file") return
@@ -84,8 +116,8 @@ export function useFilesExplorer({ spaceId, token }: UseFilesExplorerOptions) {
     }
     if (!tree || selectedFolderId === ".") return
     const parentId = findParentId(tree, selectedFolderId)
-    if (parentId !== null) setSelectedFolderId(parentId)
-  }, [tree, selectedFolderId, selectedFileId])
+    if (parentId !== null) openFolder(parentId)
+  }, [tree, selectedFolderId, selectedFileId, openFolder])
 
   const canGoBack = selectedFileId !== null || selectedFolderId !== "."
 

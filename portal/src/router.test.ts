@@ -11,6 +11,9 @@ describe("hash router", () => {
     [`#/spaces/${SPACE}/chat`, { name: "chat", spaceId: SPACE }],
     [`#/spaces/${SPACE}/chat/c_123`, { name: "chat", spaceId: SPACE, conversationId: "c_123" }],
     [`#/spaces/${SPACE}/files`, { name: "explore", spaceId: SPACE }],
+    [`#/spaces/${SPACE}/files?folder=docs%2Fspecs`, { name: "explore", spaceId: SPACE, folder: "docs/specs" }],
+    // The root has no folder parameter of its own.
+    [`#/spaces/${SPACE}/files?folder=.`, { name: "explore", spaceId: SPACE }],
     [`#/spaces/${SPACE}/agents`, { name: "agents", spaceId: SPACE }],
     [`#/spaces/${SPACE}/agents/a_123`, { name: "agent", spaceId: SPACE, agentId: "a_123" }],
     ["#/account", { name: "account", section: "general" }],
@@ -75,6 +78,8 @@ describe("hash router", () => {
     [{ name: "chat", spaceId: SPACE }, `#/spaces/${SPACE}/chat`],
     [{ name: "chat", spaceId: SPACE, conversationId: "c_123" }, `#/spaces/${SPACE}/chat/c_123`],
     [{ name: "explore", spaceId: SPACE }, `#/spaces/${SPACE}/files`],
+    [{ name: "explore", spaceId: SPACE, folder: "docs/specs" }, `#/spaces/${SPACE}/files?folder=docs%2Fspecs`],
+    [{ name: "explore", spaceId: SPACE, folder: "." }, `#/spaces/${SPACE}/files`],
     [{ name: "agents", spaceId: SPACE }, `#/spaces/${SPACE}/agents`],
     [{ name: "agent", spaceId: SPACE, agentId: "a_123" }, `#/spaces/${SPACE}/agents/a_123`],
     [{ name: "account", section: "general" }, "#/account"],

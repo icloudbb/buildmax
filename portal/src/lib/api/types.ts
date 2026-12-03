@@ -654,6 +654,15 @@ export interface ApiArtifact {
   preview: "inline" | "sandbox" | "none"
   expires_at?: string
   created_at: string
+  /** Present on a listed artifact that has a live public link. */
+  public_links?: ApiArtifactShareState
+}
+
+/** A listed artifact's live public links, never the links themselves. */
+export interface ApiArtifactShareState {
+  live_links: number
+  /** When the last live link expires; absent when one never does. */
+  expires_at?: string
 }
 
 export interface ApiArtifactList {

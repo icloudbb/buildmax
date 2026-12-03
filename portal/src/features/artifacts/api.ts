@@ -40,11 +40,13 @@ export async function getArtifact(artifactId: string, token: string): Promise<Ap
 export async function listArtifacts(
   spaceId: string,
   token: string,
-  options?: { limit?: number; offset?: number }
+  options?: { limit?: number; offset?: number; search?: string; sharedOnly?: boolean }
 ): Promise<ApiArtifactList> {
   const params = new URLSearchParams()
   if (options?.limit != null) params.set("limit", String(options.limit))
   if (options?.offset != null) params.set("offset", String(options.offset))
+  if (options?.search) params.set("q", options.search)
+  if (options?.sharedOnly) params.set("shared", "true")
   const query = params.toString()
   const url = `${getApiBase()}/api/spaces/${encodeURIComponent(spaceId)}/artifacts${query ? `?${query}` : ""}`
   return requestJson<ApiArtifactList>(url, { headers: authHeaders(token) })
