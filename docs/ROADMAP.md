@@ -3,7 +3,7 @@
 > **简体中文：** [阅读中文镜像](zh-CN/ROADMAP.md)
 >
 > **Audience:** users, operators, and contributors · **Status:** current — Alpha
-> **Last reviewed:** 2026-10-04
+> **Last reviewed:** 2026-12-03
 
 BuildMax is an open-source Agent runtime for local work and private Space
 deployment. CLI/TUI, Desktop, and Server/Portal use the same Go Agent Core.
@@ -13,7 +13,8 @@ You can use the local tools without deploying a Server.
 deploy, run work, understand failures, and recover using documented procedures.
 The v0.2.0-alpha.22 candidate passed that gate on 2026-10-04, with the waivers
 and accepted limits in the [Beta readiness record](deploy/beta-readiness.md).
-Releases stay Alpha-versioned until a Beta release is cut; no date is committed
+The releases since, v0.2.0-alpha.23 through v0.2.0-alpha.25, have not been
+qualified. Releases stay Alpha-versioned until a Beta release is cut; no date is committed
 here, and readiness depends on evidence, not the number of features implemented.
 
 ## At A Glance
@@ -21,7 +22,7 @@ here, and readiness depends on evidence, not the number of features implemented.
 | Horizon | User outcome | Current position |
 |---|---|---|
 | Available in Alpha | Run Agents locally or in a private Space, with managed models, background and scheduled work, shared results, and diagnostic traces. | Implemented capabilities have different limits; see the [current-state assessment](current-state.md) and [user manual](../manual/introduction.md). |
-| Next: private-deployment Beta | Trust the worker boundary, supported Server topology, persistence, and recovery procedures. | R0 through R3 are closed: on 2026-10-04 the v0.2.0-alpha.22 candidate passed the Beta qualification on DigitalOcean, with its evidence published on the release. A Beta release has not been cut. |
+| Next: private-deployment Beta | Trust the worker boundary, supported Server topology, persistence, and recovery procedures. | R0 through R3 are closed: on 2026-10-04 the v0.2.0-alpha.22 candidate passed the Beta qualification on DigitalOcean, with its evidence published on the release. A Beta release has not been cut, and the releases since, through v0.2.0-alpha.25 on 2026-12-02, have not been qualified. |
 | Later: evidence-led expansion | Richer Workflows, integrations, and local experiences that solve demonstrated user problems. | Candidate directions, not release commitments. |
 
 This roadmap owns priority, sequencing, and release gates. Implementation
@@ -117,7 +118,7 @@ Design: [Server coordination](design/server-coordination.md) and
 **Status:** done
 
 **Test infrastructure implemented; lifecycle evidence remains.** The MySQL
-scope runs on pull requests and covers critical authorization, TaskRun state,
+scope runs on pull requests that change Go code and covers critical authorization, TaskRun state,
 checkpoint, Artifact, and Workflow transition behavior. Deployment smoke covers
 ordinary execution, cancellation, and now worker-loss recovery: a run whose
 worker is deleted mid-execution settles to a diagnosable terminal FAILED and
@@ -136,8 +137,8 @@ reply and the Artifacts it published through the server, and records no trace
 pointer to an object that is not there. A server now expires persisted run
 traces on an operator-set window, defaulting to keep-forever and recording each
 prune. Binary rollback is not supported: a binary refuses to start against a
-database a newer release has migrated, and recovery is a paired restore. Every
-pull request's MySQL job upgrades a real predecessor's schema and data: a dump
+database a newer release has migrated, and recovery is a paired restore. That
+pull-request MySQL job also upgrades a real predecessor's schema and data: a dump
 of what the declared upgrade source's server image wrote. Credential rotation
 has a [runbook](deploy/credential-rotation.md) and a kind rehearsal,
 `./make kind drill rotation`: the JWT secret, database password, object-storage
@@ -201,8 +202,13 @@ database password rotation, and disk and bucket monitoring, accepted the
 remaining partial rows as limits, and signed the decision on 2026-10-04; the
 redacted evidence bundle is published on the release.
 
-**Next:** cut a Beta release when the project owner chooses; the waived
-monitoring stays open for the first Beta.
+**Next:** requalify a later candidate once the R6 rework tasks land, then cut
+the Beta from it. The gate qualifies the immutable artifacts proposed for
+release, and v0.2.0-alpha.23 through v0.2.0-alpha.25 shipped Portal, Desktop,
+sign-in, and security updates without qualification. On 2026-12-03 the project
+owner chose this over cutting the Beta from the qualified v0.2.0-alpha.22
+artifacts, so the first Beta carries those security updates and the rework. The
+waived monitoring stays open for the first Beta.
 Fix only gaps that the journey demonstrates. A 2026-09-28 operator drill showed the diagnosis
 journey could not detect stalled or failing work from Administration; runtime
 operations metadata
@@ -258,7 +264,7 @@ are accepted: a Space publishes a service front door on its own bot that
 dispatches a roster of its Agents and Workflows as a Space-owned service
 account, releasing only contracted result fields to requesters outside the
 Space. The maintainer chose to build its validation slice without a named
-adopting team; its tasks are in the [backlog](backlog/README.md). Local
+adopting team, and that slice is built; see [current state](current-state.md). Local
 CLI/TUI and Desktop improvements remain welcome when they address concrete
 problems; the Beta focus does not make Portal the only product.
 
@@ -320,7 +326,8 @@ an ordered place here is not permission to skip a proposal's acceptance decision
    materialization.
 3. Add Task-scoped autonomous plugin acquisition only after fixed plugin
    environments and executable distribution are proven. It creates a later
-   TaskRun and never hot-loads a running process.
+   TaskRun and never hot-loads a running process. Backlog tasks 82–88
+   decompose this step.
 4. Consider short-lived credential exchange, external Secret providers, and
    workload identity in that order, and only for a concrete provider and
    operator journey.
@@ -340,33 +347,38 @@ being duplicated here.
 
 **Status:** in-progress
 
-**Opened 2026-10-05; active alongside the Beta-cut decision.** The
+**Opened 2026-10-05; the Beta candidate waits on its rework tasks.** The
 v0.2.0-alpha.22 qualification proved the journeys work, but only their
 implementers drove them: the non-author operator journey was waived, the Desktop
 UI suite and packaged launch were accepted as partial, and no Portal or Desktop
-screen has been reviewed against a new person's expectations. The frontends
-also lack the foundation a rework needs — about sixty references to undefined
+screen had been reviewed against a new person's expectations. The frontends
+also lacked the foundation a rework needs — about sixty references to undefined
 design tokens, hard-coded colors that ignore dark mode, no visual-regression or
 contrast guardrail, a Desktop that reuses almost none of `@buildmax/gui`, and an
 English-only interface.
 
-**Next:** Portal and Desktop rework, drafted as backlog tasks from the
-Agent-driven phase 0 audit. The shared primitives are done: Portal composes its
+**Foundation done; rework partly shipped.** Every Portal page composes its
 fields, menus, toasts, loading, status, and page anatomy from `@buildmax/gui`,
 and Desktop takes its dialogs, drawer, buttons, and icons from it, with one icon
-set across Portal, Desktop, and gui. The audit of the core journeys found no
-Blocker and eight Major findings across the two surfaces. On 2026-10-07 the
-maintainer chose to refine the current visual language rather than replace it,
-and decided that whatever page a signed-in person lands on shows the work that
-needs them. Portal now does: it lands on Issues, which opens with what is
-waiting on the person in that Space; Desktop's Home does not yet. Token integrity is done: every referenced
-token is defined for both themes, and Stylelint rejects raw colors and
-undefined custom properties in all three packages. The visual and
-accessibility guardrails are done too: every pull request compares Portal and
+set across Portal, Desktop, and gui. Every referenced token is defined for both
+themes, and Stylelint rejects raw colors and undefined custom properties in all
+three packages. Every pull request that changes a frontend compares Portal and
 Desktop screenshots with Linux-rendered baselines and runs axe with contrast,
 and `eslint-plugin-jsx-a11y` lints all three packages. Both surfaces ship
 complete English and Simplified Chinese interfaces, chosen in the user menu.
-The CLI/TUI is out of scope.
+The audit of the core journeys found no Blocker and eight Major findings across
+the two surfaces. On 2026-10-07 the maintainer chose to refine the current
+visual language rather than replace it, and decided that whatever page a
+signed-in person lands on shows the work that needs them. The Portal rework
+shipped its landing on Issues with what is waiting on the person, real sidebar
+navigation, run and work naming, Administration in human labels, and full-page
+Workflow authoring by 2026-10-21. The CLI/TUI is out of scope.
+
+**Next:** the remaining rework tasks in the [backlog](backlog/README.md):
+Portal's schedule form (48) and Files and Artifacts (50); Desktop's narrow
+window and first launch (52), diff and terminal tabs (54), schedule form (56),
+and a Home that shows the work that needs the person (58). Then re-run the
+phase 0 journeys in both locales against the audit baseline.
 
 **Done when:** every Blocker and Major audit finding is resolved or accepted
 with a reason and a re-audit finds none new, the token, contrast, and
