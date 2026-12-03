@@ -10,6 +10,7 @@ import type {
   ApiScheduleDeliveryListResponse,
   ApiScheduleDeliveryTarget,
   ApiScheduleListResponse,
+  ApiSchedulePreview,
   ApiTasksListResponse,
   ApiWorkflowRunListResponse,
 } from "../../lib/api/types"
@@ -38,6 +39,22 @@ export interface UpdateScheduleBody {
   enabled?: boolean
   /** An empty assistant_id removes the delivery target. */
   delivery?: ApiScheduleDeliveryTarget
+}
+
+// previewSchedule checks a cron expression and timezone with the server's rules
+// and returns every invalid field at once, or the next runs when both are valid.
+export async function previewSchedule(
+  spaceId: string,
+  cronExpr: string,
+  timezone: string,
+  token: string,
+  signal?: AbortSignal,
+): Promise<ApiSchedulePreview> {
+  const q = new URLSearchParams({ cron_expr: cronExpr, timezone })
+  return requestJson<ApiSchedulePreview>(
+    `${getApiBase()}/api/spaces/${encodeURIComponent(spaceId)}/schedule-preview?${q}`,
+    { headers: authHeaders(token), signal },
+  )
 }
 
 export async function listSchedules(spaceId: string, token: string): Promise<ApiScheduleListResponse> {

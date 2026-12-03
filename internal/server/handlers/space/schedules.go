@@ -268,6 +268,22 @@ func (h *Handler) deleteScheduleHandler(w http.ResponseWriter, r *http.Request) 
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// schedulePreviewCount is how many upcoming runs a preview lists: enough to
+// show a cadence, such as which weekdays a schedule lands on.
+const schedulePreviewCount = 5
+
+// previewScheduleHandler serves GET /api/spaces/{space_id}/schedule-preview: the
+// next runs of a cron expression and timezone, or every invalid field at once,
+// so a form can show both before it saves. It reads nothing stored and always
+// answers 200; an invalid field is the answer, not a refusal.
+func (h *Handler) previewScheduleHandler(w http.ResponseWriter, r *http.Request) {
+	if _, _, ok := h.guard().UserAndPathSpace(w, r, h.cfg.Schedules, "schedules not configured"); !ok {
+		return
+	}
+	q := r.URL.Query()
+	httputil.WriteJSON(w, http.StatusOK, schedulesvc.PreviewRuns(q.Get("cron_expr"), q.Get("timezone"), time.Now(), schedulePreviewCount))
+}
+
 type scheduleDeliveryListResponse struct {
 	Deliveries []coreschedule.FireDelivery `json:"deliveries"`
 	Total      int                         `json:"total"`

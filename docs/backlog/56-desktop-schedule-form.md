@@ -82,8 +82,10 @@ carries Desktop audit findings D10, D11, D12, and D13.
 - Which model a schedule runs. A schedule already keeps the model it was saved
   with and its card shows it, as
   [current state](../current-state.md) describes; keep that line on the card.
-- Portal's schedule form, which is [task 48](48-portal-schedule-form.md).
-  Keep the same timezone and error rules on both surfaces.
+- Portal's schedule form, which already defaults to the browser's timezone and
+  words every invalid field at once from
+  `schedule.PreviewRuns` in `internal/service/schedule`. Desktop's preview can
+  use the same function, so both surfaces keep the same timezone and error rules.
 
 ## Acceptance Criteria
 
