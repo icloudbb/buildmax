@@ -81,30 +81,22 @@ type Preview struct {
 func PreviewRuns(cronExpr, timezone string, after time.Time, n int) Preview {
 	out := Preview{Errors: []FieldError{}, NextRuns: []time.Time{}}
 	var sched cron.Schedule
-	switch {
-	case cronExpr == "":
+	if cronExpr == "" {
 		out.Errors = append(out.Errors, FieldError{Field: "cron_expr", Code: CodeRequired, Message: "Enter a cron expression."})
-	default:
-		parsed, err := standardParser.Parse(cronExpr)
-		if err != nil {
-			out.Errors = append(out.Errors, FieldError{Field: "cron_expr", Code: CodeInvalidCron,
-				Message: "This is not a cron expression. Use five fields: minute hour day-of-month month day-of-week, such as 0 9 * * 1."})
-		} else {
-			sched = parsed
-		}
+	} else if parsed, err := standardParser.Parse(cronExpr); err != nil {
+		out.Errors = append(out.Errors, FieldError{Field: "cron_expr", Code: CodeInvalidCron,
+			Message: "This is not a cron expression. Use five fields: minute hour day-of-month month day-of-week, such as 0 9 * * 1."})
+	} else {
+		sched = parsed
 	}
 	var loc *time.Location
-	switch {
-	case timezone == "":
+	if timezone == "" {
 		out.Errors = append(out.Errors, FieldError{Field: "timezone", Code: CodeRequired, Message: "Enter a timezone."})
-	default:
-		l, err := time.LoadLocation(timezone)
-		if err != nil {
-			out.Errors = append(out.Errors, FieldError{Field: "timezone", Code: CodeUnknownTimezone,
-				Message: "This is not a known timezone. Use an IANA name, such as Asia/Shanghai."})
-		} else {
-			loc = l
-		}
+	} else if l, err := time.LoadLocation(timezone); err != nil {
+		out.Errors = append(out.Errors, FieldError{Field: "timezone", Code: CodeUnknownTimezone,
+			Message: "This is not a known timezone. Use an IANA name, such as Asia/Shanghai."})
+	} else {
+		loc = l
 	}
 	if len(out.Errors) > 0 {
 		return out
