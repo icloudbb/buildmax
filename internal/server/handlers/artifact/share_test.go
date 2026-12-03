@@ -235,3 +235,54 @@ func TestSharesAvailableRequiresBothHalves(t *testing.T) {
 		t.Error("SharesAvailable false with both halves present")
 	}
 }
+
+// The space list marks a shared artifact and can keep only shared ones, and it
+// says so without ever carrying a link's token (audit finding P19).
+func TestListMarksAndFiltersSharedArtifacts(t *testing.T) {
+	f := newFixture(t)
+	shared := f.upload(t, userOwner, spaceA, "report.md", "# hello")
+	f.upload(t, userOwner, spaceA, "notes.md", "# notes")
+	share := f.createShare(t, userOwner, shared.ID)
+
+	list := func(query string) (artifactListResponse, string) {
+		t.Helper()
+		rec := f.do(t, http.MethodGet, "/api/spaces/"+spaceA+"/artifacts"+query, userMember, nil, "")
+		if rec.Code != http.StatusOK {
+			t.Fatalf("list%s status = %d: %s", query, rec.Code, rec.Body.String())
+		}
+		var out artifactListResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatalf("decode: %v", err)
+		}
+		return out, rec.Body.String()
+	}
+
+	all, body := list("")
+	if strings.Contains(body, share.Token) {
+		t.Fatal("the artifact list leaked a share token")
+	}
+	if all.Total != 2 {
+		t.Fatalf("total = %d, want 2", all.Total)
+	}
+	for _, it := range all.Items {
+		switch {
+		case it.ID == shared.ID && (it.PublicLinks == nil || it.PublicLinks.LiveLinks != 1 || it.PublicLinks.ExpiresAt == nil):
+			t.Errorf("shared artifact public_links = %+v, want one live link with an expiry", it.PublicLinks)
+		case it.ID != shared.ID && it.PublicLinks != nil:
+			t.Errorf("unshared artifact public_links = %+v, want none", it.PublicLinks)
+		}
+	}
+
+	only, _ := list("?shared=true")
+	if only.Total != 1 || len(only.Items) != 1 || only.Items[0].ID != shared.ID {
+		t.Errorf("shared=true = %+v, want only %s", only.Items, shared.ID)
+	}
+	found, _ := list("?q=NOTES")
+	if found.Total != 1 || found.Items[0].Filename != "notes.md" {
+		t.Errorf("q=NOTES = %+v, want notes.md", found.Items)
+	}
+
+	if rec := f.do(t, http.MethodGet, "/api/spaces/"+spaceA+"/artifacts?shared=maybe", userMember, nil, ""); rec.Code != http.StatusBadRequest {
+		t.Errorf("shared=maybe status = %d, want 400", rec.Code)
+	}
+}

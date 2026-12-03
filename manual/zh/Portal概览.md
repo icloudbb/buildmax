@@ -49,7 +49,8 @@ BuildMax CLI 或 Desktop 可以通过 Portal 登录，因此它从不经手你�
 - **Workflows** —— 可复用的分步计划。见
   [Agent 与 Workflow](Agent与工作流.md)。
 - **Agents** —— 已保存、可复用的 Agent 定义。
-- **Artifacts** —— 运行产生的文件和输出。
+- **Artifacts** —— 运行产生的文件和输出。有有效公开链接的行会标出来，并显示最后一个链接的过期时间。
+  可以按名称搜索，或勾选 **仅看已分享** 只列出已分享的 Artifact。
 - **Administration** —— 部署级别的设置。仅当你持有系统管理员授权时才会出现。
 
 侧栏中的每一项都是普通链接，可以在新标签页中打开，也可以复制其地址。

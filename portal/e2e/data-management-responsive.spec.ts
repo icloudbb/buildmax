@@ -25,7 +25,7 @@ test("Files shows either the folder list or the selected file, with a working Ba
   reportLeftovers(current.spaceId, [`file ${name}`])
 
   await page.goto(`/#/spaces/${current.spaceId}/files`)
-  await expect(page.getByRole("heading", { name: "Files" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Files", level: 1 })).toBeVisible()
 
   // No side tree at narrow width, and the folder list is what's shown first.
   await expect(page.getByLabel("Directory tree")).toBeHidden()

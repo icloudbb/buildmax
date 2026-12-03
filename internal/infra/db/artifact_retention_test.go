@@ -59,7 +59,7 @@ func TestSoftDeleteHidesTheArtifactAndKeepsItsKey(t *testing.T) {
 	spaceID := newTestSpace(t, s, newTestUser(t, s, "artifact-tombstone"))
 	id := newTestArtifact(t, s, spaceID, 100, nil)
 
-	if _, total, err := s.ListArtifactsBySpace(ctx, spaceID, 50, 0); err != nil || total != 1 {
+	if _, total, err := s.ListArtifactsBySpace(ctx, spaceID, coreartifact.ListQuery{}, 50, 0); err != nil || total != 1 {
 		t.Fatalf("before delete: total=%d err=%v, want 1", total, err)
 	}
 
@@ -70,7 +70,7 @@ func TestSoftDeleteHidesTheArtifactAndKeepsItsKey(t *testing.T) {
 
 	// Gone from the listing, still readable by id: the caller has to be able to
 	// tell "deleted" from "never existed" to answer either one correctly.
-	if _, total, err := s.ListArtifactsBySpace(ctx, spaceID, 50, 0); err != nil || total != 0 {
+	if _, total, err := s.ListArtifactsBySpace(ctx, spaceID, coreartifact.ListQuery{}, 50, 0); err != nil || total != 0 {
 		t.Fatalf("after delete: total=%d err=%v, want 0", total, err)
 	}
 	rec := getArtifact(t, s, id)

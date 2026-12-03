@@ -60,7 +60,16 @@
               "created_at": {"type": "string", "format": "date-time"}
             }
           },
-          "share_error": {"type": "string"}
+          "share_error": {"type": "string"},
+          "public_links": {
+            "type": "object",
+            "description": "Present on a listed artifact with a live public link (not revoked, not expired). Never carries a link or its token.",
+            "properties": {
+              "live_links": {"type": "integer"},
+              "expires_at": {"type": "string", "format": "date-time", "description": "When the last live link expires; absent when one never does."}
+            },
+            "required": ["live_links"]
+          }
         },
         "required": ["id", "space_id", "filename", "media_type", "size_bytes", "sha256", "created_by_type", "source_type", "preview", "created_at"]
       },
@@ -5592,10 +5601,13 @@
       "parameters": [{"name": "space_id", "in": "path", "required": true, "schema": {"type": "string"}}],
       "get": {
         "summary": "List a space's artifacts",
+        "description": "Newest first. Each item carries public_links when it has a live public link; total counts what matches the query.",
         "security": [{"bearerAuth": []}],
         "parameters": [
           {"name": "limit", "in": "query", "required": false, "schema": {"type": "integer"}},
-          {"name": "offset", "in": "query", "required": false, "schema": {"type": "integer"}}
+          {"name": "offset", "in": "query", "required": false, "schema": {"type": "integer"}},
+          {"name": "q", "in": "query", "required": false, "description": "Keep artifacts whose filename or title contains this text, ignoring case.", "schema": {"type": "string"}},
+          {"name": "shared", "in": "query", "required": false, "description": "true keeps only artifacts with a live public link.", "schema": {"type": "boolean"}}
         ],
         "responses": {
           "200": {
@@ -5611,7 +5623,8 @@
                 }
               }
             }
-          }
+          },
+          "400": {"description": "shared is not true or false", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         }
       },
       "post": {

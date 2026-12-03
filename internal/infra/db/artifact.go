@@ -135,7 +135,7 @@ func (s *Store) GetArtifact(ctx context.Context, artifactID string) (*coreartifa
 }
 
 // ListArtifactsBySpace returns the space's live artifacts, newest first.
-func (s *Store) ListArtifactsBySpace(ctx context.Context, spaceID string, limit, offset int) ([]coreartifact.Artifact, int, error) {
+func (s *Store) ListArtifactsBySpace(ctx context.Context, spaceID string, query coreartifact.ListQuery, limit, offset int) ([]coreartifact.Artifact, int, error) {
 	limit, offset = capPage(limit, offset)
 	spaceKey, err := lookupKey(ctx, s.db, "space", spaceID)
 	if errors.Is(err, apierr.ErrNotFound) {
@@ -145,12 +145,11 @@ func (s *Store) ListArtifactsBySpace(ctx context.Context, spaceID string, limit,
 		return nil, 0, err
 	}
 	var total int64
-	if err := s.db.WithContext(ctx).Model(&artifactRow{}).
-		Where("space_id = ? AND deleted_at IS NULL", spaceKey).Count(&total).Error; err != nil {
+	if err := narrowArtifacts(s.db.WithContext(ctx).Model(&artifactRow{}), spaceKey, query).Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
 	var list []artifactReadRow
-	q := s.artifactSelect(ctx).Where("artifact.space_id = ? AND artifact.deleted_at IS NULL", spaceKey).
+	q := narrowArtifacts(s.artifactSelect(ctx), spaceKey, query).
 		Order("artifact.created_at DESC, artifact.id DESC")
 	if limit > 0 {
 		q = q.Limit(limit).Offset(offset)
@@ -159,6 +158,22 @@ func (s *Store) ListArtifactsBySpace(ctx context.Context, spaceID string, limit,
 		return nil, 0, err
 	}
 	return toArtifacts(list), int(total), nil
+}
+
+// narrowArtifacts applies a list query to the space's live artifacts, so the
+// count and the page select the same rows. Columns are qualified because the
+// page query joins space.
+func narrowArtifacts(q *gorm.DB, spaceKey uint64, query coreartifact.ListQuery) *gorm.DB {
+	q = q.Where("artifact.space_id = ? AND artifact.deleted_at IS NULL", spaceKey)
+	if query.Search != "" {
+		like := "%" + query.Search + "%"
+		q = q.Where("(artifact.filename LIKE ? OR artifact.title LIKE ?)", like, like)
+	}
+	if query.SharedAt != nil {
+		q = q.Where("EXISTS (SELECT 1 FROM artifact_share s WHERE s.artifact_id = artifact.id"+
+			" AND s.revoked_at IS NULL AND (s.expires_at IS NULL OR s.expires_at > ?))", query.SharedAt.UTC())
+	}
+	return q
 }
 
 // ListArtifactsBySource groups a set of producing operations' artifacts.
