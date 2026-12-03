@@ -240,7 +240,11 @@ is removed. Tile spreads every tab into its own pane in a near-square grid of at
 most three columns; collapse gathers them back into one pane. Panes are
 separated by visible dividers but cannot be resized by dragging; the sidebar
 width, and the project section's height within it, are the only drag-resizable
-splits in the workbench.
+splits in the workbench. In a window at most 760 px wide (`NARROW_WINDOW_QUERY`
+in `App.jsx`) the sidebar is an overlay instead: hidden by default, opened over
+the content by the status-bar toggle, and closed by its backdrop or by the view
+or focused chat changing. The remembered collapsed state applies only above
+that width.
 
 A terminal keeps its emulator across tab switches, pane moves, tiling, and
 project switches. `TerminalHost` portals each xterm into its own host element

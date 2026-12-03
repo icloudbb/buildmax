@@ -5,12 +5,14 @@ import { useT } from '../i18n';
 export function HomeDashboard({ recentSessions, recentProjects, projectById, onSelectSession, onOpenProject, onCreateProject }) {
   const t = useT();
   const { locale } = useLocale();
+  // Nothing to continue yet: invite a start instead.
+  const fresh = recentSessions.length === 0 && recentProjects.length === 0;
   return (
     <div className="page-home">
       <div className="page-home__header">
         <div>
-          <h1 className="page-home__title">{t('home.title')}</h1>
-          <p className="page-home__subtitle">{t('home.subtitle')}</p>
+          <h1 className="page-home__title">{t(fresh ? 'home.titleFresh' : 'home.title')}</h1>
+          <p className="page-home__subtitle">{t(fresh ? 'home.subtitleFresh' : 'home.subtitle')}</p>
         </div>
         <Button variant="primary" onClick={onCreateProject}>
           {t('shell.newProject')}

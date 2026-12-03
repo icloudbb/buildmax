@@ -54,15 +54,27 @@
   color: var(--color-danger);
 }
 
+/* A list beside its detail while both fit, the detail below the list when
+   not: decided by the content column's width, which the sidebar varies. */
 .page-schedules__grid {
-  display: grid;
-  grid-template-columns: minmax(18rem, 0.8fr) minmax(0, 1.2fr);
+  display: flex;
+  flex-wrap: wrap;
   gap: 1.5rem;
-  align-items: start;
+  align-items: flex-start;
 }
 
 .page-schedules__section {
   min-width: 0;
+}
+
+.page-schedules__grid > .page-schedules__section:first-child {
+  flex: 0.8 1 0;
+  min-width: min(100%, 18rem);
+}
+
+.page-schedules__grid > .page-schedules__section:nth-child(2) {
+  flex: 1.2 1 0;
+  min-width: min(100%, 24rem);
 }
 
 .page-schedules__section-head {

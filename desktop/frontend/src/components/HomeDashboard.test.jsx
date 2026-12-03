@@ -38,6 +38,20 @@ describe('the home-to-chat journey in Chinese', () => {
     expect(screen.getByText('Chat')).toBeTruthy();
   });
 
+  it('invites a start when there is nothing to continue', () => {
+    render(
+      <HomeDashboard
+        recentSessions={[]}
+        recentProjects={[]}
+        projectById={new Map()}
+        onSelectSession={vi.fn()}
+        onOpenProject={vi.fn()}
+        onCreateProject={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('heading', { name: 'Open a project to start' })).toBeTruthy();
+  });
+
   it('renders the dashboard in the chosen locale', () => {
     inChinese(renderHome());
     expect(screen.getByRole('heading', { name: '继续你的工作' })).toBeTruthy();
@@ -49,7 +63,7 @@ describe('the home-to-chat journey in Chinese', () => {
   it('renders the create-project dialog in the chosen locale', () => {
     inChinese(<CreateProjectModal app={{}} onCreate={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByRole('dialog', { name: '新建项目' })).toBeTruthy();
-    expect(screen.getByPlaceholderText('我的项目')).toBeTruthy();
+    expect(screen.getByPlaceholderText('默认使用文件夹名称')).toBeTruthy();
     expect(screen.getByRole('button', { name: '创建项目' })).toBeTruthy();
     expect(screen.getByRole('button', { name: '取消' })).toBeTruthy();
   });

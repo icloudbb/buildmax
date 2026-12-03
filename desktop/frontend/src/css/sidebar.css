@@ -23,6 +23,32 @@
   display: none;
 }
 
+/* A narrow window opens the sidebar over the content, so showing it never
+   squeezes the content column. */
+.shell--sidebar-overlay .sidebar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 40;
+  max-width: calc(100% - 3rem);
+  box-shadow: var(--shadow-popover);
+}
+
+.shell--sidebar-overlay .sidebar-resizer {
+  display: none;
+}
+
+.sidebar-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 39;
+  padding: 0;
+  border: none;
+  background: color-mix(in srgb, var(--color-bg) 50%, transparent);
+  cursor: default;
+}
+
 .sidebar .bm-icon {
   width: 16px;
   height: 16px;

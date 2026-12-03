@@ -200,7 +200,14 @@ sidebar rows. An `Edit` or `Write` approval shows the change as a diff against
 the file's current content and says whether a `Write` creates, overwrites, or
 empties the file; every approval starts on "Allow once". A status-bar
 Launchpad opens user-pinned applications and websites. Resizable pane splitters
-are not built.
+are not built. The window has a 640×480 minimum. At 760 px wide or narrower the
+sidebar hides and opens over the content, closing on a click outside it or on
+moving to another view or chat; Home, Issues, and Schedules put their two
+columns one above the other when the content column cannot fit both, and a tab
+strip scrolls its tabs while the new-tab and split controls stay in view. A
+first launch with no recent chats or projects heads Home with "Open a project
+to start", and the New Project name field says an empty name takes the
+folder's.
 
 Desktop also has local scheduled tasks: a Schedules view (a first-class sidebar
 entry) where a user schedules a fixed prompt to run in a working directory —

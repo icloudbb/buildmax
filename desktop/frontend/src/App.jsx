@@ -36,6 +36,22 @@ const SIDEBAR_DEFAULT_WIDTH = 288;
 const SIDEBAR_KEY_STEP = 16;
 const LS_SIDEBAR_COLLAPSED = 'bm.desktop.sidebarCollapsed';
 const LS_SIDEBAR_WIDTH = 'bm.desktop.sidebarWidth';
+// At or below this width a sidebar beside the content would squeeze the
+// content column unreadable, so the sidebar hides and opens over the content.
+const NARROW_WINDOW_QUERY = '(max-width: 760px)';
+
+function useMediaQuery(query) {
+  const [matches, setMatches] = useState(() => typeof window.matchMedia === 'function' && window.matchMedia(query).matches);
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return undefined;
+    const mql = window.matchMedia(query);
+    const onChange = () => setMatches(mql.matches);
+    onChange();
+    mql.addEventListener('change', onChange);
+    return () => mql.removeEventListener('change', onChange);
+  }, [query]);
+  return matches;
+}
 // Workspace layout is remembered per project. Restoring reopens the tabs and the
 // pane grid the user last left; terminal tabs come back as fresh shells seeded
 // with their saved scrollback, since their PTYs do not survive a restart.
@@ -106,6 +122,8 @@ export default function App() {
   // 'schedules' and 'issues' are first-class surfaces reached from the sidebar.
   const [view, setView] = useState('workbench');
   const [leftCollapsed, setLeftCollapsed] = useState(() => readStored(LS_SIDEBAR_COLLAPSED, false) === true);
+  const narrowWindow = useMediaQuery(NARROW_WINDOW_QUERY);
+  const [narrowSidebarFor, setNarrowSidebarFor] = useState(null);
   const [workspace, setWorkspace] = useState(emptyWorkspace);
   // The pane currently under a tab being dragged, highlighted as the drop target.
   const [dropPane, setDropPane] = useState(null);
@@ -1171,9 +1189,20 @@ export default function App() {
     );
   };
 
+  // In a narrow window the sidebar is an overlay, opened for the place it was
+  // opened from: moving to another view or chat closes it, with no state to reset.
+  const sidebarPlace = `${view}:${focusedChatSessionId}`;
+  const sidebarHidden = narrowWindow ? narrowSidebarFor !== sidebarPlace : leftCollapsed;
+  const toggleSidebar = () => {
+    if (narrowWindow) setNarrowSidebarFor((open) => (open === sidebarPlace ? null : sidebarPlace));
+    else setLeftCollapsed((v) => !v);
+  };
+  const sidebarOverlay = narrowWindow && !sidebarHidden;
+
   const shellClass = [
     'shell',
-    leftCollapsed ? 'shell--left-collapsed' : '',
+    sidebarHidden ? 'shell--left-collapsed' : '',
+    sidebarOverlay ? 'shell--sidebar-overlay' : '',
   ].filter(Boolean).join(' ');
 
   return (
@@ -1232,6 +1261,15 @@ export default function App() {
               onSignOut: handleLogout,
             }}
           />
+
+          {sidebarOverlay && (
+            <button
+              type="button"
+              className="sidebar-backdrop"
+              aria-label={t('shell.hideSidebar')}
+              onClick={() => setNarrowSidebarFor(null)}
+            />
+          )}
 
           {/* A focusable separator is the WAI-ARIA window splitter, an
               interactive widget; jsx-a11y treats every separator as static. */}
@@ -1323,10 +1361,10 @@ export default function App() {
               <button
                 type="button"
                 className="workspace-statusbar__btn"
-                onClick={() => setLeftCollapsed((v) => !v)}
-                aria-pressed={!leftCollapsed}
-                title={leftCollapsed ? t('shell.showSidebar') : t('shell.hideSidebar')}
-                aria-label={leftCollapsed ? t('shell.showSidebar') : t('shell.hideSidebar')}
+                onClick={toggleSidebar}
+                aria-pressed={!sidebarHidden}
+                title={sidebarHidden ? t('shell.showSidebar') : t('shell.hideSidebar')}
+                aria-label={sidebarHidden ? t('shell.showSidebar') : t('shell.hideSidebar')}
               >
                 <span aria-hidden><SidebarExpandIcon /></span>
               </button>
