@@ -92,8 +92,10 @@ export function langForPath(path) {
   return EXT_TO_LANG[ext] ?? 'plaintext';
 }
 
+// The high-contrast GitHub themes: the plain ones put some tokens under 4.5:1
+// on the app's background, and further under on a diff row's add/remove tint.
 function themeId(theme) {
-  return theme === 'dark' ? 'github-dark' : 'github-light';
+  return theme === 'dark' ? 'github-dark-high-contrast' : 'github-light-high-contrast';
 }
 
 let highlighterPromise = null;
@@ -105,7 +107,7 @@ function getHighlighter() {
       import('shiki/engine/javascript'),
     ]).then(([{ createHighlighterCore }, { createJavaScriptRegexEngine }]) =>
       createHighlighterCore({
-        themes: [import('shiki/themes/github-light.mjs'), import('shiki/themes/github-dark.mjs')],
+        themes: [import('shiki/themes/github-light-high-contrast.mjs'), import('shiki/themes/github-dark-high-contrast.mjs')],
         langs: [],
         engine: createJavaScriptRegexEngine(),
       })

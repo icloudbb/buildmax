@@ -226,6 +226,32 @@ export function parsePatchLines(patch) {
   return rows;
 }
 
+// The rows of a parsed patch as LineDiff hunks. Git's own file headers are
+// dropped, since the patch's file header already names the file; each @@ hunk
+// becomes a group; and each row loses its +/-/space column, which LineDiff
+// draws as a marker. The empty line after the patch's final newline and
+// "\ No newline at end of file" are not lines of the file, so they are left out.
+export function patchHunks(rows) {
+  const hunks = [];
+  for (const row of rows) {
+    if (row.kind === 'header') continue;
+    if (row.kind === 'hunk') {
+      hunks.push({ rows: [] });
+      continue;
+    }
+    if (row.kind === 'context' && (row.text === '' || row.text.startsWith('\\'))) continue;
+    if (hunks.length === 0) hunks.push({ rows: [] });
+    hunks[hunks.length - 1].rows.push({
+      kind: row.kind,
+      oldLine: row.oldLine || undefined,
+      newLine: row.newLine || undefined,
+      text: row.text.slice(1),
+      tokens: row.tokens,
+    });
+  }
+  return hunks.filter((hunk) => hunk.rows.length > 0);
+}
+
 // Attaches Shiki token lines to each add/del/context row of a parsed patch,
 // grouped and tokenized per hunk (rather than per isolated line) so multi-line
 // constructs like block comments and strings get correct context. Rows whose

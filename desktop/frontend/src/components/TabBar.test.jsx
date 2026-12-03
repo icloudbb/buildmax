@@ -47,6 +47,13 @@ describe('TabBar', () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
+  it('closes the focused tab on Delete', () => {
+    const onClose = vi.fn();
+    render(<TabBar tabs={tabs} activeKey="chat:s1" onSelect={() => {}} onClose={onClose} />);
+    fireEvent.keyDown(screen.getByRole('tab', { name: /Terminal 1/ }), { key: 'Delete' });
+    expect(onClose).toHaveBeenCalledWith('terminal:t1');
+  });
+
   it('omits the close button on a non-closable tab', () => {
     const pinned = [{ key: 'chat:current', kind: 'chat', title: 'New Chat', closable: false }];
     render(<TabBar tabs={pinned} activeKey="chat:current" onSelect={() => {}} onClose={() => {}} />);

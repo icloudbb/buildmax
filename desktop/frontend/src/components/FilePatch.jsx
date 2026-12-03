@@ -1,6 +1,7 @@
 import { useTheme } from '@buildmax/gui';
 import { useEffect, useState } from 'react';
-import { displayDiffPath, highlightDiffRows, parsePatchLines, statusGlyph } from '../lib/format';
+import { displayDiffPath, highlightDiffRows, parsePatchLines, patchHunks, statusGlyph } from '../lib/format';
+import { LineDiff } from './LineDiff';
 import { highlightToLines } from '../lib/highlight';
 import { useT } from '../i18n';
 
@@ -43,21 +44,10 @@ export function FilePatch({ file }) {
       {file.binary ? (
         <p className="diff-drawer__empty">{t('files.binaryChanged')}</p>
       ) : file.patch ? (
-        <div className="diff-code" role="table">
-          {(highlightedRows ?? parsePatchLines(file.patch)).map((row, idx) => (
-            <div key={idx} className={`diff-code__row diff-code__row--${row.kind}`} role="row">
-              <span className="diff-code__line" role="cell">{row.oldLine}</span>
-              <span className="diff-code__line" role="cell">{row.newLine}</span>
-              <code className="diff-code__text" role="cell">
-                {row.tokens
-                  ? row.tokens.map((tok, i) => <span key={i} style={{ color: tok.color }}>{tok.content}</span>)
-                  // Line-content kinds carry a leading +/-/space diff marker that
-                  // highlighted tokens never include; strip it here too so the
-                  // text does not shift once tokens arrive.
-                  : ((row.kind === 'add' || row.kind === 'del' || row.kind === 'context' ? row.text.slice(1) : row.text) || ' ')}
-              </code>
-            </div>
-          ))}
+        // The same renderer as an approval's proposed change, so a change
+        // reads alike before and after it is made.
+        <div className="diff-code">
+          <LineDiff hunks={patchHunks(highlightedRows ?? parsePatchLines(file.patch))} label={displayDiffPath(file)} />
           {file.truncated && <div className="diff-code__truncated">{t('files.diffTruncated')}</div>}
         </div>
       ) : (

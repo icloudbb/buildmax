@@ -93,7 +93,10 @@ Desktop 交互式回合现在使用 `agentapp.RunScheduler`：按 Session key �
 
 Desktop 工作区是一个由异构 tab（聊天、终端、文件、diff）组成的中心界面，由 project
 级 Explorer 侧边栏（Directory 与 Changes 视图）供给。tab 可在 pane 之间拖动，可拆分为
-行列网格，也可收回为单一 tab 条；布局按 project 记住，终端 tab 跨重启恢复其回滚内容。
+行列网格，也可收回为单一 tab 条；布局按 project 记住，终端 tab 跨重启恢复其回滚内容，
+打开其他视图或登录页期间也保留回滚内容。diff tab 只显示文件的 hunk，不显示 Git 头部；每个
+变更行都带“+”或“−”标记，底色在两种主题下都满足对比度，与审批中拟议变更使用同一个渲染器。
+键盘焦点在 tab 上时按 Delete 可关闭它。
 文件 tab 可以编辑并保存工作区文件。每个聊天 tab 是独立的 Session，因此不同 Session 的
 聊天可以并发运行，每个 Session 的工具审批都在它自己的聊天 tab 中显示和回答。`Edit` 和
 `Write` 的审批以相对文件当前内容的 diff 展示变更，并说明 `Write` 是新建、覆盖还是清空文件；

@@ -7,6 +7,7 @@ export const chatMessages = {
     'chat.untitled': 'Chat',
     'chat.newChat': 'New Chat',
     'chat.terminalN': 'Terminal {n}',
+    'chat.tabs.diffTitle': '{name} (diff)',
 
     'chat.tabs.label': 'Open tabs',
     'chat.tabs.waiting': 'Waiting for your answer',
@@ -185,6 +186,7 @@ export const chatMessages = {
     'chat.untitled': '对话',
     'chat.newChat': '新对话',
     'chat.terminalN': '终端 {n}',
+    'chat.tabs.diffTitle': '{name}（变更）',
 
     'chat.tabs.label': '已打开的标签页',
     'chat.tabs.waiting': '等待你的回答',

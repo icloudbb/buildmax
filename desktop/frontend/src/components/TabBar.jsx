@@ -45,6 +45,8 @@ function tabTitle(tab, t) {
   if (tab.kind === 'browser' && tab.title === 'Browser') return t('shell.browser');
   const terminal = tab.kind === 'terminal' && /^Terminal (\d+)$/.exec(tab.title ?? '');
   if (terminal) return t('chat.terminalN', { n: terminal[1] });
+  const diff = tab.kind === 'diff' && !tab.commit && / \(diff\)$/.exec(tab.title ?? '');
+  if (diff) return t('chat.tabs.diffTitle', { name: tab.title.slice(0, diff.index) });
   return tab.title;
 }
 
@@ -159,7 +161,14 @@ export function TabBar({
               aria-selected={tab.key === activeKey}
               className="workspace-tabs__tab-btn"
               title={tabTooltip(tab, t)}
+              aria-keyshortcuts={tab.closable !== false ? 'Delete' : undefined}
               onClick={() => onSelect(tab.key)}
+              onKeyDown={(e) => {
+                if (e.key === 'Delete' && tab.closable !== false) {
+                  e.preventDefault();
+                  onClose(tab.key);
+                }
+              }}
               // Double-click renames a chat/terminal tab in place; on a preview
               // file/diff tab it pins it (there is nothing to rename).
               onDoubleClick={() => (isRenamable(tab) ? startRename(tab) : onPin?.(tab.key))}
@@ -173,10 +182,16 @@ export function TabBar({
               )}
             </button>
           )}
+          {/* A tablist may hold only tabs, so the × is a pointer affordance kept
+              out of the accessibility tree and the tab order; from the
+              keyboard, Delete on the tab closes it. */}
           {tab.closable !== false && (
             <button
               type="button"
               className="workspace-tabs__tab-close"
+              aria-hidden
+              tabIndex={-1}
+              title={t('chat.tabs.close', { title: tabTitle(tab, t) })}
               aria-label={t('chat.tabs.close', { title: tabTitle(tab, t) })}
               onClick={() => onClose(tab.key)}
             >
