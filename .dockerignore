@@ -1,0 +1,13 @@
+# Every image builds from the repository root (`./make kind reload`, the Portal
+# image workflow), so the whole tree is sent to the builder unless excluded here.
+
+# A host install must never reach an image: `COPY portal/` would lay the host's
+# node_modules over the container's own `npm ci`, and a host tree that differs
+# from the lockfile, or holds another platform's native binaries, breaks the build.
+**/node_modules
+
+# Contributor-local configuration, including the kind Secret, stays on the host.
+.local
+
+# Nothing copies version-control history into an image.
+.git
