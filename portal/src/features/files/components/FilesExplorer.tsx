@@ -10,13 +10,15 @@ import { useT } from "../../../i18n"
 
 interface FilesExplorerProps {
   spaceId: string
+  /** The open folder, from the route; absent means the root. */
+  folder?: string
   className?: string
 }
 
-export function FilesExplorer({ spaceId, className }: FilesExplorerProps) {
+export function FilesExplorer({ spaceId, folder, className }: FilesExplorerProps) {
   const t = useT()
   const { token } = useAuth()
-  const explorer = useFilesExplorer({ spaceId, token })
+  const explorer = useFilesExplorer({ spaceId, token, folder })
   // Narrow layouts show one column at a time (folder contents, or the
   // selected file) instead of a side tree — see
   // docs/design/portal-responsive-and-accessible-interaction.md.

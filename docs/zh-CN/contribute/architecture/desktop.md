@@ -110,7 +110,7 @@ provider 包裹整个应用，因此 `App` 自身也能翻译其横幅与状态�
 
 对话框、抽屉、操作按钮和图标都来自 `@buildmax/gui`。每个对话框都是 gui 的 `BaseModal`：
 `components/Modals.jsx` 包含新建 Project、`InfoModal`（大尺寸、可滚动的形式，供斜杠命令的列表、
-History 选择器和定时任务对话框使用）以及用于破坏性确认的 `ConfirmModal`。后台作业抽屉是从末端边缘
+History 选择器和定时任务对话框使用，操作栏固定在底部）以及用于破坏性确认的 `ConfirmModal`。后台作业抽屉是从末端边缘
 滑入的 gui `Drawer`。它们打开时把焦点移入，Tab 不会离开，Escape 关闭，并把焦点还给打开它的元素；
 在对话框之上打开的确认框会独自响应 Escape。`Overlays.test.jsx` 逐类检查这些行为。页面、对话框和
 横幅中的操作使用 gui 的 `Button` 与 `IconButton`。原生 `<button>` 只保留在专门控件中：tab 条与分段

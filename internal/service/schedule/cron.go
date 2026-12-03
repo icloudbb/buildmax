@@ -50,3 +50,64 @@ func Next(cronExpr, timezone string, after time.Time) (time.Time, error) {
 	}
 	return sched.Next(after.In(loc)).UTC(), nil
 }
+
+// Field-error codes a schedule preview reports. A client words them in its own
+// language; the message beside each is the English fallback.
+const (
+	CodeRequired        = "required"
+	CodeInvalidCron     = "invalid_cron"
+	CodeUnknownTimezone = "unknown_timezone"
+)
+
+// FieldError is one invalid schedule field, named by its wire name.
+type FieldError struct {
+	Field   string `json:"field"`
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+// Preview is what a schedule would do before it is saved: every invalid field at
+// once, or the next runs when both fields are valid.
+type Preview struct {
+	Errors   []FieldError `json:"errors"`
+	NextRuns []time.Time  `json:"next_runs"`
+}
+
+// PreviewRuns checks a cron expression and timezone together and, when both are
+// valid, lists the next n firings after `after` in UTC. It shares the parser and
+// zone handling with Validate and Next so a preview never disagrees with a save.
+// An empty timezone is reported rather than read as UTC, because
+// time.LoadLocation would accept it silently.
+func PreviewRuns(cronExpr, timezone string, after time.Time, n int) Preview {
+	out := Preview{Errors: []FieldError{}, NextRuns: []time.Time{}}
+	var sched cron.Schedule
+	if cronExpr == "" {
+		out.Errors = append(out.Errors, FieldError{Field: "cron_expr", Code: CodeRequired, Message: "Enter a cron expression."})
+	} else if parsed, err := standardParser.Parse(cronExpr); err != nil {
+		out.Errors = append(out.Errors, FieldError{Field: "cron_expr", Code: CodeInvalidCron,
+			Message: "This is not a cron expression. Use five fields: minute hour day-of-month month day-of-week, such as 0 9 * * 1."})
+	} else {
+		sched = parsed
+	}
+	var loc *time.Location
+	if timezone == "" {
+		out.Errors = append(out.Errors, FieldError{Field: "timezone", Code: CodeRequired, Message: "Enter a timezone."})
+	} else if l, err := time.LoadLocation(timezone); err != nil {
+		out.Errors = append(out.Errors, FieldError{Field: "timezone", Code: CodeUnknownTimezone,
+			Message: "This is not a known timezone. Use an IANA name, such as Asia/Shanghai."})
+	} else {
+		loc = l
+	}
+	if len(out.Errors) > 0 {
+		return out
+	}
+	t := after.In(loc)
+	for range n {
+		t = sched.Next(t)
+		if t.IsZero() {
+			break
+		}
+		out.NextRuns = append(out.NextRuns, t.UTC())
+	}
+	return out
+}

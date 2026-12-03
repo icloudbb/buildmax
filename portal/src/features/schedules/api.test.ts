@@ -5,6 +5,7 @@ import {
   listScheduleRuns,
   listScheduleTasks,
   listSchedules,
+  previewSchedule,
   updateSchedule,
 } from "./api"
 
@@ -109,5 +110,22 @@ describe("listScheduleRuns", () => {
 
     const [url] = fetchMock.mock.calls[0] as [string, RequestInit]
     expect(url).toContain("/api/spaces/tm1/schedules/sch1/runs")
+  })
+})
+
+describe("previewSchedule", () => {
+  it("asks the space's preview route with the cron expression and timezone as query", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, { errors: [], next_runs: ["2000-01-03T01:00:00Z"] }))
+    vi.stubGlobal("fetch", fetchMock)
+
+    const got = await previewSchedule("tm1", "0 9 * * 1", "Asia/Shanghai", "token-123")
+
+    expect(got.next_runs).toEqual(["2000-01-03T01:00:00Z"])
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    const parsed = new URL(url, "http://x")
+    expect(parsed.pathname).toBe("/api/spaces/tm1/schedule-preview")
+    expect(parsed.searchParams.get("cron_expr")).toBe("0 9 * * 1")
+    expect(parsed.searchParams.get("timezone")).toBe("Asia/Shanghai")
+    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer token-123")
   })
 })

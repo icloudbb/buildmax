@@ -397,6 +397,20 @@ export interface ApiAssistantRequester {
   last_conversation_at: string
 }
 
+/** One invalid schedule field from a preview, with a code the Portal words. */
+export interface ApiScheduleFieldError {
+  field: "cron_expr" | "timezone"
+  code: "required" | "invalid_cron" | "unknown_timezone"
+  /** English fallback for a code this Portal does not know. */
+  message: string
+}
+
+/** A schedule checked before it is saved: every invalid field, or its next runs in UTC. */
+export interface ApiSchedulePreview {
+  errors: ApiScheduleFieldError[]
+  next_runs: string[]
+}
+
 export interface ApiScheduleListResponse {
   schedules: ApiSchedule[]
   total: number
@@ -640,6 +654,15 @@ export interface ApiArtifact {
   preview: "inline" | "sandbox" | "none"
   expires_at?: string
   created_at: string
+  /** Present on a listed artifact that has a live public link. */
+  public_links?: ApiArtifactShareState
+}
+
+/** A listed artifact's live public links, never the links themselves. */
+export interface ApiArtifactShareState {
+  live_links: number
+  /** When the last live link expires; absent when one never does. */
+  expires_at?: string
 }
 
 export interface ApiArtifactList {

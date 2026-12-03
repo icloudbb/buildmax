@@ -17,6 +17,19 @@ afterEach(() => {
   localStorage.removeItem('buildmax_locale');
 });
 
+// checkSchedule stands in for the Go check: the field errors it reports and
+// the next runs when cron and zone are valid. Its rules are Go's, tested there.
+function checkSchedule(prompt, cronExpr, timezone) {
+  const errors = [];
+  if (!prompt.trim()) errors.push({ field: 'prompt', code: 'required', message: 'Enter a prompt.' });
+  if (!cronExpr.trim()) errors.push({ field: 'cron_expr', code: 'required', message: 'Enter a cron expression.' });
+  else if (cronExpr.trim().split(/\s+/).length !== 5) errors.push({ field: 'cron_expr', code: 'invalid_cron', message: 'bad cron' });
+  if (!timezone.trim()) errors.push({ field: 'timezone', code: 'required', message: 'Enter a timezone.' });
+  else if (!timezone.includes('/') && timezone !== 'UTC') errors.push({ field: 'timezone', code: 'unknown_timezone', message: 'bad zone' });
+  const valid = !errors.some((e) => e.field !== 'prompt');
+  return Promise.resolve({ errors, next_runs: valid ? ['2026-01-02T01:00:00Z', '2026-01-03T01:00:00Z'] : [] });
+}
+
 function baseApp(tasks = [], runs = []) {
   return {
     ListScheduledTasks: vi.fn(() => Promise.resolve(tasks)),
@@ -25,7 +38,7 @@ function baseApp(tasks = [], runs = []) {
     UpdateScheduledTask: vi.fn(() => Promise.resolve({})),
     SetScheduledTaskEnabled: vi.fn(() => Promise.resolve({})),
     DeleteScheduledTask: vi.fn(() => Promise.resolve()),
-    PreviewScheduledTask: vi.fn(() => Promise.resolve(['2026-01-02T09:00:00Z', '2026-01-03T09:00:00Z'])),
+    CheckScheduledTask: vi.fn(checkSchedule),
     GetSlashModels: vi.fn(() => Promise.resolve({ current: 'Fast', models: [{ name: 'Fast' }, { name: 'Deep' }] })),
     SetAllScheduledTasksEnabled: vi.fn(() => Promise.resolve([])),
   };
@@ -57,13 +70,28 @@ const sampleRun = {
 };
 
 describe('SchedulesView', () => {
-  it('lists tasks with their working directory and cron', async () => {
-    render(<SchedulesView app={baseApp([sampleTask])} />);
+  it('lists tasks with their working directory, cron, and next run in their zone', async () => {
+    render(<SchedulesView app={baseApp([{ ...sampleTask, timezone: 'Asia/Shanghai' }])} />);
     expect(await screen.findByText('Morning')).toBeTruthy();
     expect(screen.getByText('/home/me/work')).toBeTruthy();
     expect(screen.getByText('0 9 * * *')).toBeTruthy();
     expect(screen.getByText('Enabled')).toBeTruthy();
     expect(screen.getByText('Model: Fast on this machine')).toBeTruthy();
+    // 09:00 UTC is 5 PM in Shanghai, the zone the schedule runs in.
+    expect(screen.getByText(/^Next: Jan 2, 05:00 PM/)).toBeTruthy();
+  });
+
+  it('says Paused instead of a next run for a paused task', async () => {
+    render(<SchedulesView app={baseApp([{ ...sampleTask, enabled: false }])} />);
+    await screen.findByText('Morning');
+    expect(screen.queryByText(/^Next:/)).toBeNull();
+    expect(screen.getAllByText('Paused').length).toBe(2);
+  });
+
+  it('shows a run status as a translated label', async () => {
+    render(<SchedulesView app={baseApp([sampleTask], [sampleRun, { ...sampleRun, id: 'r2', status: 'failed' }])} />);
+    expect(await screen.findByText('Succeeded')).toBeTruthy();
+    expect(screen.getByText('Failed')).toBeTruthy();
   });
 
   it('says before the next fire that a local task does not run after sign-in', async () => {
@@ -115,7 +143,8 @@ describe('SchedulesView', () => {
     expect(await screen.findByText('chat:none:sess1')).toBeTruthy();
   });
 
-  it('creates a task from the New Schedule modal without a project', async () => {
+  it('creates a task from the New Schedule modal in the system zone', async () => {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const app = baseApp([]);
     render(<SchedulesView app={app} />);
     await screen.findByText(/No scheduled tasks yet/);
@@ -127,8 +156,46 @@ describe('SchedulesView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create schedule' }));
 
     await waitFor(() =>
-      expect(app.CreateScheduledTask).toHaveBeenCalledWith('', '', 'do the thing', '0 9 * * *', 'UTC', ''),
+      expect(app.CreateScheduledTask).toHaveBeenCalledWith('', '', 'do the thing', '0 9 * * *', zone, ''),
     );
+  });
+
+  it('starts a new task in the open project', async () => {
+    const app = baseApp([]);
+    render(<SchedulesView app={app} defaultWorkingDir="/src/buildmax" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'New Schedule' }));
+    expect(screen.getByPlaceholderText('~ (home)').value).toBe('/src/buildmax');
+  });
+
+  it('words every invalid field at once and clears each when it changes', async () => {
+    const app = baseApp([]);
+    render(<SchedulesView app={app} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'New Schedule' }));
+    fireEvent.change(screen.getByLabelText('Cron'), { target: { value: 'every 5 minutes' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create schedule' }));
+
+    const prompt = await screen.findByText('Enter a prompt: what the agent should do each time.');
+    expect(screen.getByText(/^This is not a cron expression/)).toBeTruthy();
+    expect(screen.getByLabelText('Prompt').getAttribute('aria-describedby')).toBe(prompt.id);
+    expect(app.CreateScheduledTask).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText('Prompt'), { target: { value: 'nightly' } });
+    expect(screen.queryByText(/^Enter a prompt/)).toBeNull();
+    expect(screen.getByText(/^This is not a cron expression/)).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('Cron'), { target: { value: '*/5 * * * *' } });
+    expect(screen.queryByText(/^This is not a cron expression/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Create schedule' }));
+    await waitFor(() => expect(app.CreateScheduledTask).toHaveBeenCalled());
+  });
+
+  it('does not open a new form with a prompt error', async () => {
+    const app = baseApp([]);
+    render(<SchedulesView app={app} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'New Schedule' }));
+    await waitFor(() => expect(app.CheckScheduledTask).toHaveBeenCalled());
+    expect(await screen.findByText(/^Next runs/)).toBeTruthy();
+    expect(screen.queryByText(/^Enter a prompt/)).toBeNull();
   });
 
   it('creates a task with a chosen model', async () => {
@@ -144,16 +211,19 @@ describe('SchedulesView', () => {
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'Deep' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create schedule' }));
     await waitFor(() =>
-      expect(app.CreateScheduledTask).toHaveBeenCalledWith('', '', 'nightly', '0 9 * * *', 'UTC', 'Deep'),
+      expect(app.CreateScheduledTask).toHaveBeenCalledWith('', '', 'nightly', '0 9 * * *', expect.any(String), 'Deep'),
     );
   });
 
-  it('previews the cron cadence in the form', async () => {
+  it('previews the cron cadence in the zone typed in the form', async () => {
     const app = baseApp([]);
     render(<SchedulesView app={app} />);
     fireEvent.click(await screen.findByRole('button', { name: 'New Schedule' }));
-    await waitFor(() => expect(app.PreviewScheduledTask).toHaveBeenCalledWith('0 9 * * *', 'UTC'));
-    expect(await screen.findByText('Next runs')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Timezone'), { target: { value: 'Asia/Shanghai' } });
+    await waitFor(() => expect(app.CheckScheduledTask).toHaveBeenCalledWith('', '0 9 * * *', 'Asia/Shanghai'));
+    expect(await screen.findByText('Next runs (Asia/Shanghai)')).toBeTruthy();
+    // 01:00 UTC is 09:00 in Shanghai.
+    expect(screen.getAllByText(/09:00/).length).toBe(2);
   });
 
   it('pauses every task with one click when any is enabled', async () => {
@@ -213,7 +283,7 @@ describe('SchedulesView in Chinese', () => {
     expect(screen.getByRole('region', { name: '最近运行' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: '任务（1）' })).toBeTruthy();
     expect(screen.getByText('2 次失败')).toBeTruthy();
-    expect(await screen.findByText('已完成')).toBeTruthy();
+    expect(await screen.findByText('成功')).toBeTruthy();
     expect(screen.getByRole('button', { name: '暂停' })).toBeTruthy();
     expect(screen.getByText('模型：Fast（本机）')).toBeTruthy();
   });

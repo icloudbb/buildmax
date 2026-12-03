@@ -158,7 +158,7 @@ tick:
 
   `cron_expr` 与 `timezone` 在写入时校验；无效表达式是 `KindInvalid` 拒绝，绝不会成为一条在触发时静默失败的行。
 
-- **Portal。** schedule 在其执行器自己的详情页创建与管理——agent schedule 在 Agent 详情页，workflow schedule 在 Workflow 详情页（§15）：该区块列出这个执行器的 schedule，显示下次与上次触发、启用状态、Enable/Disable、Delete，以及每个 schedule 产生的 Task 或运行，并有一个添加表单。侧边栏的 Space 级 **Schedules** 页面展示跨所有 Agent 与 Workflow 的每个 schedule，让 owner 看到有哪些无人值守的自动化在运行并可暂停，也可在此创建——同一个表单，外加一个"运行什么"的选择器。
+- **Portal。** schedule 在其执行器自己的详情页创建与管理——agent schedule 在 Agent 详情页，workflow schedule 在 Workflow 详情页（§15）：该区块列出这个执行器的 schedule，显示下次与上次触发、启用状态、Enable/Disable、Delete，以及每个 schedule 产生的 Task 或运行，并有一个添加表单。侧边栏的 Space 级 **Schedules** 页面展示跨所有 Agent 与 Workflow 的每个 schedule，让 owner 看到有哪些无人值守的自动化在运行并可暂停，也可在此创建——同一个表单，外加一个"运行什么"的选择器。两个入口共用同一个表单与 `manage_schedules` 成员能力，既用于创建，也用于从卡片或行中编辑已有 schedule。表单从不自行解析 cron：它请求 `GET /api/spaces/{space_id}/schedule-preview`，该接口使用与保存相同的解析器与时区查找，一次返回所有无效字段以及接下来五次运行时间。
 
 - **删除 schedule** 只移除触发器。它已创建的 Task 是独立的执行历史，不受影响——它们不是 schedule 的子对象。
 

@@ -60,8 +60,12 @@ function parseSpaceScopedRoute(spaceId: string, rest: string[], query = new URLS
     case SEGMENT.tasks:
       if (id) return { name: "task", spaceId, taskId: id }
       break
-    case SEGMENT.files:
-      return { name: "explore", spaceId }
+    case SEGMENT.files: {
+      // The open folder rides in the query so a reload, Back, or a copied
+      // link lands on the same folder.
+      const folder = query.get("folder")
+      return folder && folder !== "." ? { name: "explore", spaceId, folder } : { name: "explore", spaceId }
+    }
     case SEGMENT.artifacts:
       return { name: "artifacts", spaceId }
     case SEGMENT.space:
@@ -195,7 +199,9 @@ export function buildHash(route: Route): string {
     case "task":
       return `#/${SEGMENT.spaces}/${route.spaceId}/${SEGMENT.tasks}/${route.taskId}`
     case "explore":
-      return `#/${SEGMENT.spaces}/${route.spaceId}/${SEGMENT.files}`
+      return `#/${SEGMENT.spaces}/${route.spaceId}/${SEGMENT.files}${
+        route.folder && route.folder !== "." ? `?${new URLSearchParams({ folder: route.folder })}` : ""
+      }`
     case "agents":
       return `#/${SEGMENT.spaces}/${route.spaceId}/${SEGMENT.agents}`
     case "agent":

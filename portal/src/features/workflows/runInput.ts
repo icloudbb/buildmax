@@ -125,3 +125,29 @@ export function buildInputValue(
   }
   return { value, errors }
 }
+
+/**
+ * The form values that show a stored input object, the reverse of
+ * {@link buildInputValue}, so an existing schedule opens with its input filled
+ * in. Input that is not a JSON object, or a field it lacks, leaves that field
+ * empty.
+ */
+export function inputFormValues(fields: InputField[], input: string): InputFormValues {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(input)
+  } catch {
+    return {}
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {}
+  const obj = parsed as Record<string, unknown>
+  const values: InputFormValues = {}
+  for (const field of fields) {
+    if (!(field.name in obj)) continue
+    const v = obj[field.name]
+    if (field.type === "boolean") values[field.name] = v === true
+    else if (field.type === "json") values[field.name] = JSON.stringify(v)
+    else values[field.name] = String(v)
+  }
+  return values
+}

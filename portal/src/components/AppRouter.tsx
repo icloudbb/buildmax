@@ -81,7 +81,7 @@ export function AppRouter({
     )
   }
 
-  if (route.name === "explore") return <Explore spaceId={route.spaceId} />
+  if (route.name === "explore") return <Explore spaceId={route.spaceId} folder={route.folder} />
 
   if (route.name === "agents") {
     return (

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react"
-import { Button, Spinner, StatusLabel } from "@buildmax/gui"
+import { useCallback, useEffect, useMemo, useState } from "react"
+import { Button, Spinner, StatusLabel, useToast } from "@buildmax/gui"
 import type { ApiAssistant, ApiSchedule, ApiScheduleDelivery, ApiTask, ApiWorkflowRun } from "../../lib/api/types"
 import { navigate } from "../../router"
 import { Alert } from "../../components/state/Alert"
@@ -7,7 +7,7 @@ import { getErrorMessage } from "../../lib/errorMessage"
 import { apiTaskToTask } from "../../lib/api/mappers"
 import { taskStatus } from "../conversations/thread"
 import { listAssistants } from "../assistants"
-import { CreateScheduleForm } from "./CreateScheduleForm"
+import { ScheduleForm, type ScheduleExecutorOption } from "./ScheduleForm"
 import { describeDelivery } from "./delivery"
 import { useStableT, useT } from "../../i18n"
 import { useRelativeTime, useTimestamp } from "../../lib/dateFormat"
@@ -53,6 +53,10 @@ export function SchedulesSection({
   const [error, setError] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
   const [assistants, setAssistants] = useState<ApiAssistant[]>([])
+  const pinned = useMemo<ScheduleExecutorOption>(
+    () => ({ kind: executorKind, id: executorId, name: executorName ?? executorId, definition: workflowDefinition }),
+    [executorKind, executorId, executorName, workflowDefinition],
+  )
 
   const load = useCallback(async () => {
     setError(null)
@@ -100,12 +104,12 @@ export function SchedulesSection({
 
       {canManage ? (
         creating ? (
-          <CreateScheduleForm
+          <ScheduleForm
             token={token}
             spaceId={spaceId}
-            pinned={{ kind: executorKind, id: executorId, name: executorName ?? executorId, definition: workflowDefinition }}
+            pinned={pinned}
             canDeliver={canDeliver}
-            onCreated={async () => {
+            onSaved={async () => {
               setCreating(false)
               await load()
             }}
@@ -131,6 +135,8 @@ export function SchedulesSection({
               spaceId={spaceId}
               token={token}
               canManage={canManage}
+              canDeliver={canDeliver}
+              pinned={pinned}
               assistantName={assistants.find((a) => a.id === s.delivery?.assistant_id)?.name}
               onChanged={load}
             />
@@ -146,6 +152,8 @@ function ScheduleCard({
   spaceId,
   token,
   canManage,
+  canDeliver,
+  pinned,
   assistantName,
   onChanged,
 }: {
@@ -153,6 +161,8 @@ function ScheduleCard({
   spaceId: string
   token: string
   canManage: boolean
+  canDeliver?: boolean
+  pinned: ScheduleExecutorOption
   assistantName?: string
   onChanged: () => Promise<void>
 }) {
@@ -165,6 +175,8 @@ function ScheduleCard({
   const [tasks, setTasks] = useState<ApiTask[] | null>(null)
   const [runs, setRuns] = useState<ApiWorkflowRun[] | null>(null)
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const toast = useToast()
   const [historyLoading, setHistoryLoading] = useState(false)
   // Keyed by the task or run each firing started.
   const [deliveries, setDeliveries] = useState<Record<string, ApiScheduleDelivery> | null>(null)
@@ -226,6 +238,28 @@ function ScheduleCard({
 
   const loaded = isWorkflow ? runs !== null : tasks !== null
   const empty = isWorkflow ? runs?.length === 0 : tasks?.length === 0
+  // Editing a delivering schedule changes what the Space's bot says, which only
+  // owners and admins may do.
+  const canEdit = canManage && (!schedule.delivery || canDeliver)
+
+  if (editing) {
+    return (
+      <li className="agent-schedules__card">
+        <ScheduleForm
+          token={token}
+          spaceId={spaceId}
+          pinned={pinned}
+          existing={schedule}
+          onSaved={async (saved) => {
+            setEditing(false)
+            toast(t("schedules.saved", { name: saved.name || saved.cron_expr }))
+            await onChanged()
+          }}
+          onCancel={() => setEditing(false)}
+        />
+      </li>
+    )
+  }
 
   return (
     <li className="agent-schedules__card">
@@ -270,6 +304,11 @@ function ScheduleCard({
             ? isWorkflow ? t("schedules.card.hideRuns") : t("schedules.card.hideTasks")
             : isWorkflow ? t("schedules.card.showRuns") : t("schedules.card.showTasks")}
         </Button>
+        {canEdit ? (
+          <Button variant="secondary" size="compact" onClick={() => setEditing(true)} disabled={busyAction !== null}>
+            {t("schedules.edit")}
+          </Button>
+        ) : null}
         {canManage ? (
           <>
             <Button variant="secondary" size="compact" busy={busyAction === "toggle"} onClick={() => void toggleEnabled()} disabled={busyAction !== null}>

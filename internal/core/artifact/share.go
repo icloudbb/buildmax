@@ -53,6 +53,14 @@ type CreateShareInput struct {
 	ExpiresAt     *time.Time
 }
 
+// ShareState summarizes an artifact's live public links, so a list can say an
+// artifact is shared without returning a link or its token.
+type ShareState struct {
+	LiveLinks int `json:"live_links"`
+	// ExpiresAt is when the last live link expires; nil when one never does.
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
+}
+
 // ResolvedShare pairs a share with the artifact it points at, as one lookup
 // returns them. Both are needed together: the share to check liveness and count
 // a retrieval, the artifact to authorize and stream.
@@ -85,4 +93,7 @@ type ShareStore interface {
 	// RecordArtifactShareRetrieval increments the count and stamps the time.
 	// Best-effort telemetry: a failure must never block content delivery.
 	RecordArtifactShareRetrieval(ctx context.Context, shareID string, at time.Time) error
+	// LiveShareStates summarizes each artifact's links that are live at now,
+	// keyed by artifact ID; an artifact with none is absent.
+	LiveShareStates(ctx context.Context, artifactIDs []string, now time.Time) (map[string]ShareState, error)
 }

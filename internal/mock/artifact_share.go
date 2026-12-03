@@ -28,7 +28,11 @@ type MockArtifactShareStore struct {
 // NewMockArtifactShareStore builds a share store backed by the given artifact
 // store.
 func NewMockArtifactShareStore(artifacts *MockArtifactStore) *MockArtifactShareStore {
-	return &MockArtifactShareStore{hashByShare: map[string]string{}, Artifacts: artifacts}
+	m := &MockArtifactShareStore{hashByShare: map[string]string{}, Artifacts: artifacts}
+	if artifacts != nil {
+		artifacts.shares = m
+	}
+	return m
 }
 
 func (m *MockArtifactShareStore) CreateArtifactShare(_ context.Context, in coreartifact.CreateShareInput) (*coreartifact.ArtifactShare, error) {
@@ -118,4 +122,49 @@ func (m *MockArtifactShareStore) RecordArtifactShareRetrieval(_ context.Context,
 		}
 	}
 	return nil
+}
+
+func (m *MockArtifactShareStore) LiveShareStates(_ context.Context, artifactIDs []string, now time.Time) (map[string]coreartifact.ShareState, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	want := make(map[string]bool, len(artifactIDs))
+	for _, id := range artifactIDs {
+		want[id] = true
+	}
+	out := map[string]coreartifact.ShareState{}
+	open := map[string]bool{}
+	for i := range m.shares {
+		sh := m.shares[i]
+		if !want[sh.ArtifactID] || !sh.Live(now) {
+			continue
+		}
+		st := out[sh.ArtifactID]
+		st.LiveLinks++
+		if sh.ExpiresAt == nil {
+			open[sh.ArtifactID] = true
+		} else if st.ExpiresAt == nil || sh.ExpiresAt.After(*st.ExpiresAt) {
+			exp := *sh.ExpiresAt
+			st.ExpiresAt = &exp
+		}
+		out[sh.ArtifactID] = st
+	}
+	for id := range open {
+		st := out[id]
+		st.ExpiresAt = nil
+		out[id] = st
+	}
+	return out, nil
+}
+
+// hasLiveShare reports whether an artifact has a live link at now; the artifact
+// store's list consults it the way the real query joins artifact_share.
+func (m *MockArtifactShareStore) hasLiveShare(artifactID string, now time.Time) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for i := range m.shares {
+		if m.shares[i].ArtifactID == artifactID && m.shares[i].Live(now) {
+			return true
+		}
+	}
+	return false
 }

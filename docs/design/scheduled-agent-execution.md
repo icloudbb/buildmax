@@ -273,9 +273,12 @@ relation, exactly as it carries optional `issue_id` and `workflow_step_run_id`
   form to add one. The Space-wide **Schedules** page in the sidebar shows every
   schedule across agents and workflows so an owner can see what unattended
   automation is running and pause it, and also creates one there — the same
-  form, plus a picker for what runs. Both entry points share one create form and
-  the `manage_schedules` member capability; editing an existing schedule stays
-  on its executor's page.
+  form, plus a picker for what runs. Both entry points share one form, used to
+  create a schedule and to edit one from its card or row, and the
+  `manage_schedules` member capability. The form never parses cron itself: it
+  asks `GET /api/spaces/{space_id}/schedule-preview`, which runs the same parser
+  and zone lookup a save does, for every invalid field at once and the next five
+  runs.
 
 - **Deleting a schedule** removes only the trigger. Tasks it already created are
   independent execution history and are untouched — they are not the

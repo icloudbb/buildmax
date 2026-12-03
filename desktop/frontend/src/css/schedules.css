@@ -146,9 +146,20 @@
 }
 
 .page-schedules__form-error {
+  flex: 1;
   margin: 0;
+  align-self: center;
   font-size: 0.82rem;
   color: var(--color-danger);
+}
+
+.page-schedules__field-error {
+  font-size: 0.78rem;
+  color: var(--color-danger);
+}
+
+.page-schedules__field [aria-invalid='true'] {
+  border-color: var(--color-danger);
 }
 
 .page-schedules__hint {
@@ -302,31 +313,16 @@
   color: var(--color-text-muted);
 }
 
-.page-schedules__run-status {
-  font-size: 0.72rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-}
-
-.page-schedules__run-status--ok {
-  color: var(--color-status-success);
-}
-
-.page-schedules__run-status--failed {
-  color: var(--color-danger);
-}
-
-.page-schedules__run-status--running {
-  color: var(--color-text-muted);
-}
-
-/* Working directory line on a task card. */
+/* Working directory line on a task card. Right-to-left direction moves the
+   ellipsis to the start, so a long path keeps its folder name; the <bdi>
+   inside keeps the path itself reading left to right. */
 .page-schedules__dir {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   max-width: 100%;
+  direction: rtl;
+  text-align: left;
 }
 
 .page-schedules__dir-row {

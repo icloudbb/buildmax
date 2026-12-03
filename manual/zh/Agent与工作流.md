@@ -148,12 +148,15 @@ Workflows 页面上的 **Waiting for input** 列表会显示本 Space 中所有�
 Agent 可以按时间表运行，无需有人点击 Run。打开 Agent 的详情视图，使用
 **Schedules** 区块：给 schedule 起个名字，填写每次要交给 Agent 的输入、
 一个五字段的 cron 表达式（例如 `0 9 * * 1-5`），以及解读该表达式所用的
-IANA 时区（例如 `Asia/Shanghai`）。
+IANA 时区（例如 `Asia/Shanghai`）。时区默认为浏览器所在时区。输入时，表单会按
+schedule 自己的时钟列出接下来五次运行时间，并在无法识别的 cron 表达式或时区旁
+给出说明；保存时会一次性报告所有需要修正的字段。
 
 每次触发都会为该 Agent 创建一个普通的 Task，因此它会出现在 Task 列表中，
 拥有自己的状态、轨迹与 Artifact。该区块列出每个 schedule 的下次与上次触发
-时间和它创建的 Task，并允许你禁用、重新启用或删除它。删除 schedule 会保留
-它已经创建的 Task。
+时间和它创建的 Task，并允许你编辑、禁用、重新启用或删除它。**Edit** 会以该
+schedule 的现有值打开同一个表单；它运行的 Agent 保持不变。删除 schedule 会移除
+它的时间表、输入和发送记录，并保留它已经创建的 Task。
 如果已触发 Task 列表加载失败，schedule 卡片会显示错误并提供
 **Retry triggered tasks**。
 
@@ -185,9 +188,10 @@ assistant 名册条目标为可放行的字段会通过其 bot 发到此人的�
 失效，或结果中没有 assistant 可分享的字段。失败的运行不会发送任何内容。
 
 侧边栏中的 **Schedules** 入口展示该 Space 中所有 Agent 与 Workflow 的全部
-schedule，让你看到设置了哪些无人值守的工作，并可暂停其中任何一个；你也可以
-在此创建一个并选择它运行什么。**Pause all** 与 **Resume all** 可一键翻转该
-Space 中的全部 schedule，无需逐行操作即可停止或重启所有无人值守的工作。
+schedule，让你看到设置了哪些无人值守的工作，并可在各行中编辑、暂停或删除其中
+任何一个；你也可以在此创建一个并选择它运行什么。只要还有 schedule 在运行，
+**Pause all** 就会一键暂停该 Space 中的全部 schedule；全部暂停后它变为
+**Resume all**，无需逐行操作即可停止或重启所有无人值守的工作。
 
 ## 来自 Marketplace 的插件
 

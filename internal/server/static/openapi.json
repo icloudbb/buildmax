@@ -60,7 +60,16 @@
               "created_at": {"type": "string", "format": "date-time"}
             }
           },
-          "share_error": {"type": "string"}
+          "share_error": {"type": "string"},
+          "public_links": {
+            "type": "object",
+            "description": "Present on a listed artifact with a live public link (not revoked, not expired). Never carries a link or its token.",
+            "properties": {
+              "live_links": {"type": "integer"},
+              "expires_at": {"type": "string", "format": "date-time", "description": "When the last live link expires; absent when one never does."}
+            },
+            "required": ["live_links"]
+          }
         },
         "required": ["id", "space_id", "filename", "media_type", "size_bytes", "sha256", "created_by_type", "source_type", "preview", "created_at"]
       },
@@ -2297,6 +2306,48 @@
         "security": [{ "bearerAuth": [] }],
         "responses": {
           "200": { "description": "OK" }
+        }
+      }
+    },
+    "/api/spaces/{space_id}/schedule-preview": {
+      "parameters": [
+        {"name": "space_id", "in": "path", "required": true, "schema": {"type": "string"}}
+      ],
+      "get": {
+        "summary": "Preview a schedule's next runs before saving it",
+        "description": "Checks a cron expression and timezone with the same rules a save uses. Always 200: errors lists every invalid field at once, with a code a client can word and an English message; next_runs lists the next five runs in UTC when both fields are valid.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "cron_expr", "in": "query", "schema": { "type": "string" } },
+          { "name": "timezone", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["errors", "next_runs"],
+                  "properties": {
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["field", "code", "message"],
+                        "properties": {
+                          "field": { "type": "string", "enum": ["cron_expr", "timezone"] },
+                          "code": { "type": "string", "enum": ["required", "invalid_cron", "unknown_timezone"] },
+                          "message": { "type": "string" }
+                        }
+                      }
+                    },
+                    "next_runs": { "type": "array", "items": { "type": "string", "format": "date-time" } }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -5550,10 +5601,13 @@
       "parameters": [{"name": "space_id", "in": "path", "required": true, "schema": {"type": "string"}}],
       "get": {
         "summary": "List a space's artifacts",
+        "description": "Newest first. Each item carries public_links when it has a live public link; total counts what matches the query.",
         "security": [{"bearerAuth": []}],
         "parameters": [
           {"name": "limit", "in": "query", "required": false, "schema": {"type": "integer"}},
-          {"name": "offset", "in": "query", "required": false, "schema": {"type": "integer"}}
+          {"name": "offset", "in": "query", "required": false, "schema": {"type": "integer"}},
+          {"name": "q", "in": "query", "required": false, "description": "Keep artifacts whose filename or title contains this text, ignoring case.", "schema": {"type": "string"}},
+          {"name": "shared", "in": "query", "required": false, "description": "true keeps only artifacts with a live public link.", "schema": {"type": "boolean"}}
         ],
         "responses": {
           "200": {
@@ -5569,7 +5623,8 @@
                 }
               }
             }
-          }
+          },
+          "400": {"description": "shared is not true or false", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         }
       },
       "post": {

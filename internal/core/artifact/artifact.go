@@ -100,6 +100,15 @@ type CreateInput struct {
 	ExpiresAt     *time.Time
 }
 
+// ListQuery narrows a space's artifact list. The zero value lists everything.
+type ListQuery struct {
+	// Search keeps artifacts whose filename or title contains it, ignoring case.
+	Search string
+	// SharedAt, when set, keeps only artifacts with a live public link at that
+	// instant: not revoked and not past its expiry.
+	SharedAt *time.Time
+}
+
 // Store persists artifact metadata.
 //
 // It knows nothing about task runs, issues, or conversations. Provenance
@@ -111,8 +120,9 @@ type Store interface {
 	// is none. A tombstoned artifact is returned, not hidden: the caller has to
 	// tell "never existed" from "deleted" to answer either one correctly.
 	GetArtifact(ctx context.Context, artifactID string) (*Artifact, error)
-	// ListArtifactsBySpace returns live artifacts newest first, with the total.
-	ListArtifactsBySpace(ctx context.Context, spaceID string, limit, offset int) ([]Artifact, int, error)
+	// ListArtifactsBySpace returns live artifacts newest first, narrowed by q,
+	// with the total that matches q.
+	ListArtifactsBySpace(ctx context.Context, spaceID string, q ListQuery, limit, offset int) ([]Artifact, int, error)
 	// ListArtifactsBySource returns live artifacts produced by any of the given
 	// operations, newest first, keyed by source ID. It is how a work object
 	// finds what its runs published without owning them.
