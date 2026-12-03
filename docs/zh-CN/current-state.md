@@ -472,7 +472,10 @@ Task）或已发布的 Workflow（一次 workflow 运行），由常驻循环分
 Space 运行工作（被停用，或被移出该 Space）时，暂停该 schedule。schedule 用
 `executor_kind`/`executor_id` 指明其执行器；workflow 运行记录触发它的 `schedule_id`。
 Portal 在 Agent 详情页、Workflow 详情页以及 Space 级 Schedules 页面（列出跨 Agent 与
-Workflow 的全部 schedule 并选择运行什么）创建和管理 schedule；暂停原因已记录在
+Workflow 的全部 schedule 并选择运行什么，并可在各行中编辑或删除）创建和管理
+schedule。表单默认使用浏览器时区，并通过 `GET /api/spaces/{space_id}/schedule-preview`
+检查时间表：该接口一次报告所有无效的 cron 或时区字段，并用与保存相同的解析器列出
+接下来五次运行时间，因此 Portal 自身没有 cron 解析器。暂停原因已记录在
 schedule 上（`pause_reason`），但 Portal 尚未展示。它们不是
 对话渠道（[`internal/core/schedule`](../../internal/core/schedule/schedule.go)、
 [`internal/server/scheduler`](../../internal/server/scheduler)、

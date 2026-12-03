@@ -848,8 +848,13 @@ can no longer run work in the Space — disabled, or removed from it. A schedule
 names its executor with `executor_kind`/`executor_id`; a workflow run records the
 `schedule_id` that fired it. Portal creates and manages schedules on the Agent
 detail page, the Workflow detail page, and the Space-wide Schedules page (which
-lists every schedule across agents and workflows and picks what runs); the pause
-reason is recorded on the schedule (`pause_reason`) but not yet shown in Portal.
+lists every schedule across agents and workflows and picks what runs, and edits
+or deletes one from its row). The form defaults the timezone to the browser's
+and checks the timetable through `GET /api/spaces/{space_id}/schedule-preview`,
+which reports every invalid cron or timezone field at once and lists the next five
+runs from the same parser a save uses, so Portal has no cron parser of its own.
+The pause reason is recorded on the schedule (`pause_reason`) but not yet shown
+in Portal.
 They are not a conversation channel
 ([`internal/core/schedule`](../internal/core/schedule/schedule.go),
 [`internal/server/scheduler`](../internal/server/scheduler),

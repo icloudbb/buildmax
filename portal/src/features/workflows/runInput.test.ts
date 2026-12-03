@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { Translate } from "@buildmax/gui"
 import { translate, type MessageKey } from "../../i18n"
-import { buildInputValue, parseInputSchema } from "./runInput"
+import { buildInputValue, inputFormValues, parseInputSchema, type InputField } from "./runInput"
 
 const t: Translate<MessageKey> = (key, vars) => translate("en", key, vars)
 
@@ -87,5 +87,26 @@ describe("buildInputValue", () => {
     expect(errors).toEqual([])
     // deep is a boolean field left unchecked, so it contributes false.
     expect(value).toEqual({ topic: "x", deep: false, extra: { a: 1 } })
+  })
+})
+
+describe("inputFormValues", () => {
+  const fields: InputField[] = [
+    { name: "count", type: "integer", required: true },
+    { name: "dry", type: "boolean", required: false },
+    { name: "filter", type: "json", required: false },
+    { name: "note", type: "string", required: false },
+  ]
+
+  it("fills each field from a stored input so building it again round-trips", () => {
+    const stored = { count: 3, dry: true, filter: { label: "bug" } }
+    const values = inputFormValues(fields, JSON.stringify(stored))
+    expect(values).toEqual({ count: "3", dry: true, filter: '{"label":"bug"}' })
+    expect(buildInputValue(fields, values).value).toEqual({ ...stored, dry: true })
+  })
+
+  it("leaves every field empty for input that is not a JSON object", () => {
+    expect(inputFormValues(fields, "")).toEqual({})
+    expect(inputFormValues(fields, "[1]")).toEqual({})
   })
 })

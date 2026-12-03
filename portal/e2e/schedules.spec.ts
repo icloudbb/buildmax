@@ -188,10 +188,14 @@ test("the Schedules page can pause and resume every schedule at once", async ({ 
   const panel = page.getByRole("region", { name: "Schedule list" })
   await expect(panel.getByText("Enabled", { exact: true }).first()).toBeVisible()
 
+  // Only the bulk action that would change something is offered.
+  await expect(page.getByRole("button", { name: "Resume all" })).toHaveCount(0)
+
   // Pause all leaves nothing enabled in the space.
   await page.getByRole("button", { name: "Pause all" }).click()
   await expect(panel.getByText("Enabled", { exact: true })).toHaveCount(0)
   await expect(panel.getByText("Paused", { exact: true }).first()).toBeVisible()
+  await expect(page.getByRole("button", { name: "Pause all" })).toHaveCount(0)
 
   // Resume all brings them all back; nothing stays paused.
   await page.getByRole("button", { name: "Resume all" }).click()
@@ -240,4 +244,81 @@ test("a workflow can be scheduled from its detail page", async ({ page }) => {
   await expect(list.getByText(name, { exact: true })).toBeVisible()
   await expect(list.getByText("0 9 * * *", { exact: true })).toBeVisible()
   await expect(list.getByText("Enabled", { exact: true })).toBeVisible()
+})
+
+// Audit finding P12: the form opens on the person's own timezone, reports a
+// wrong cron expression and a wrong timezone together in words rather than Go
+// parser text, and previews the next runs on the schedule's clock before save.
+test.describe("on a Shanghai clock", () => {
+  test.use({ timezoneId: "Asia/Shanghai" })
+
+  test("the schedule form checks the whole timetable and previews its runs", async ({ page }) => {
+    const current = await session(page)
+    const agentName = tagged("Preview agent")
+    const agent = await postJSON<{ id: string }>(page, `${current.space}/agents`, current, {
+      name: agentName,
+      description: "Created by the Portal browser tests.",
+      instructions: "Reply with exactly: deployment smoke ok",
+    })
+    reportLeftovers(current.spaceId, [`agent ${agent.id}`])
+
+    await page.goto(`/#/spaces/${current.spaceId}/schedules`)
+    await page.getByRole("button", { name: "New schedule" }).click()
+    await expect(page.getByLabel("Timezone")).toHaveValue("Asia/Shanghai")
+
+    await page.getByLabel("Runs").selectOption({ label: `${agentName} (agent)` })
+    await page.getByLabel("Prompt").fill("Summarize the new issues")
+    await page.getByLabel("Cron expression").fill("every monday")
+    await page.getByLabel("Timezone").fill("Shanghai")
+    await page.getByRole("button", { name: "Create schedule" }).click()
+
+    await expect(page.getByText("This is not a cron expression.", { exact: false })).toBeVisible()
+    await expect(page.getByText("This is not a known timezone.", { exact: false })).toBeVisible()
+    await expect(page.getByText("unknown time zone")).toHaveCount(0)
+    await expect(page.getByLabel("Cron expression")).toHaveAttribute("aria-invalid", "true")
+    await expect(page.getByLabel("Timezone")).toHaveAttribute("aria-invalid", "true")
+
+    await page.getByLabel("Cron expression").fill("0 9 * * 1")
+    await page.getByLabel("Timezone").fill("Asia/Shanghai")
+    await expect(page.getByText("Next runs (Asia/Shanghai)")).toBeVisible()
+    await expect(page.locator(".agent-schedules__preview-list li")).toHaveCount(5)
+    await expect(page.locator(".agent-schedules__preview-list li").first()).toContainText("09:00")
+    await expect(page.getByText("This is not a cron expression.", { exact: false })).toHaveCount(0)
+  })
+})
+
+// The same audit finding: an existing schedule is edited and deleted from its row
+// on the space overview, without opening its agent.
+test("a schedule is edited and deleted from its Schedules page row", async ({ page }) => {
+  const current = await session(page)
+  const agent = await postJSON<{ id: string }>(page, `${current.space}/agents`, current, {
+    name: tagged("Row actions agent"),
+    description: "Created by the Portal browser tests.",
+    instructions: "Reply with exactly: deployment smoke ok",
+  })
+  const name = tagged("Row actions")
+  const schedule = await postJSON<{ id: string }>(page, `${current.space}/schedules`, current, {
+    executor_kind: "agent",
+    executor_id: agent.id,
+    name,
+    input: "Summarize the new issues",
+    cron_expr: "0 9 * * *",
+    timezone: "UTC",
+  })
+  reportLeftovers(current.spaceId, [`agent ${agent.id}`, `schedule ${schedule.id}`])
+
+  await page.goto(`/#/spaces/${current.spaceId}/schedules`)
+  const panel = page.getByRole("region", { name: "Schedule list" })
+  await panel.getByRole("button", { name: `Edit ${name}` }).click()
+  await expect(page.getByLabel("Prompt")).toHaveValue("Summarize the new issues")
+  await page.getByLabel("Cron expression").fill("30 7 * * 1-5")
+  await page.getByRole("button", { name: "Save schedule" }).click()
+  await expect(panel.getByText("30 7 * * 1-5", { exact: true })).toBeVisible()
+
+  page.once("dialog", (dialog) => {
+    expect(dialog.message()).toContain("will not run again")
+    void dialog.accept()
+  })
+  await panel.getByRole("button", { name: `Delete ${name}` }).click()
+  await expect(panel.getByText(name, { exact: true })).toHaveCount(0)
 })

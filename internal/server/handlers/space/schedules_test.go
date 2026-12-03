@@ -244,3 +244,46 @@ func TestGetScheduleFromAnotherSpaceIsNotFound(t *testing.T) {
 		t.Errorf("cross-space get = %d, want 403", rec.Code)
 	}
 }
+
+// The preview answers 200 either way: a valid schedule lists its next runs, and
+// the audit's reproduction reports both invalid fields together. A non-member is
+// refused like every other space route.
+func TestPreviewSchedule(t *testing.T) {
+	mux, token, _ := scheduleTestHandler(t)
+	base := "/api/spaces/tm_1/schedule-preview"
+	decode := func(body []byte) (out struct {
+		Errors []struct {
+			Field string `json:"field"`
+			Code  string `json:"code"`
+		} `json:"errors"`
+		NextRuns []string `json:"next_runs"`
+	}) {
+		t.Helper()
+		if err := json.Unmarshal(body, &out); err != nil {
+			t.Fatalf("decode: %v", err)
+		}
+		return out
+	}
+
+	rec := doJSON(t, mux, http.MethodGet, base+"?cron_expr=0+9+*+*+1&timezone=Asia/Shanghai", token, "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("valid status = %d: %s", rec.Code, rec.Body.String())
+	}
+	if got := decode(rec.Body.Bytes()); len(got.Errors) != 0 || len(got.NextRuns) != schedulePreviewCount {
+		t.Errorf("valid preview = %+v, want %d runs and no errors", got, schedulePreviewCount)
+	}
+
+	rec = doJSON(t, mux, http.MethodGet, base+"?cron_expr=every+monday&timezone=Shanghai", token, "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("invalid status = %d: %s", rec.Code, rec.Body.String())
+	}
+	got := decode(rec.Body.Bytes())
+	if len(got.Errors) != 2 || got.Errors[0].Field != "cron_expr" || got.Errors[1].Field != "timezone" || len(got.NextRuns) != 0 {
+		t.Errorf("invalid preview = %+v, want cron_expr and timezone errors and no runs", got)
+	}
+
+	outsider := "Bearer " + testsupport.SignJWT("u9", scheduleTestSecret)
+	if rec := doJSON(t, mux, http.MethodGet, base+"?cron_expr=0+9+*+*+*&timezone=UTC", outsider, ""); rec.Code != http.StatusForbidden && rec.Code != http.StatusNotFound {
+		t.Errorf("non-member status = %d, want a refusal", rec.Code)
+	}
+}

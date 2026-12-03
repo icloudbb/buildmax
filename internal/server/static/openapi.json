@@ -2309,6 +2309,48 @@
         }
       }
     },
+    "/api/spaces/{space_id}/schedule-preview": {
+      "parameters": [
+        {"name": "space_id", "in": "path", "required": true, "schema": {"type": "string"}}
+      ],
+      "get": {
+        "summary": "Preview a schedule's next runs before saving it",
+        "description": "Checks a cron expression and timezone with the same rules a save uses. Always 200: errors lists every invalid field at once, with a code a client can word and an English message; next_runs lists the next five runs in UTC when both fields are valid.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "cron_expr", "in": "query", "schema": { "type": "string" } },
+          { "name": "timezone", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["errors", "next_runs"],
+                  "properties": {
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["field", "code", "message"],
+                        "properties": {
+                          "field": { "type": "string", "enum": ["cron_expr", "timezone"] },
+                          "code": { "type": "string", "enum": ["required", "invalid_cron", "unknown_timezone"] },
+                          "message": { "type": "string" }
+                        }
+                      }
+                    },
+                    "next_runs": { "type": "array", "items": { "type": "string", "format": "date-time" } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/spaces/{space_id}/schedules/{schedule_id}/deliveries": {
       "parameters": [
         {"name": "space_id", "in": "path", "required": true, "schema": {"type": "string"}},
