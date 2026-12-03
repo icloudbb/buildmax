@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { allTabs, focusPaneTab, openInFocused } from './panes';
+import { tabIdentity } from './tabs';
 
 // Starting a new chat in a project: the sidebar's "+", a project just opened
 // from a folder, and an Issue's Start chat, which also hands the chat a draft
@@ -21,7 +22,10 @@ export function openChatTabInto(ws, sessionId, title) {
 
 // openNewChatInto keeps at most one not-yet-sent new chat per project (new chats
 // serialize on the same run key), focusing it if present. nextRef names the tab
-// it opens otherwise; it is called only then, so focusing spends no number.
+// it opens otherwise; it is called only then, so focusing spends no number. A
+// restored layout can already hold a ref nextRef returns, because a sent chat
+// keeps its `new-N` ref and the numbering restarts at each launch; reusing it
+// would focus that old chat instead of opening one.
 export function openNewChatInto(ws, nextRef) {
   for (const row of ws.rows) {
     for (const pane of row.panes) {
@@ -29,7 +33,12 @@ export function openNewChatInto(ws, nextRef) {
       if (t) return focusPaneTab(ws, pane.id, t.key);
     }
   }
-  return openInFocused(ws, { kind: 'chat', ref: nextRef(), sessionId: '', title: 'New Chat' });
+  const taken = new Set(allTabs(ws).map((t) => t.key));
+  let tab;
+  do {
+    tab = { kind: 'chat', ref: nextRef(), sessionId: '', title: 'New Chat' };
+  } while (taken.has(tabIdentity(tab)));
+  return openInFocused(ws, tab);
 }
 
 // useChatStart owns that orchestration. enterProject makes a project current
