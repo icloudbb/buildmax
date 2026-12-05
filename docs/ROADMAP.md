@@ -202,8 +202,8 @@ database password rotation, and disk and bucket monitoring, accepted the
 remaining partial rows as limits, and signed the decision on 2026-10-04; the
 redacted evidence bundle is published on the release.
 
-**Next:** requalify a later candidate once the R6 re-audit's two Major findings
-are fixed or accepted, then cut the Beta from it. The gate qualifies the immutable artifacts proposed for
+**Next:** requalify a later candidate once the R6 re-audit's remaining Major
+finding is fixed or accepted, then cut the Beta from it. The gate qualifies the immutable artifacts proposed for
 release, and v0.2.0-alpha.23 through v0.2.0-alpha.25 shipped Portal, Desktop,
 sign-in, and security updates without qualification. On 2026-12-03 the project
 owner chose this over cutting the Beta from the qualified v0.2.0-alpha.22
@@ -381,11 +381,12 @@ the person followed by 2026-12-03. The CLI/TUI is out of scope.
 [Portal](contribute/exploratory-runs/2026-12-03-portal-ui-reaudit.md) and
 [Desktop](contribute/exploratory-runs/2026-12-03-desktop-ui-reaudit.md)
 re-audit of 2026-12-03, which ran after the last rework tasks shipped. It
-resolved seven of the eight baseline Majors and found one new Major. Desktop's
-Start chat still opens no chat the first time after the app starts (D3), and a
-member of several Spaces lands in Portal where nothing waits while their work
-waits in another Space (N1), which revisits the navigation record's decision on
-Space-scoped landing and needs the maintainer's decision.
+resolved seven of the eight baseline Majors. The eighth, Desktop's Start chat
+opening no chat the first time after the app starts (D3), was fixed on
+2026-12-05. One new Major remains: a member of several Spaces lands in Portal
+where nothing waits while their work waits in another Space (N1). It revisits
+the navigation record's decision on Space-scoped landing and needs the
+maintainer's decision.
 
 **Done when:** every Blocker and Major audit finding is resolved or accepted
 with a reason and a re-audit finds none new, the token, contrast, and
