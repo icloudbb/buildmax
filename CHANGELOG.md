@@ -14,6 +14,63 @@ Unreleased entries live one per file under
 touch the same line. `./make changelog` prints what they currently say, and
 release preparation folds them into a dated section here.
 
+## [0.2.0-alpha.26] - 2026-12-05
+
+### Added
+
+- Signed in to a server, Desktop's Home opens with "Waiting on you": your
+  Issues that need attention, runs waiting for your answer, Workflow requests
+  to answer, and failed runs across all your Spaces. An Issue opens in the
+  Issues view; a run or request opens in Portal, where you resolve it.
+
+### Changed
+
+- Desktop keeps its content readable in a narrow window: the window has a
+  640×480 minimum, at 760 px or narrower the sidebar opens over the content
+  instead of beside it, list-and-detail pages stack, and the tab strip keeps its
+  new-tab and split controls in view. A first launch invites you to open a
+  project rather than to continue, and the New Project name says an empty name
+  takes the folder's.
+
+- Portal Files calls its root **All files** in both the tree and the panel
+  title, and keeps the open folder in the page address, so a reload, Back, or a
+  copied link returns to it. The Artifacts list marks Artifacts with a live
+  public link and when it expires, searches by name, and can show only shared
+  Artifacts; the list API gains `public_links`, `q`, and `shared`.
+
+- Portal's schedule form now starts in your browser's timezone, previews the
+  next five runs as you type, and reports a bad cron expression and timezone
+  together in plain words; a schedule can be edited or deleted from its row on
+  the Schedules page, which shows only the bulk Pause all or Resume all that
+  applies.
+
+### Fixed
+
+- Opening a Space or account in Portal Administration from a link now scrolls
+  to its detail, rather than sometimes stopping short of it.
+
+- Portal avatars and item badges no longer show a broken character when a name
+  starts or ends with an emoji or a combining accent.
+
+- Desktop's diff tab now shows hunks without Git's headers, with a "+" or "−"
+  on every changed line and colors that meet contrast in both themes, and its
+  title is translated. A terminal keeps its earlier output after the sign-in
+  page has been open, and a tab closes from the keyboard with Delete.
+
+- The Desktop schedule dialog keeps Create schedule in view on a short window,
+  words every invalid field beside it and clears each message once the field
+  changes, starts in your system timezone and the open project's folder, and
+  lists next runs in the schedule's zone. Schedule cards keep the folder name
+  of a long path, show "Paused" instead of a next run when paused, and show run
+  statuses as translated labels.
+
+- Desktop's Start chat on an Issue, and a project's New chat, now open a new
+  chat the first time after the app starts, instead of reopening the project's
+  previous chat with an empty message box.
+
+- The Portal Workflow editor no longer occasionally leaves a step invisible, or
+  a step's connections undrawn, on its canvas until the page is reloaded.
+
 ## [0.2.0-alpha.25] - 2026-12-02
 
 ### Added
@@ -4136,7 +4193,8 @@ its Portal image exists. This version replaces it.
 - Linux, macOS, and Windows archives with checksums and third-party notices.
 - Multi-architecture Linux container image published to GHCR.
 
-[Unreleased]: https://github.com/icloudbb/buildmax/compare/v0.2.0-alpha.25...HEAD
+[Unreleased]: https://github.com/icloudbb/buildmax/compare/v0.2.0-alpha.26...HEAD
+[0.2.0-alpha.26]: https://github.com/icloudbb/buildmax/compare/v0.2.0-alpha.25...v0.2.0-alpha.26
 [0.2.0-alpha.25]: https://github.com/icloudbb/buildmax/compare/v0.2.0-alpha.24...v0.2.0-alpha.25
 [0.2.0-alpha.24]: https://github.com/icloudbb/buildmax/compare/v0.2.0-alpha.23...v0.2.0-alpha.24
 [0.2.0-alpha.23]: https://github.com/icloudbb/buildmax/compare/v0.2.0-alpha.22...v0.2.0-alpha.23
