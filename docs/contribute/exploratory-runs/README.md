@@ -54,3 +54,5 @@ before committing.
 
 | Report | Surface | Summary |
 |---|---|---|
+| [2026-12-03-portal-ui-reaudit.md](2026-12-03-portal-ui-reaudit.md) | Portal | UI program phase 5 re-audit: the four baseline Majors resolved; a new Major (a member of several Spaces lands where nothing waits), four Minor, four Cosmetic. |
+| [2026-12-03-desktop-ui-reaudit.md](2026-12-03-desktop-ui-reaudit.md) | Desktop | UI program phase 5 re-audit: three of four baseline Majors resolved; Start chat still opens no chat after an app start (D3); one new Minor, two Cosmetic. |

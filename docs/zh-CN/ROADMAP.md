@@ -150,7 +150,7 @@ Schedule、Secret、受支持的 Plugin
 v0.2.0-alpha.21 之前修复。2026-10-03 在 v0.2.0-alpha.22 上完整重跑，在同一个发布版本上
 演练了每个门槛（包括 2026-10-04 结束的 24 小时运行窗口），没有发现产品缺陷，也没有失败的条目。项目负责人豁免了非作者运维人员旅程、数据库密码轮换以及磁盘和 bucket 监控，将其余部分通过的条目作为限制接受，并于 2026-10-04 签署结论；脱敏后的证据包已发布在 Release 上。
 
-**下一步：** 待 R6 改造任务合并后，重新验证一个后续候选版本，并从它切出 Beta。门槛验证的是
+**下一步：** 待 R6 复审的两个 Major 问题修复或被接受后，重新验证一个后续候选版本，并从它切出 Beta。门槛验证的是
 拟发布的不可变制品，而 v0.2.0-alpha.23 至 v0.2.0-alpha.25 带来了未经验证的 Portal、Desktop、
 登录与安全更新。2026-12-03 项目负责人选择这条路，而不是从已验证的 v0.2.0-alpha.22 制品切出
 Beta，使首个 Beta 包含这些安全更新与改造。被豁免的监控在首个 Beta 期间仍是开放项。
@@ -256,13 +256,13 @@ Workflow `output_schema`、图执行和 JSON Pointer 绑定已经实现。类型
 
 **Status:** in-progress
 
-**2026-10-05 开启；Beta 候选版本等待其改造任务完成。** v0.2.0-alpha.22 的验证证明了
+**2026-10-05 开启；Beta 候选版本等待其复审发现的处理。** v0.2.0-alpha.22 的验证证明了
 各条流程能跑通，但驱动它们的只有实现者：非作者运维流程被豁免，Desktop UI 套件与打包
 启动被接受为部分完成，当时没有任何 Portal 或 Desktop 页面按新用户的预期审视过。前端也缺少
 改造所需的基础——约六十处引用未定义的设计 token、硬编码颜色不随暗色主题变化、没有视觉
 回归或对比度护栏、Desktop 几乎没有复用 `@buildmax/gui`，界面也只有英文。
 
-**基础已完成；改造部分交付。** 每个 Portal 页面的字段、菜单、toast、加载、状态与页面结构
+**基础与改造均已交付。** 每个 Portal 页面的字段、菜单、toast、加载、状态与页面结构
 都由 `@buildmax/gui` 组合而成，Desktop 的对话框、抽屉、按钮与图标也取自它，Portal、Desktop
 与 gui 共用一套图标。每个被引用的 token 都为两种主题定义，Stylelint 在三个包中拒绝原始颜色
 与未定义的自定义属性。每个修改前端的拉取请求都会把 Portal 与 Desktop 的截图与 Linux 渲染的
@@ -271,12 +271,16 @@ Workflow `output_schema`、图执行和 JSON Pointer 绑定已经实现。类型
 8 个 Major 问题。2026-10-07 维护者决定打磨现有视觉语言而不是替换它，并决定已登录用户落地的
 无论是哪个页面，都要展示需要他处理的工作。到 2026-10-21，Portal 改造已交付：落地到 Issues
 并在开头展示等待此人处理的工作、真正的侧边栏导航、运行与工作项命名、以人类可读标签展示的
-Administration，以及整页的 Workflow 编辑。CLI/TUI 不在范围内。
+Administration，以及整页的 Workflow 编辑。到 2026-12-03，又交付了 Portal 的定时任务表单与 Files 和
+Artifacts 的可发现性，以及 Desktop 的窄窗口、首次启动、diff 与终端标签、定时任务表单，
+和跨 Space 展示等待此人处理之工作的 Home。CLI/TUI 不在范围内。
 
-**下一步：** 完成 [backlog](../backlog/README.md) 中剩余的改造任务：Portal 的定时任务表单（48）
-与 Files 和 Artifacts（50）；Desktop 的窄窗口与首次启动（52）、diff 与终端标签（54）、定时
-任务表单（56），以及展示需要此人处理之工作的 Home（58）。之后在两种语言下按审计基线重跑
-阶段 0 的流程。
+**下一步：** 分诊 2026-12-03 的 [Portal](contribute/exploratory-runs/2026-12-03-portal-ui-reaudit.md)
+与 [Desktop](contribute/exploratory-runs/2026-12-03-desktop-ui-reaudit.md) 复审，它在最后的改造
+任务交付后进行。基线的 8 个 Major 中有 7 个已解决，并发现 1 个新的 Major。Desktop 的 Start chat
+在应用启动后第一次仍不会打开对话（D3）；多 Space 成员在 Portal 中落在没有等待事项的 Space，
+而他们的工作在另一个 Space 中等待（N1），这会重新审视导航记录中按 Space 落地的决定，需要
+维护者决定。
 
 **完成标准：** 审计中每个 Blocker 与 Major 问题都已解决或带理由接受，复审没有发现新的
 此类问题；token、对比度与视觉回归护栏在 CI 中运行；Desktop 不再有手写浮层或独立图标集；
