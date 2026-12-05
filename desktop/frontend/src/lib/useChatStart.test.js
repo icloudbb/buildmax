@@ -82,6 +82,20 @@ describe('useChatStart', () => {
     expect(front(later)).toMatchObject({ kind: 'terminal' });
   });
 
+  it('opens a new chat after a launch whose restored layout already holds new-1', () => {
+    // A chat started in the previous launch keeps its `new-1` ref after it is
+    // named, and the counter restarts at each launch.
+    const { hook } = setup(null);
+    act(() => hook.result.current.startChat(greeter, issueText));
+    hook.rerender({ id: greeter.id });
+    const previous = openInFocused(emptyWorkspace, { kind: 'chat', ref: 'new-1', sessionId: 'ses_old', title: 'Old chat' });
+
+    const seeded = hook.result.current.seedWorkspace(previous, greeter.id, null);
+    const tab = front(seeded);
+    expect(tab).toMatchObject({ kind: 'chat', sessionId: '' });
+    expect(hook.result.current.draftFor(tab, greeter.id)?.text).toBe(issueText);
+  });
+
   it('shows the selected session, and a new chat when a layout has no chat', () => {
     const { hook } = setup(null);
     const selected = hook.result.current.seedWorkspace(restoredLayout(), greeter.id, { id: 'ses_old', title: 'Old chat' });
