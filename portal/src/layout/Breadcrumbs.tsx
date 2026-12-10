@@ -43,6 +43,9 @@ export function useBreadcrumbs(route: Route, conversations: Conversation[] = [])
   // one is the right target for the collection crumb.
   const { currentSpaceId } = useSpace()
 
+  if (route.name === "needsMe") {
+    return [{ label: t("needsMe.title"), route }]
+  }
   if (route.name === "explore") {
     return [{ label: t("shell.nav.files"), route: { name: "explore", spaceId: route.spaceId } }]
   }

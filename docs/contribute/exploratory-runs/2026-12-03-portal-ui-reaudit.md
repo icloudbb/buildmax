@@ -1,7 +1,7 @@
 # Portal UI Re-Audit (Phase 5)
 
 > **简体中文：** [阅读中文镜像](../../zh-CN/contribute/exploratory-runs/2026-12-03-portal-ui-reaudit.md)
-> **Audience:** Portal and `@buildmax/gui` contributors, the maintainer · **Status:** pending triage
+> **Audience:** Portal and `@buildmax/gui` contributors, the maintainer · **Status:** pending triage — N1 fixed on 2026-12-10; N2–N9 open
 
 This is the Portal half of the phase 5 re-audit in the
 [UI experience program](../../design/ui-experience-program.md). It re-runs the
@@ -235,7 +235,9 @@ label, while the form previews it in the schedule's zone.**
 
 ## Follow-Up
 
-- **N1** needs a maintainer decision on decision 5 of the navigation record
-  before a task can be drafted.
+- **N1** is fixed. The maintainer decided on 2026-12-10 to revise decision 5
+  of the navigation record: Portal now lands on a global page of the work
+  waiting on the person across every Space they belong to, read from
+  `GET /api/needs-me`.
 - **N2–N5** are small, separable fixes and can be one Portal task.
 - **N6–N9** are cosmetic; fix them with N2–N5 or leave them.

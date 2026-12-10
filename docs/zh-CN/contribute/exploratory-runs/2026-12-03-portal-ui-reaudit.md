@@ -1,7 +1,7 @@
 # Portal UI 复审（阶段 5）
 
 > **翻译说明：** 本文是[英文原文](../../../contribute/exploratory-runs/2026-12-03-portal-ui-reaudit.md)的简体中文派生翻译。若中英文存在语义冲突，以英文原文为准。
-> **受众：** Portal 与 `@buildmax/gui` 贡献者、维护者 · **状态：** 待分诊
+> **受众：** Portal 与 `@buildmax/gui` 贡献者、维护者 · **状态：** 待分诊 —— N1 已于 2026-12-10 修复；N2–N9 仍未解决
 
 本文是 [UI 体验专项](../../design/UI体验专项.md)阶段 5 复审的 Portal 部分。它在阶段 3 的所有改造任务合并后重新运行阶段 0 的旅程，并与 [2026-10-06 Portal 基线](https://github.com/icloudbb/buildmax/blob/718a6ab3969d35bdba7f66013d8ccfefe7549af8/docs/contribute/exploratory-runs/2026-10-06-portal-ui-journey-audit.md)对比（问题编号 P1–P27 均指该报告）。Desktop 部分见 [2026-12-03-desktop-ui-reaudit.md](2026-12-03-desktop-ui-reaudit.md)。
 
@@ -152,6 +152,6 @@ N4、N5、N8 分别是 P10、P5、P17 的残留，列在这里以便分诊。
 
 ## 后续
 
-- **N1** 需要维护者先就导航记录的决定 5 作出决定，才能起草任务。
+- **N1** 已修复。维护者于 2026-12-10 决定修订导航记录的决定 5：Portal 现在落在一个全局页面，列出该用户所在的每个 Space 中等待其处理的工作，数据读自 `GET /api/needs-me`。
 - **N2–N5** 是小而可拆分的修复，可以合成一个 Portal 任务。
 - **N6–N9** 属于外观问题，可与 N2–N5 一起修，也可以不修。

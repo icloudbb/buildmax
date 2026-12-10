@@ -1,3 +1,3 @@
 export { getNeedsMe } from "./api"
-export { NeedsMeSection } from "./NeedsMeSection"
-export { requestSummary, toNeedsMe, waitingCount, type AttentionIssue, type NeedsMe, type NeedsMeGroup } from "./model"
+export { NeedsMePage, NeedsMeView } from "./NeedsMePage"
+export { requestSummary, toNeedsMe, waitingCount, type AttentionIssue, type InSpace, type NeedsMe, type NeedsMeGroup } from "./model"

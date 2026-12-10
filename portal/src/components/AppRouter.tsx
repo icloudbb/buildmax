@@ -25,6 +25,7 @@ import { Help } from "../pages/help/Help"
 import { SpaceSettings } from "../pages/settings/SpaceSettings"
 import { AdminSettings } from "../pages/admin/AdminSettings"
 import { NotFoundPage } from "../pages/errors/NotFoundPage"
+import { NeedsMePage } from "../features/needsMe"
 
 export interface AppRouterProps {
   conversations: Conversation[]
@@ -53,6 +54,8 @@ export function AppRouter({
     const viewing = route.name === "chat" && routeConversationId === pendingConversation.conversationId
     if (!viewing) setPendingConversation(null)
   }, [route.name, routeConversationId, pendingConversation, setPendingConversation])
+
+  if (route.name === "needsMe") return <NeedsMePage token={token ?? null} />
 
   if (route.name === "chat") {
     if (route.conversationId) {

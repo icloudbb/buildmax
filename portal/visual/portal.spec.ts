@@ -41,20 +41,28 @@ const views: View[] = [
     },
   },
   {
-    // The landing page: what waits on the person, then the collection.
-    name: "collection",
-    path: `${space}/issues`,
+    // The landing page: what waits on the person, across their Spaces.
+    name: "landing",
+    path: "/#/",
     ready: async (page) => {
-      await expect(page.getByText("Document the sandbox network tiers")).toBeVisible()
+      await expect(page.getByText("Summarize the sandbox tiers")).toBeVisible()
       await expect(page.getByText("Approve the draft release note before it is published.")).toBeVisible()
     },
   },
   {
-    name: "collection-zh",
-    path: `${space}/issues`,
+    name: "landing-zh",
+    path: "/#/",
     locale: "zh-CN",
     ready: async (page) => {
-      await expect(page.getByRole("heading", { level: 2, name: "等待你处理" })).toBeVisible()
+      await expect(page.getByRole("heading", { level: 1, name: "等待你处理" })).toBeVisible()
+      await expect(page.getByText("Summarize the sandbox tiers")).toBeVisible()
+    },
+  },
+  {
+    name: "collection",
+    path: `${space}/issues`,
+    ready: async (page) => {
+      await expect(page.getByRole("heading", { level: 1, name: "Issues" })).toBeVisible()
       await expect(page.getByText("Document the sandbox network tiers")).toBeVisible()
     },
   },

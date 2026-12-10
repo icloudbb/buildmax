@@ -1,27 +1,4 @@
-/* The work that waits on the signed-in person, above the Issue collection. */
-
-.needs-me {
-  display: grid;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-panel);
-  background: var(--color-bg-elevated);
-}
-
-.needs-me__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-3);
-}
-
-.needs-me__title {
-  margin: 0;
-  font-size: var(--font-size-section);
-  font-weight: 600;
-  color: var(--color-text);
-}
+/* The landing page: the work that waits on the signed-in person, across Spaces. */
 
 .needs-me__groups {
   display: grid;

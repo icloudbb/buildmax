@@ -40,14 +40,16 @@ const SWITCH_TARGET: Record<SpaceScopedRouteName, SpaceCollectionRouteName> = {
  * The Route a Space switch should land on, or `null` if `route` should stay
  * put (every global route: Account, Admin, Marketplace, Help, Login).
  *
- * Artifact detail is the one exception that carries no `spaceId` of its own
- * (see docs/design/unified-artifacts.md section 6.1) yet still moves on a
- * switch: its data never depended on the selected Space, but leaving it up
- * while the shell now reads a different Space is a worse experience than
- * landing on that Space's own Artifacts collection.
+ * Two routes carry no `spaceId` of their own yet still move on a switch.
+ * Artifact detail (see docs/design/unified-artifacts.md section 6.1): its data
+ * never depended on the selected Space, but leaving it up while the shell now
+ * reads a different Space is a worse experience than landing on that Space's
+ * own Artifacts collection. And the landing page, which already shows every
+ * Space, so choosing one means going into it.
  */
 export function spaceSwitchTarget(route: Route, targetSpaceId: string): Route | null {
   if (route.name === "artifact") return { name: "artifacts", spaceId: targetSpaceId }
+  if (route.name === "needsMe") return { name: "issues", spaceId: targetSpaceId }
   if (!("spaceId" in route)) return null
   switch (SWITCH_TARGET[route.name as SpaceScopedRouteName]) {
     case "chat":

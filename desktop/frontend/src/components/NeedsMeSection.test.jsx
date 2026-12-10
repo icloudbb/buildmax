@@ -26,7 +26,6 @@ function needs(overrides = {}) {
       items: [{ space_id: 's_a', space_name: 'Alpha', id: 't_1', title: 'Draft notes', origin_kind: 'conversation', origin_name: 'Chat', at: '2026-09-19T01:00:00Z', error: 'model refused', portal_path: '#/spaces/s_a/tasks/t_1' }],
       total: 12,
     },
-    warnings: [],
     ...overrides,
   };
 }
@@ -65,12 +64,6 @@ describe('NeedsMeSection', () => {
     fireEvent.click(screen.getByRole('button', { name: /Deploy · Step 2.*Answer in Portal/ }));
     fireEvent.click(screen.getByRole('button', { name: /Respond in Portal/ }));
     expect(a.OpenInPortal.mock.calls).toEqual([['#/spaces/s_b/tasks/t_3'], ['#/spaces/s_a/workflow-runs/wr_1']]);
-  });
-
-  it('names the Spaces it could not read and still lists the others', async () => {
-    render(<NeedsMeSection app={app(needs({ warnings: ['space Gamma: boom'] }))} onOpenIssue={vi.fn()} />);
-    expect((await screen.findByRole('status')).textContent).toMatch(/may be incomplete: space Gamma: boom/);
-    expect(screen.getByText('Release notes')).toBeTruthy();
   });
 
   it('says when nothing is waiting, and offers a retry when the read fails', async () => {

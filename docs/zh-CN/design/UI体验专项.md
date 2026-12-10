@@ -248,9 +248,11 @@ Portal 与 Desktop 的所有页面都已提供两种语言；只有 `/specimen` 
 [导航记录](Portal导航与Space上下文.md#被否决的替代方案)否决了没有权威聚合查询的
 仪表盘，这个理由仍然成立。审计提供了运维问题，因此查询本身、怎样算“我的”运行，以及
 由哪个页面承载结果，都先设计再实现。*2026-10-12 获批并已上线：* 导航记录的
-[needs-me 一节](Portal导航与Space上下文.md#落地到等待你处理的工作)定义了一个 Space
-范围的读取 `GET /api/spaces/{space_id}/needs-me`，并让以该区块开头的 Issues 页面成为
-Portal 的默认 Space 目的地。Desktop 主页跨此人所属的各个 Space 显示同样的结果（已上线）。
+[needs-me 一节](Portal导航与Space上下文.md#落地到等待你处理的工作)定义了这一读取。
+*2026-12-10 修订*，起因是阶段 5 复审的 Portal 问题 N1：一名成员落在没有等待事项的
+Space，而其工作在另一个 Space 中等待。现在该读取是一个跨此人所属每个 Space 的账户
+范围读取 `GET /api/needs-me`，Portal 以全局页面落地于此，Desktop 的 Home 显示同样的
+答案。
 
 ## 阶段
 
@@ -261,7 +263,7 @@ Portal 的默认 Space 目的地。Desktop 主页跨此人所属的各个 Space 
 | 2. 视觉语言决定 | 2026-10-07 已决定：打磨当前的中性风格（[D1](#d1-先审计再重新设计)），落地页展示需要本人处理的工作（[D6](#d6-落地页展示需要本人处理的工作)）。本记录与页面体系记录已更新 | 决定，不是任务 |
 | 3. Portal 改造 | 先解决 Blocker 与 Major 问题，与 Desktop 交替进行（任务 22–36），再处理其余问题 | needs-me 落地页、外壳导航、工作命名、系统管理标签、Workflow 编写、Files 和 Artifacts 的可查找性与定时任务表单（已上线） |
 | 4. Desktop 改造 | Desktop 同样处理；问题涉及 `App.jsx` 的地方顺带拆分 | 窄窗口、首次启动、定时任务表单、diff 与终端 tab 以及 needs-me 主页（已上线） |
-| 5. 中文与复审 | 完整的 `zh-CN` 目录（已交付）；用两种语言重跑阶段 0 的流程，并与基线对比：提交 `718a6ab3` 中的 [Portal](https://github.com/icloudbb/buildmax/blob/718a6ab3969d35bdba7f66013d8ccfefe7549af8/docs/zh-CN/contribute/exploratory-runs/2026-10-06-portal-ui-journey-audit.md) 与 [Desktop](https://github.com/icloudbb/buildmax/blob/718a6ab3969d35bdba7f66013d8ccfefe7549af8/docs/zh-CN/contribute/exploratory-runs/2026-10-06-desktop-ui-journey-audit.md) 报告 | 2026-12-03 已运行（[Portal](../contribute/exploratory-runs/2026-12-03-portal-ui-reaudit.md)、[Desktop](../contribute/exploratory-runs/2026-12-03-desktop-ui-reaudit.md)）：基线 8 个 Major 中 7 个已解决，第 8 个即 Desktop 的 D3 已于 2026-12-05 修复；Portal 新增 N1，待维护者决定 |
+| 5. 中文与复审 | 完整的 `zh-CN` 目录（已交付）；用两种语言重跑阶段 0 的流程，并与基线对比：提交 `718a6ab3` 中的 [Portal](https://github.com/icloudbb/buildmax/blob/718a6ab3969d35bdba7f66013d8ccfefe7549af8/docs/zh-CN/contribute/exploratory-runs/2026-10-06-portal-ui-journey-audit.md) 与 [Desktop](https://github.com/icloudbb/buildmax/blob/718a6ab3969d35bdba7f66013d8ccfefe7549af8/docs/zh-CN/contribute/exploratory-runs/2026-10-06-desktop-ui-journey-audit.md) 报告 | 2026-12-03 已运行（[Portal](../contribute/exploratory-runs/2026-12-03-portal-ui-reaudit.md)、[Desktop](../contribute/exploratory-runs/2026-12-03-desktop-ui-reaudit.md)）：基线 8 个 Major 中 7 个已解决，第 8 个即 Desktop 的 D3 已于 2026-12-05 修复；Portal 新增的 N1 已于 2026-12-10 作出决定，并由跨 Space 落地页修复 |
 
 阶段 0 与 token、护栏、i18n 任务彼此独立，可以并行。基础组件与 Desktop 收敛工作
 依赖 token 完整性。改造任务在审计结果出来之后才拆分，因为任务内容就是审计的产出。
@@ -316,5 +318,5 @@ P22（单个 1.3 MB 脚本未压缩传输）没有阻碍任何流程，按照[�
 - **Space 默认落地页。** *已在阶段 2 解决：* 问题不在于 Chat 还是 Issues，而在于
   落地页展示什么。已登录用户落地的无论是哪个页面，都要展示需要他处理的工作，见
   [D6](#d6-落地页展示需要本人处理的工作)。按照
-  [导航记录](Portal导航与Space上下文.md#落地到等待你处理的工作)的决定，由 Issues
-  承载并作为默认目的地。
+  [导航记录](Portal导航与Space上下文.md#落地到等待你处理的工作)的决定，自 2026-12-10
+  起它是跨此人各 Space 的全局页面，Issues 是 Space 内的默认目的地。

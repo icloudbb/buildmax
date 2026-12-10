@@ -406,9 +406,9 @@ person's, not a `local_agent` report.
 
 In server mode Home opens with "Waiting on you" (`components/NeedsMeSection.jsx`).
 `ListNeedsMe` in `internal/interface/desktop/needs_me.go` reads
-`GET /api/spaces/{space_id}/needs-me` for each Space, adds the Spaces' group
-totals, keeps up to ten items per group, and returns unreadable Spaces as
-warnings, as `ListMyIssues` does. An Issue opens in the Issues view, selected.
+`GET /api/needs-me` once, which the server has already merged across the
+person's Spaces, and only shapes it for the view; a failed read is an error,
+not a partial answer. An Issue opens in the Issues view, selected.
 Runs and Workflow requests carry a Portal hash route; `OpenInPortal` accepts
 only such a route and opens it on the signed-in server in the system browser.
 

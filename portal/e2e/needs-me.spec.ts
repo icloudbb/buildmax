@@ -3,10 +3,11 @@ import { expect, test, type Page } from "@playwright/test"
 import { createSpace, getJSON, patchJSON, postJSON, reportLeftovers, session, tagged, type Session } from "./fixtures"
 
 /**
- * The page a person lands on leads with the work waiting on them
- * (docs/design/portal-navigation-and-space-context.md, "Landing on the work
- * that needs you"). Each case seeds a fresh Space, so what other runs left in
- * the smoke account's Spaces cannot appear in, or hide, what is asserted.
+ * The page a person lands on is the work waiting on them in every Space they
+ * belong to (docs/design/portal-navigation-and-space-context.md, "Landing on
+ * the work that needs you"). The case seeds a fresh Space and finds its items
+ * by that Space's name, since the page also lists what earlier runs left in
+ * the smoke account's other Spaces.
  *
  * Only a real worker failing a run, a real Workflow run opening a request, and
  * the mock model asking a question prove the four groups end to end. The
@@ -17,16 +18,18 @@ import { createSpace, getJSON, patchJSON, postJSON, reportLeftovers, session, ta
 // The workers have to start; this allows for cold ones.
 const RUN_TIMEOUT_MS = 150_000
 
+// Every Space this spec creates starts with this, so a run can tell its own
+// leftovers from the rest of the account's work.
+const SPACE_PREFIX = "Needs me"
+
 interface Seeded {
   space: Session
+  spaceName: string
   issueId: string
   issueTitle: string
   failedTaskId: string
-  blockedAgent: string
-  workflowName: string
   workflowRunId: string
   askingTaskId: string | null
-  askingAgent: string
 }
 
 function inSpace(current: Session, spaceId: string): Session {
@@ -46,7 +49,8 @@ async function pollTask(page: Page, current: Session, taskId: string, done: (tas
 }
 
 async function seed(page: Page, current: Session): Promise<Seeded> {
-  const created = await createSpace(page, current, tagged("Needs me"))
+  const spaceName = tagged(SPACE_PREFIX)
+  const created = await createSpace(page, current, spaceName)
   const space = inSpace(current, created.id)
   const members = await getJSON<{ user_id: string }[]>(page, `${space.space}/members`, space)
   const me = members[0].user_id
@@ -58,9 +62,8 @@ async function seed(page: Page, current: Session): Promise<Seeded> {
     name: tagged("needs-me-secret"),
     items: { TOKEN: "not-a-real-token" },
   })
-  const blockedAgent = tagged("Needs me blocked agent")
   const blocked = await postJSON<{ id: string }>(page, `${space.space}/agents`, space, {
-    name: blockedAgent,
+    name: tagged("Needs me blocked agent"),
     description: "Created by the Portal browser tests.",
     instructions: "Reply with exactly: deployment smoke ok",
     secret_consumption: { env: [{ secret: secret.id, item: "TOKEN", env_name: "BLOCKED_TOKEN" }] },
@@ -80,9 +83,8 @@ async function seed(page: Page, current: Session): Promise<Seeded> {
   const failed = await postJSON<{ id: string }>(page, `${space.space}/issues/${encodeURIComponent(issue.id)}/agent-runs`, space, {})
 
   // A pending Workflow request: a published Workflow whose first step waits on a person.
-  const workflowName = tagged("Needs me sign-off")
   const workflow = await postJSON<{ id: string }>(page, `${space.space}/workflows`, space, {
-    name: workflowName,
+    name: tagged("Needs me sign-off"),
     definition: JSON.stringify({
       schema_version: 1,
       nodes: [{ id: "approve", type: "human_input", input: { instruction: "Approve the needs-me release notes?" } }],
@@ -93,9 +95,8 @@ async function seed(page: Page, current: Session): Promise<Seeded> {
 
   // A run waiting for an answer: the mock model asks, reserved for this run's
   // own input so no other caller takes the armed call.
-  const askingAgent = tagged("Needs me asking agent")
   const asker = await postJSON<{ id: string }>(page, `${space.space}/agents`, space, {
-    name: askingAgent,
+    name: tagged("Needs me asking agent"),
     description: "Created by the Portal browser tests.",
     instructions: "Ask which checklist to use, then summarize.",
   })
@@ -127,15 +128,37 @@ async function seed(page: Page, current: Session): Promise<Seeded> {
 
   return {
     space,
+    spaceName,
     issueId: issue.id,
     issueTitle,
     failedTaskId: failed.id,
-    blockedAgent,
-    workflowName,
     workflowRunId: started.run.id,
     askingTaskId,
-    askingAgent,
   }
+}
+
+interface NeedsMeRequests {
+  workflow_requests: { items: { space_id: string; space_name: string; request: { workflow_run_id: string } }[] }
+}
+
+/**
+ * Pending requests are listed oldest first, ten at most, so requests earlier
+ * runs of this spec left open would in time hide this run's. Cancel theirs,
+ * and only theirs: the Spaces this spec created, other than the one in use.
+ */
+async function cancelEarlierRequests(page: Page, current: Session, keepSpaceId: string): Promise<void> {
+  const needs = await getJSON<NeedsMeRequests>(page, `${current.apiBase}/api/needs-me`, current)
+  for (const { space_id: spaceId, space_name: name, request } of needs.workflow_requests.items) {
+    if (spaceId === keepSpaceId || !name.startsWith(`${SPACE_PREFIX} `)) continue
+    await cancelRun(page, inSpace(current, spaceId), request.workflow_run_id)
+  }
+}
+
+async function cancelRun(page: Page, space: Session, runId: string): Promise<void> {
+  const res = await page.request.post(`${space.space}/workflow-runs/${encodeURIComponent(runId)}/cancel`, {
+    headers: { Authorization: `Bearer ${space.token}` },
+  })
+  expect(res.ok(), `cancel workflow run ${runId} → ${res.status()} ${await res.text()}`).toBeTruthy()
 }
 
 async function expectNoHorizontalOverflow(page: Page): Promise<void> {
@@ -143,59 +166,54 @@ async function expectNoHorizontalOverflow(page: Page): Promise<void> {
   expect(overflow).toBeLessThanOrEqual(0)
 }
 
-test("the bare address lands on Issues, which leads with what is waiting", async ({ page }) => {
+test("the bare address lands on the work waiting across every Space", async ({ page }) => {
   await session(page)
-  await expect(page.getByRole("heading", { level: 1, name: "Issues" })).toBeVisible()
-  await expect(page.getByRole("heading", { level: 2, name: "Waiting on you" })).toBeVisible()
+  await expect(page.getByRole("heading", { level: 1, name: "Waiting on you" })).toBeVisible()
+  const nav = page.getByLabel("Sidebar", { exact: true }).getByRole("navigation", { name: "Primary" })
+  await expect(nav.getByRole("link", { name: "Waiting on you" })).toHaveAttribute("aria-current", "page")
 })
 
-test("an empty Space says nothing is waiting and offers a first Issue", async ({ page }) => {
-  const current = await session(page)
-  const created = await createSpace(page, current, tagged("Needs me empty"))
-  reportLeftovers(created.id, [`space ${created.id}`])
-  await page.goto(`/#/spaces/${created.id}/issues`)
-
-  const section = page.getByRole("region", { name: "Waiting on you" })
-  await expect(section.getByText("Nothing in this Space is waiting on you.", { exact: false })).toBeVisible()
-  await section.getByRole("button", { name: "Create an Issue" }).click()
-  await expect(page.getByRole("dialog")).toBeVisible()
-})
-
-test("the work waiting on a person is listed, and each item opens where it is resolved", async ({ page }) => {
+test("the work waiting on a person in another Space is listed, and each item opens where it is resolved", async ({ page }) => {
   test.setTimeout(RUN_TIMEOUT_MS * 2 + 60_000)
   const current = await session(page)
   const seeded = await seed(page, current)
-  const issues = `/#/spaces/${seeded.space.spaceId}/issues`
-  await page.goto(issues)
+  await cancelEarlierRequests(page, current, seeded.space.spaceId)
+  // The account's own Space stays current: the seeded work waits elsewhere,
+  // which is the case the landing page exists for.
+  await page.goto("/")
+  await expect(page.getByRole("heading", { level: 1, name: "Waiting on you" })).toBeVisible()
 
-  const section = page.getByRole("region", { name: "Waiting on you" })
-  const attention = section.getByRole("group", { name: /Your Issues that need attention/ })
-  const failedRuns = section.getByRole("group", { name: /Failed runs/ })
-  const requests = section.getByRole("group", { name: /Workflow requests to answer/ })
-  const awaiting = section.getByRole("group", { name: /Runs waiting for your answer/ })
+  const attention = page.getByRole("region", { name: /Your Issues that need attention/ })
+  const failedRuns = page.getByRole("region", { name: /Failed runs/ })
+  const requests = page.getByRole("region", { name: /Workflow requests to answer/ })
+  const awaiting = page.getByRole("region", { name: /Runs waiting for your answer/ })
+  const inSeeded = { hasText: seeded.spaceName }
 
   const issueLink = attention.getByRole("link", { name: new RegExp(seeded.issueTitle) })
+  await expect(issueLink).toContainText(seeded.spaceName)
   await expect(issueLink).toContainText("Its latest run failed")
-  const failedLink = failedRuns.getByRole("link", { name: new RegExp(seeded.blockedAgent) })
-  await expect(failedLink).toContainText("This Agent's Secret grant is disabled")
   // A run that failed before it started is named by the Issue it serves.
+  const failedLink = failedRuns.getByRole("link").filter(inSeeded)
   await expect(failedLink).toContainText(seeded.issueTitle)
-  const requestLink = requests.getByRole("link", { name: new RegExp(seeded.workflowName) })
-  await expect(requestLink).toContainText("Approve the needs-me release notes?")
+  await expect(failedLink).toContainText("This Agent's Secret grant is disabled")
+  const requestLink = requests.getByRole("link", { name: /Approve the needs-me release notes\?/ }).filter(inSeeded)
+  await expect(requestLink).toBeVisible()
+  const awaitingLink = awaiting.getByRole("link").filter(inSeeded)
   if (seeded.askingTaskId) {
-    await expect(awaiting.getByRole("link", { name: new RegExp(seeded.askingAgent) })).toContainText("Needs your answer")
+    await expect(awaitingLink).toContainText("Needs your answer")
   }
 
   // Every width and both languages, without page-level horizontal scroll.
+  const main = page.getByRole("main")
   for (const locale of ["en", "zh-CN"]) {
     await page.evaluate((value) => localStorage.setItem("buildmax_locale", value), locale)
     for (const width of [390, 768, 1280]) {
       await page.setViewportSize({ width, height: 900 })
       await page.reload()
-      const region = page.getByRole("region", { name: locale === "en" ? "Waiting on you" : "等待你处理" })
+      await expect(page.getByRole("heading", { level: 1, name: locale === "en" ? "Waiting on you" : "等待你处理" })).toBeVisible()
       // The Issue, and its failed run named after it.
-      await expect(region.getByText(seeded.issueTitle)).toHaveCount(2)
-      await expect(region.getByText(seeded.issueTitle).first()).toBeVisible()
+      await expect(main.getByText(seeded.issueTitle)).toHaveCount(2)
+      await expect(main.getByText(seeded.issueTitle).first()).toBeVisible()
       await expectNoHorizontalOverflow(page)
     }
   }
@@ -204,19 +222,23 @@ test("the work waiting on a person is listed, and each item opens where it is re
   // The language is read when the app loads; a hash change alone keeps Chinese.
   await page.reload()
 
-  // Each item opens where it is resolved.
+  // Each item opens where it is resolved, in the Space it waits in.
+  const spacePath = `#/spaces/${seeded.space.spaceId}`
   await issueLink.click()
-  await expect(page).toHaveURL(new RegExp(`/issues/${seeded.issueId}$`))
-  await page.goto(issues)
+  await expect(page).toHaveURL(new RegExp(`${spacePath}/issues/${seeded.issueId}$`))
+  await page.goto("/")
   await failedLink.click()
-  await expect(page).toHaveURL(new RegExp(`/tasks/${seeded.failedTaskId}$`))
-  await page.goto(issues)
+  await expect(page).toHaveURL(new RegExp(`${spacePath}/tasks/${seeded.failedTaskId}$`))
+  await page.goto("/")
   await requestLink.click()
-  await expect(page).toHaveURL(new RegExp(`/workflow-runs/${seeded.workflowRunId}$`))
+  await expect(page).toHaveURL(new RegExp(`${spacePath}/workflow-runs/${seeded.workflowRunId}$`))
   await expect(page.getByRole("region", { name: "Request from step approve" })).toBeVisible()
   if (seeded.askingTaskId) {
-    await page.goto(issues)
-    await awaiting.getByRole("link", { name: new RegExp(seeded.askingAgent) }).click()
-    await expect(page).toHaveURL(new RegExp(`/tasks/${seeded.askingTaskId}$`))
+    await page.goto("/")
+    await awaitingLink.click()
+    await expect(page).toHaveURL(new RegExp(`${spacePath}/tasks/${seeded.askingTaskId}$`))
   }
+
+  // Leave no request open for the next run to page past.
+  await cancelRun(page, seeded.space, seeded.workflowRunId)
 })

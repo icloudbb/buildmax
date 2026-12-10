@@ -1,12 +1,15 @@
-// Package needsme answers one question for one person in one Space: what is
-// waiting on them. It is the single definition Portal's landing section and
-// Desktop's Home both read, so neither recombines list filters of its own.
-// See docs/design/portal-navigation-and-space-context.md, "Landing on the work
+// Package needsme answers one question for one person: what is waiting on
+// them, in every Space they belong to. It is the single definition Portal's
+// landing page and Desktop's Home both read, so neither recombines list
+// filters or merges Spaces of its own. See
+// docs/design/portal-navigation-and-space-context.md, "Landing on the work
 // that needs you".
 package needsme
 
 import (
 	"context"
+	"slices"
+	"time"
 
 	"github.com/icloudbb/buildmax/internal/core/apierr"
 	coreissue "github.com/icloudbb/buildmax/internal/core/issue"
@@ -15,16 +18,11 @@ import (
 	coreworkflow "github.com/icloudbb/buildmax/internal/core/workflow"
 )
 
-// GroupLimit bounds every group. A landing section lists what to act on next;
+// GroupLimit bounds every group. A landing page lists what to act on next;
 // the total says how much more there is.
 const GroupLimit = 10
 
-var (
-	ErrNotConfigured = apierr.New(apierr.KindNotConfigured, "issues not configured")
-	// ErrNotMember is refused like every other Space read: the caller learns
-	// nothing about a Space they do not belong to.
-	ErrNotMember = apierr.New(apierr.KindForbidden, "space not found")
-)
+var ErrNotConfigured = apierr.New(apierr.KindNotConfigured, "issues not configured")
 
 // The narrow reads this service needs. Each store owns its query; this
 // package owns which of them make up "needs me".
@@ -38,7 +36,8 @@ type (
 	RequestReader interface {
 		ListPendingWorkflowRequestsBySpace(ctx context.Context, spaceID string, limit, offset int) ([]coreworkflow.Request, int, error)
 	}
-	MemberReader interface {
+	SpaceReader interface {
+		ListSpacesByUser(ctx context.Context, userID string) ([]corespace.Space, error)
 		ListSpaceMembers(ctx context.Context, spaceID string) ([]corespace.Member, error)
 	}
 )
@@ -49,12 +48,19 @@ type Service struct {
 	// leaves their groups empty rather than failing the read.
 	Tasks    TaskReader
 	Requests RequestReader
-	Members  MemberReader
+	Spaces   SpaceReader
 }
 
-// Group is up to GroupLimit items and how many matched in all.
+// Entry is one item and the Space it waits in.
+type Entry[T any] struct {
+	SpaceID   string
+	SpaceName string
+	Item      T
+}
+
+// Group is up to GroupLimit entries and how many matched in all.
 type Group[T any] struct {
-	Items []T
+	Items []Entry[T]
 	Total int
 }
 
@@ -62,59 +68,110 @@ type Group[T any] struct {
 // attention Issue appears in both: one names the work, the other the run.
 type Result struct {
 	// AttentionIssues are open Issues the caller owns whose latest run failed
-	// or awaits an answer, or that have a pending Workflow request.
+	// or awaits an answer, or that have a pending Workflow request; most
+	// recently updated first.
 	AttentionIssues Group[coreissue.Attention]
 	// FailedTasks and AwaitingAnswerTasks are the caller's Tasks whose latest
-	// run failed, or ended on questions. "The caller's" is created by them,
-	// requested by them through a Space Assistant, or started on an Issue they
-	// own.
+	// run failed, or ended on questions; most recently ended first. "The
+	// caller's" is created by them, requested by them through a Space
+	// Assistant, or started on an Issue they own.
 	FailedTasks         Group[coretask.Task]
 	AwaitingAnswerTasks Group[coretask.Task]
-	// WorkflowRequests are every pending request in the Space, oldest first,
-	// when the caller may answer them: no request names a responder, and the
-	// first answer wins.
+	// WorkflowRequests are every pending request in each Space where the
+	// caller may answer them, oldest first: no request names a responder, and
+	// the first answer wins.
 	WorkflowRequests Group[coreworkflow.Request]
 }
 
-// NeedsMe returns what in spaceID is waiting on userID.
-func (s *Service) NeedsMe(ctx context.Context, spaceID, userID string) (*Result, error) {
-	if s.Issues == nil || s.Members == nil {
+// NeedsMe returns what waits on userID across every Space they belong to.
+// Each Space contributes its own first GroupLimit items in the order its
+// store returns them, so merging in that order and cutting at GroupLimit
+// yields the true first GroupLimit across Spaces.
+func (s *Service) NeedsMe(ctx context.Context, userID string) (*Result, error) {
+	if s.Issues == nil || s.Spaces == nil {
 		return nil, ErrNotConfigured
 	}
-	members, err := s.Members.ListSpaceMembers(ctx, spaceID)
+	spaces, err := s.Spaces.ListSpacesByUser(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
-	role := corespace.EffectiveRoleOf(members, userID)
-	if role == "" {
-		return nil, ErrNotMember
-	}
-
 	out := &Result{}
-	issues, total, err := s.Issues.ListIssuesNeedingOwner(ctx, spaceID, userID, GroupLimit)
-	if err != nil {
-		return nil, err
-	}
-	out.AttentionIssues = Group[coreissue.Attention]{Items: issues, Total: total}
-	if s.Tasks != nil {
-		if out.FailedTasks, err = s.waitingTasks(ctx, spaceID, userID, coretask.WaitFailed); err != nil {
-			return nil, err
-		}
-		if out.AwaitingAnswerTasks, err = s.waitingTasks(ctx, spaceID, userID, coretask.WaitAnswer); err != nil {
+	for _, space := range spaces {
+		if err := s.addSpace(ctx, out, space, userID); err != nil {
 			return nil, err
 		}
 	}
-	if s.Requests != nil && corespace.Allows(role, corespace.ActionRunWorkflow) {
-		requests, total, err := s.Requests.ListPendingWorkflowRequestsBySpace(ctx, spaceID, GroupLimit, 0)
-		if err != nil {
-			return nil, err
-		}
-		out.WorkflowRequests = Group[coreworkflow.Request]{Items: requests, Total: total}
-	}
+	finish(&out.AttentionIssues, func(a, b coreissue.Attention) int {
+		return b.Issue.UpdatedAt.Compare(a.Issue.UpdatedAt)
+	})
+	finish(&out.FailedTasks, newestEnded)
+	finish(&out.AwaitingAnswerTasks, newestEnded)
+	finish(&out.WorkflowRequests, func(a, b coreworkflow.Request) int {
+		return a.CreatedAt.Compare(b.CreatedAt)
+	})
 	return out, nil
 }
 
-func (s *Service) waitingTasks(ctx context.Context, spaceID, userID string, wait coretask.Wait) (Group[coretask.Task], error) {
-	tasks, total, err := s.Tasks.ListTasksWaitingOn(ctx, spaceID, userID, wait, GroupLimit)
-	return Group[coretask.Task]{Items: tasks, Total: total}, err
+func (s *Service) addSpace(ctx context.Context, out *Result, space corespace.Space, userID string) error {
+	members, err := s.Spaces.ListSpaceMembers(ctx, space.ID)
+	if err != nil {
+		return err
+	}
+	role := corespace.EffectiveRoleOf(members, userID)
+	if role == "" {
+		// Removed since the Space list was read: nothing there is theirs.
+		return nil
+	}
+	issues, total, err := s.Issues.ListIssuesNeedingOwner(ctx, space.ID, userID, GroupLimit)
+	if err != nil {
+		return err
+	}
+	add(&out.AttentionIssues, space, issues, total)
+	if s.Tasks != nil {
+		for _, wait := range []struct {
+			kind  coretask.Wait
+			group *Group[coretask.Task]
+		}{{coretask.WaitFailed, &out.FailedTasks}, {coretask.WaitAnswer, &out.AwaitingAnswerTasks}} {
+			tasks, total, err := s.Tasks.ListTasksWaitingOn(ctx, space.ID, userID, wait.kind, GroupLimit)
+			if err != nil {
+				return err
+			}
+			add(wait.group, space, tasks, total)
+		}
+	}
+	if s.Requests != nil && corespace.Allows(role, corespace.ActionRunWorkflow) {
+		requests, total, err := s.Requests.ListPendingWorkflowRequestsBySpace(ctx, space.ID, GroupLimit, 0)
+		if err != nil {
+			return err
+		}
+		add(&out.WorkflowRequests, space, requests, total)
+	}
+	return nil
+}
+
+func add[T any](group *Group[T], space corespace.Space, items []T, total int) {
+	for _, item := range items {
+		group.Items = append(group.Items, Entry[T]{SpaceID: space.ID, SpaceName: space.Name, Item: item})
+	}
+	group.Total += total
+}
+
+// finish orders a merged group and keeps its first GroupLimit entries. The
+// sort is stable, so ties keep the Spaces' own order.
+func finish[T any](group *Group[T], order func(a, b T) int) {
+	slices.SortStableFunc(group.Items, func(a, b Entry[T]) int { return order(a.Item, b.Item) })
+	if len(group.Items) > GroupLimit {
+		group.Items = group.Items[:GroupLimit]
+	}
+}
+
+func newestEnded(a, b coretask.Task) int {
+	return endedAt(b).Compare(endedAt(a))
+}
+
+func endedAt(task coretask.Task) time.Time {
+	if task.EndedAt == nil {
+		return time.Time{}
+	}
+	return *task.EndedAt
 }

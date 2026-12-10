@@ -27,9 +27,11 @@ describe("spaceSwitchTarget", () => {
     [{ name: "issues", spaceId: OLD }, { name: "issues", spaceId: NEW }],
     [{ name: "issue", spaceId: OLD, issueId: "i_1" }, { name: "issues", spaceId: NEW }],
     [{ name: "artifacts", spaceId: OLD }, { name: "artifacts", spaceId: NEW }],
-    // The one route with no spaceId of its own that still moves: see
+    // The routes with no spaceId of their own that still move: see
     // docs/design/portal-navigation-and-space-context.md.
     [{ name: "artifact", artifactId: "art_1" }, { name: "artifacts", spaceId: NEW }],
+    // Choosing a Space from the landing page goes into that Space.
+    [{ name: "needsMe" }, { name: "issues", spaceId: NEW }],
   ] satisfies Array<[Route, Route]>)("moves %o to %o", (route, expected) => {
     expect(spaceSwitchTarget(route, NEW)).toEqual(expected)
   })

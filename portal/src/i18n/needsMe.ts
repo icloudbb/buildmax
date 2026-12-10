@@ -1,13 +1,14 @@
 import type { Messages } from "@buildmax/gui"
 
-// The section at the top of the Issues page: the work in this Space that is
-// waiting on the signed-in person.
+// The page a signed-in person lands on: the work waiting on them in every
+// Space they belong to.
 export const needsMeMessages = {
   en: {
     "needsMe.title": "Waiting on you",
+    "needsMe.subtitle": "The work in your Spaces that needs you next.",
     "needsMe.count": { one: "{count} item", other: "{count} items" },
-    "needsMe.empty": "Nothing in this Space is waiting on you. New work starts as an Issue.",
-    "needsMe.empty.action": "Create an Issue",
+    "needsMe.empty": "Nothing in your Spaces is waiting on you. New work starts as an Issue.",
+    "needsMe.empty.action": "Go to Issues",
     "needsMe.error": "Failed to load what is waiting on you",
     "needsMe.more": "Showing {shown} of {total}",
 
@@ -30,9 +31,10 @@ export const needsMeMessages = {
   },
   "zh-CN": {
     "needsMe.title": "等待你处理",
+    "needsMe.subtitle": "你所在的各个 Space 中接下来需要你处理的工作。",
     "needsMe.count": "{count} 项",
-    "needsMe.empty": "此 Space 中没有等待你处理的工作。新的工作从 Issue 开始。",
-    "needsMe.empty.action": "创建一个 Issue",
+    "needsMe.empty": "你所在的 Space 中没有等待你处理的工作。新的工作从 Issue 开始。",
+    "needsMe.empty.action": "前往 Issue",
     "needsMe.error": "加载等待你处理的工作失败",
     "needsMe.more": "显示 {total} 项中的 {shown} 项",
 

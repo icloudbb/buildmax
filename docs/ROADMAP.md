@@ -383,10 +383,12 @@ the person followed by 2026-12-03. The CLI/TUI is out of scope.
 re-audit of 2026-12-03, which ran after the last rework tasks shipped. It
 resolved seven of the eight baseline Majors. The eighth, Desktop's Start chat
 opening no chat the first time after the app starts (D3), was fixed on
-2026-12-05. One new Major remains: a member of several Spaces lands in Portal
-where nothing waits while their work waits in another Space (N1). It revisits
-the navigation record's decision on Space-scoped landing and needs the
-maintainer's decision.
+2026-12-05. The one new Major, a member of several Spaces landing in Portal
+where nothing waits while their work waits in another Space (N1), was decided
+on 2026-12-10: Portal now lands on the work waiting on the person across every
+Space they belong to, read once from the account-scoped `GET /api/needs-me`
+that Desktop's Home shares. What remains is the re-audit's Minor and Polish
+findings (N2–N9).
 
 **Done when:** every Blocker and Major audit finding is resolved or accepted
 with a reason and a re-audit finds none new, the token, contrast, and

@@ -127,7 +127,7 @@ func New(cfg Config) *Handler {
 	h.issues = newIssueService(cfg)
 	h.agents = newWorkAgentService(cfg)
 	// A nil store converts to a nil reader, which leaves its group empty.
-	h.needsMe = &needsme.Service{Issues: cfg.Issues, Tasks: cfg.Tasks, Requests: cfg.Workflows, Members: cfg.Spaces}
+	h.needsMe = &needsme.Service{Issues: cfg.Issues, Tasks: cfg.Tasks, Requests: cfg.Workflows, Spaces: cfg.Spaces}
 	return h
 }
 
@@ -156,8 +156,8 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/spaces/{space_id}/issues/{issue_id}/agent-runs", h.createIssueAgentRunHandler)
 	mux.HandleFunc("POST /api/spaces/{space_id}/issues/{issue_id}/workflow-runs", h.createIssueWorkflowRunHandler)
 
-	// What in the Space is waiting on the caller
-	mux.HandleFunc("GET /api/spaces/{space_id}/needs-me", h.needsMeHandler)
+	// What is waiting on the caller, across every Space they belong to
+	mux.HandleFunc("GET /api/needs-me", h.needsMeHandler)
 
 	// Workflows
 	mux.HandleFunc("GET /api/spaces/{space_id}/workflows", h.listWorkflowsHandler)

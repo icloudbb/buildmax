@@ -1,10 +1,17 @@
-import type { ApiAttentionReason, ApiNeedsMeGroup, ApiNeedsMeResponse } from "../../lib/api/types"
+import type { ApiAttentionReason, ApiNeedsMeGroup, ApiNeedsMeResponse, ApiNeedsMeSpace } from "../../lib/api/types"
 import { apiIssueToIssue, apiTaskToTask, apiWorkflowRequestToWorkflowRequest } from "../../lib/api/mappers"
 import type { Issue, Task, WorkflowRequest } from "../../lib/types"
 
+/** One item and the Space it waits in. */
+export interface InSpace<T> {
+  spaceId: string
+  spaceName: string
+  item: T
+}
+
 /** Up to ten items, and how many matched: more exist when total exceeds them. */
 export interface NeedsMeGroup<T> {
-  items: T[]
+  items: InSpace<T>[]
   total: number
 }
 
@@ -13,7 +20,7 @@ export interface AttentionIssue {
   reason: ApiAttentionReason
 }
 
-/** The four groups, in the order the section shows them. */
+/** The four groups across the person's Spaces, in the order the page shows them. */
 export interface NeedsMe {
   issues: NeedsMeGroup<AttentionIssue>
   awaiting: NeedsMeGroup<Task>
@@ -21,16 +28,19 @@ export interface NeedsMe {
   failed: NeedsMeGroup<Task>
 }
 
-function group<A, T>(api: ApiNeedsMeGroup<A> | undefined, map: (item: A) => T): NeedsMeGroup<T> {
-  return { items: (api?.items ?? []).map(map), total: api?.total ?? 0 }
+function group<A extends ApiNeedsMeSpace, T>(api: ApiNeedsMeGroup<A> | undefined, map: (item: A) => T): NeedsMeGroup<T> {
+  return {
+    items: (api?.items ?? []).map((item) => ({ spaceId: item.space_id, spaceName: item.space_name, item: map(item) })),
+    total: api?.total ?? 0,
+  }
 }
 
 export function toNeedsMe(api: ApiNeedsMeResponse): NeedsMe {
   return {
     issues: group(api.attention_issues, (item) => ({ issue: apiIssueToIssue(item.issue), reason: item.reason })),
-    awaiting: group(api.awaiting_answer_tasks, apiTaskToTask),
-    requests: group(api.workflow_requests, apiWorkflowRequestToWorkflowRequest),
-    failed: group(api.failed_tasks, apiTaskToTask),
+    awaiting: group(api.awaiting_answer_tasks, (item) => apiTaskToTask(item.task)),
+    requests: group(api.workflow_requests, (item) => apiWorkflowRequestToWorkflowRequest(item.request)),
+    failed: group(api.failed_tasks, (item) => apiTaskToTask(item.task)),
   }
 }
 

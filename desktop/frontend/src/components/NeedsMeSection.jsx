@@ -64,11 +64,6 @@ export function NeedsMeSection({ app, onOpenIssue }) {
         <p className="page-home__empty">{t('needsMe.loading')}</p>
       ) : (
         <>
-          {needs.warnings.length > 0 && (
-            <p className="needs-me__notice" role="status">
-              {t('needsMe.warning', { spaces: needs.warnings.join('; ') })}
-            </p>
-          )}
           {openError && (
             <p className="needs-me__notice needs-me__notice--error" role="alert">
               {t('needsMe.openFailed', { error: openError })}

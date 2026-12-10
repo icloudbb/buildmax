@@ -106,6 +106,9 @@ export type Route =
   | { name: "artifacts"; spaceId: string }
   | { name: "artifact"; artifactId: string }
   | { name: "marketplace" }
+  // The page a person lands on: what waits on them in every Space they belong
+  // to, so it carries no Space of its own. Its address is the bare `#/`.
+  | { name: "needsMe" }
   // Remote Control is account-scoped, not Space-scoped: a live local session
   // belongs to a user's machine, which has no Space. So these are global routes,
   // like Account. See docs/design/remote-control.md.

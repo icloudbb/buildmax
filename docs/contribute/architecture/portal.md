@@ -59,14 +59,16 @@ Portal owns the cloud/space lane:
   `DetailHeader`; Account, Space settings, and Administration keep their open
   section as the last crumb. Detail headers carry no "Back to" link beside it,
   and the narrow compact header shows only the Space and the menu control.
-- Issues is the default Space destination: the bare `#/`, the first page after
-  sign-in, the not-found page's way back, and Administration's return to a
-  Space all resolve to it. Its first section, **Waiting on you**
-  (`features/needsMe/`), renders `GET /api/spaces/{space_id}/needs-me` as four
-  groups whose items link to where each is resolved: the Issue, the Task page,
-  or the Workflow run that holds the request. `internal/service/needsme` owns
-  what counts; Portal only presents it, and loading never reads as nothing
-  waiting.
+- The bare `#/` and the first page after sign-in resolve to the global
+  `needsMe` route, **Waiting on you** (`features/needsMe/`), which the sidebar
+  lists above the Space switcher. It renders `GET /api/needs-me` as four groups
+  merged across the caller's Spaces; each item names its Space and links to
+  where it is resolved in that Space: the Issue, the Task page, or the Workflow
+  run that holds the request. `internal/service/needsme` owns what counts and
+  the merge; Portal only presents it, and loading never reads as nothing
+  waiting. Issues is the default Space destination: a Space switch from the
+  landing page, the not-found page's way back, and Administration's return to
+  a Space resolve to it.
 - A Task is named from the `origin` every Task read carries, which the store
   reads with the Task (`internal/infra/db/task.go`, precedence in
   `internal/core/task/origin.go`): a Workflow step, else the Issue, the
