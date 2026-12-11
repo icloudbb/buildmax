@@ -275,13 +275,13 @@ Administration，以及整页的 Workflow 编辑。到 2026-12-03，又交付了
 Artifacts 的可发现性，以及 Desktop 的窄窗口、首次启动、diff 与终端标签、定时任务表单，
 和跨 Space 展示等待此人处理之工作的 Home。CLI/TUI 不在范围内。
 
-**下一步：** 分诊 2026-12-03 的 [Portal](contribute/exploratory-runs/2026-12-03-portal-ui-reaudit.md)
-与 [Desktop](contribute/exploratory-runs/2026-12-03-desktop-ui-reaudit.md) 复审，它在最后的改造
-任务交付后进行。基线的 8 个 Major 中有 7 个已解决；第 8 个，即 Desktop 的 Start chat 在应用启动后第一次
+**下一步：** 完成 2026-12-03 的 [Desktop](contribute/exploratory-runs/2026-12-03-desktop-ui-reaudit.md)
+复审；Portal 部分已没有未解决的问题。该复审在最后的改造任务交付后进行。基线的 8 个 Major 中有 7 个已解决；第 8 个，即 Desktop 的 Start chat 在应用启动后第一次
 不会打开对话（D3），已于 2026-12-05 修复。新增的 1 个 Major，即多 Space 成员在 Portal 中落在
 没有等待事项的 Space，而他们的工作在另一个 Space 中等待（N1），已于 2026-12-10 作出决定：Portal
 现在落在跨此人所属每个 Space 的待处理工作页面，数据一次读自账户范围的 `GET /api/needs-me`，
-Desktop 的 Home 也共用这一读取。剩下的是复审的 Minor 与 Polish 问题（N2–N9）。
+Desktop 的 Home 也共用这一读取。Portal 的 Minor 与 Cosmetic 问题（N2–N9）已于 2026-12-11 修复。剩下的是
+Desktop 的问题：新增的 1 个 Minor、2 个 Cosmetic，以及 D7。
 
 **完成标准：** 审计中每个 Blocker 与 Major 问题都已解决或带理由接受，复审没有发现新的
 此类问题；token、对比度与视觉回归护栏在 CI 中运行；Desktop 不再有手写浮层或独立图标集；

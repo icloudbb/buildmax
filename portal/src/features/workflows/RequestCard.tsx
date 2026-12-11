@@ -15,6 +15,9 @@ interface RequestCardProps {
   onRespond: (response: RequestResponse) => Promise<void>
   /** Binds the question form's keyboard shortcuts; enable it on one card only. */
   keys?: boolean
+  /** The step's place in the run, "Step 2" as the run's steps read; its id
+   *  names it only when the number is not known. */
+  stepNumber?: number
 }
 
 /**
@@ -22,7 +25,7 @@ interface RequestCardProps {
  * a form chosen by the request's response schema, or the Agent's questions.
  * Declining stops the step, and with it the run.
  */
-export function WorkflowRequestCard({ request, onRespond, keys = false }: RequestCardProps) {
+export function WorkflowRequestCard({ request, onRespond, keys = false, stepNumber }: RequestCardProps) {
   const t = useT()
   const formatTimestamp = useTimestamp()
   const stableT = useStableT()
@@ -71,13 +74,14 @@ export function WorkflowRequestCard({ request, onRespond, keys = false }: Reques
   }
 
   const expires = request.expiresAt ? formatTimestamp(request.expiresAt) : null
+  const step = stepNumber ?? request.nodeId
 
   return (
-    <section className="workflow-request" aria-label={t("workflows.request.label", { step: request.nodeId })}>
+    <section className="workflow-request" aria-label={t("workflows.request.label", { step })}>
       <div className="workflow-request__head">
         <strong>{request.kind === "question"
-            ? t("workflows.request.asks", { step: request.nodeId })
-            : t("workflows.request.needsInput", { step: request.nodeId })}</strong>
+            ? t("workflows.request.asks", { step })
+            : t("workflows.request.needsInput", { step })}</strong>
         {expires ? <span className="page-activity__meta">{t("workflows.request.expires", { time: expires })}</span> : null}
       </div>
       {request.prompt ? <p className="workflow-request__prompt">{request.prompt}</p> : null}

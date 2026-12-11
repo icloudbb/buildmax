@@ -222,12 +222,6 @@
 }
 
 /* The step's identifier and its Task's IDs: diagnostics, not the label. */
-.workflow-run-page__step-id {
-  font-family: var(--font-mono);
-  font-size: var(--font-size-meta);
-  color: var(--color-text-muted);
-}
-
 .workflow-run-page__step-ids {
   display: flex;
   flex-wrap: wrap;

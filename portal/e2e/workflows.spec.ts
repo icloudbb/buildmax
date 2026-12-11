@@ -392,8 +392,11 @@ test("a run waits on an input step, and the answer in the run view lets it finis
   await waiting.getByRole("button", { name: /approve/ }).click()
   await expect(page).toHaveURL(new RegExp(`workflow-runs/${runId}$`))
 
-  const request = page.getByRole("region", { name: "Request from step approve" })
+  const request = page.getByRole("region", { name: "Request from step 1" })
   await expect(request.getByText("Ship the report?")).toBeVisible()
+  // Steps read as the editor numbers them; their ids are diagnostics.
+  await expect(page.locator(".wf-graph__node-id").first()).toHaveText("Step 1")
+  await expect(page.locator(".workflow-page__step-head strong").first()).toHaveText("Step 1")
   await request.getByRole("button", { name: "Yes" }).click()
   await expect(request).toHaveCount(0)
 
@@ -432,10 +435,10 @@ test("a waiting run is canceled from its run view", async ({ page }) => {
   reportLeftovers(current.spaceId, [`workflow ${workflow.id}`, `workflow run ${started.run.id}`])
 
   await page.goto(`/#/spaces/${current.spaceId}/workflow-runs/${started.run.id}`)
-  await expect(page.getByRole("region", { name: "Request from step brief" })).toBeVisible()
+  await expect(page.getByRole("region", { name: "Request from step 1" })).toBeVisible()
   await page.getByRole("button", { name: "Cancel run" }).click()
   // Nothing was running, so the run is canceled at once and its request closes.
   await expect(page.locator(".bm-detail-header__meta")).toContainText("Canceled")
-  await expect(page.getByRole("region", { name: "Request from step brief" })).toHaveCount(0)
+  await expect(page.getByRole("region", { name: "Request from step 1" })).toHaveCount(0)
   await expect(page.getByText("Input canceled")).toBeVisible()
 })

@@ -4,6 +4,7 @@ import type { Messages } from "@buildmax/gui"
 export const runsMessages = {
   en: {
     "runs.title": "Run details",
+    "runs.runId": "Run ID",
     "runs.close": "Close",
     // Joins sentences built from separate messages; Chinese needs no space.
     "runs.sentenceSeparator": " ",
@@ -202,6 +203,7 @@ export const runsMessages = {
   },
   "zh-CN": {
     "runs.title": "运行详情",
+    "runs.runId": "运行 ID",
     "runs.close": "关闭",
     "runs.sentenceSeparator": "",
     "runs.error.trace": "加载此运行的追踪记录失败",

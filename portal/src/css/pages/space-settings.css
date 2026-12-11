@@ -193,6 +193,16 @@
     flex-direction: column;
   }
 
+  /* Stacked, a row's result is just the next line. Left wrapping, its
+     full-row basis would open a second column beside the card. */
+  .space-settings-page__member {
+    flex-wrap: nowrap;
+  }
+
+  .space-settings-page__member-feedback {
+    flex-basis: auto;
+  }
+
   .space-settings-page__member-actions {
     flex-wrap: wrap;
     justify-content: space-between;

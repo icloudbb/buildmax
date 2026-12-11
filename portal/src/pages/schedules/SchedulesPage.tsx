@@ -7,13 +7,13 @@ import { getAgents } from "../../features/agents"
 import { getWorkflows } from "../../features/workflows"
 import { deleteSchedule, listSchedules, updateSchedule } from "../../features/schedules/api"
 import { ScheduleForm, type ScheduleExecutorOption } from "../../features/schedules/ScheduleForm"
+import { useScheduleTime } from "../../features/schedules/preview"
 import { useSpace, useSpaceCapability } from "../../contexts/SpaceContext"
 import { Alert } from "../../components/state/Alert"
 import { EmptyState } from "../../components/state/EmptyState"
 import { classifyError, deriveResourceState, type RequestError } from "../../state/resourceState"
 import { isAllowed } from "../../state/permissionState"
 import { useStableT, useT } from "../../i18n"
-import { useTimestamp } from "../../lib/dateFormat"
 
 interface SchedulesPageProps {
   token: string | null
@@ -29,7 +29,7 @@ export function SchedulesPage({ token, spaceId }: SchedulesPageProps) {
   const { currentUserRole } = useSpace()
   const t = useT()
   const stableT = useStableT()
-  const formatWhen = useTimestamp()
+  const formatScheduleTime = useScheduleTime()
   const toast = useToast()
   // Any member may manage schedules (manage_schedules is member-tier), so the
   // capability is membership itself, not the owner/admin gate agents use.
@@ -272,7 +272,7 @@ export function SchedulesPage({ token, spaceId }: SchedulesPageProps) {
                       </button>
                       {` (${kindLabel(s.executor_kind)}) · `}
                       <code>{s.cron_expr}</code> {s.timezone}
-                      {s.enabled ? t("schedules.next", { when: formatWhen(s.next_fire_at) }) : ""}
+                      {s.enabled ? t("schedules.next", { when: formatScheduleTime(s.next_fire_at, s.timezone) }) : ""}
                     </span>
                   </div>
                   <div className="schedules-page__side">

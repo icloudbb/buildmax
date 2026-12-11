@@ -156,7 +156,7 @@ neither did Issues; the work was reachable only through one Agent's run list or
 Administration's counts. A new person's empty personal Space landed on Chat,
 which was also the only page that offered an immediate action.
 
-The [2026-12-03 re-audit](../contribute/exploratory-runs/2026-12-03-portal-ui-reaudit.md)
+The [2026-12-03 re-audit](https://github.com/icloudbb/buildmax/blob/f801f7344e246a098999427623f4a124b20165e5/docs/contribute/exploratory-runs/2026-12-03-portal-ui-reaudit.md)
 signed in as the same person after the first, Space-scoped version shipped.
 Portal opened her personal Space, which said nothing was waiting, while six
 items waited on her in the team Space and the Space switcher gave no sign of

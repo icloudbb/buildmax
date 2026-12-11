@@ -77,7 +77,7 @@
 .explore-tree__icon {
   flex-shrink: 0;
   width: 1rem;
-  font-size: 0.6rem;
+  height: 1rem;
   color: var(--color-text-muted);
 }
 
@@ -178,15 +178,9 @@
 
 .page-explore__icon {
   flex-shrink: 0;
-  font-size: 1rem;
-}
-
-.page-explore__icon--folder {
-  opacity: 0.9;
-}
-
-.page-explore__icon--file {
-  opacity: 0.85;
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-text-muted);
 }
 
 .page-explore__artifact-title {

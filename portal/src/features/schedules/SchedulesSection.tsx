@@ -9,6 +9,7 @@ import { taskStatus } from "../conversations/thread"
 import { listAssistants } from "../assistants"
 import { ScheduleForm, type ScheduleExecutorOption } from "./ScheduleForm"
 import { describeDelivery } from "./delivery"
+import { useScheduleTime } from "./preview"
 import { useStableT, useT } from "../../i18n"
 import { useRelativeTime, useTimestamp } from "../../lib/dateFormat"
 import {
@@ -168,6 +169,7 @@ function ScheduleCard({
 }) {
   const t = useT()
   const formatWhen = useTimestamp()
+  const formatScheduleTime = useScheduleTime()
   const relativeTime = useRelativeTime()
   const isWorkflow = schedule.executor_kind === "workflow"
   const [busyAction, setBusyAction] = useState<"toggle" | "delete" | null>(null)
@@ -280,11 +282,11 @@ function ScheduleCard({
         </div>
         <div>
           <dt>{t("schedules.card.nextFire")}</dt>
-          <dd>{schedule.enabled ? formatWhen(schedule.next_fire_at) : "—"}</dd>
+          <dd>{schedule.enabled ? formatScheduleTime(schedule.next_fire_at, schedule.timezone) : "—"}</dd>
         </div>
         <div>
           <dt>{t("schedules.card.lastFire")}</dt>
-          <dd>{formatWhen(schedule.last_fire_at)}</dd>
+          <dd>{formatScheduleTime(schedule.last_fire_at, schedule.timezone)}</dd>
         </div>
         {schedule.delivery ? (
           <div>

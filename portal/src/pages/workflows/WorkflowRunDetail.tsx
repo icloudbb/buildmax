@@ -24,6 +24,7 @@ import {
   getWorkflow,
   getWorkflowRunDetail,
   respondToWorkflowRequest,
+  stepHeading,
   WorkflowGraph,
   WorkflowRequestCard,
   describeResponse,
@@ -58,6 +59,11 @@ export function WorkflowRunDetail({ token, spaceId, workflowRunId }: WorkflowRun
   const [error, setError] = useState<string | null>(null)
   const [unavailable, setUnavailable] = useState<ResourceUnavailableKind | null>(null)
   const [lastRefreshedAt, setLastRefreshedAt] = useState<number | null>(null)
+  // A request names its step by its place in the run, as the steps below do.
+  const stepNumberOf = (nodeRunId: string) => {
+    const step = steps.find((s) => s.id === nodeRunId)
+    return step ? step.nodeIndex + 1 : undefined
+  }
 
   const load = useCallback(async (background = false) => {
     if (!token || !spaceId) {
@@ -220,7 +226,13 @@ export function WorkflowRunDetail({ token, spaceId, workflowRunId }: WorkflowRun
       {pendingRequests.length > 0 ? (
         <div className="workflow-run-page__requests">
           {pendingRequests.map((request, i) => (
-            <WorkflowRequestCard key={request.id} request={request} keys={i === 0} onRespond={(response) => respond(request, response)} />
+            <WorkflowRequestCard
+              key={request.id}
+              request={request}
+              keys={i === 0}
+              stepNumber={stepNumberOf(request.nodeRunId)}
+              onRespond={(response) => respond(request, response)}
+            />
           ))}
         </div>
       ) : null}
@@ -284,6 +296,7 @@ export function WorkflowRunDetail({ token, spaceId, workflowRunId }: WorkflowRun
               <WorkflowGraph
                 nodes={steps.map((step) => ({
                   id: step.nodeId,
+                  label: stepHeading(step.nodeIndex, t),
                   status: step.status,
                   needs: step.needs,
                   sublabel: step.agentName ?? step.targetAgentId ?? undefined,
@@ -305,12 +318,9 @@ export function WorkflowRunDetail({ token, spaceId, workflowRunId }: WorkflowRun
                 {steps.map((step) => (
                   <li key={step.id} className="workflow-page__step">
                     <div className="workflow-page__step-head">
-                      {/* "Step 2", as a Task this step dispatched is named; the
-                          step's own identifier is secondary. */}
-                      <span>
-                        <strong>{t("workflows.step.heading", { step: step.nodeIndex + 1 })}</strong>{" "}
-                        <code className="workflow-run-page__step-id">{step.nodeId}</code>
-                      </span>
+                      {/* "Step 2", as the editor and a Task this step dispatched
+                          name it; the step's id is diagnostics, below. */}
+                      <strong>{stepHeading(step.nodeIndex, t)}</strong>
                       <StatusLabel status={step.status} />
                     </div>
                     <div className="workflow-page__step-body">
@@ -347,12 +357,11 @@ export function WorkflowRunDetail({ token, spaceId, workflowRunId }: WorkflowRun
                           </Button>
                         </div>
                       ) : null}
-                      {step.taskId ? (
-                        <div className="workflow-run-page__step-ids">
-                          <CopyableId label={t("workflows.run.taskId")} id={step.taskId} />
-                          {step.taskRunId ? <CopyableId label={t("workflows.run.taskRunId")} id={step.taskRunId} /> : null}
-                        </div>
-                      ) : null}
+                      <div className="workflow-run-page__step-ids">
+                        <CopyableId label={t("workflows.editor.stepId")} id={step.nodeId} />
+                        {step.taskId ? <CopyableId label={t("workflows.run.taskId")} id={step.taskId} /> : null}
+                        {step.taskRunId ? <CopyableId label={t("workflows.run.taskRunId")} id={step.taskRunId} /> : null}
+                      </div>
                       {/* Output first and labelled, so it never reads as the
                           collapsed input that follows it. */}
                       {step.output ? (

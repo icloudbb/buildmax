@@ -130,7 +130,7 @@ Artifact 保留[统一 Artifact](统一工件.md)和
 这些工作只能通过某个 Agent 的运行列表或 Administration 的计数找到。一位新用户的空
 个人 Space 落地到 Chat，而 Chat 也是唯一提供即时操作的页面。
 
-第一个按 Space 限定的版本上线后，[2026-12-03 的复审](../contribute/exploratory-runs/2026-12-03-portal-ui-reaudit.md)
+第一个按 Space 限定的版本上线后，[2026-12-03 的复审](https://github.com/icloudbb/buildmax/blob/f801f7344e246a098999427623f4a124b20165e5/docs/zh-CN/contribute/exploratory-runs/2026-12-03-portal-ui-reaudit.md)
 以同一人身份登录。Portal 打开了她的个人 Space，显示没有等待事项，而团队 Space 中有
 六项工作在等待她，Space 切换器也没有任何提示。读取每个 Space 的 Desktop Home 向同一
 账户显示了全部六项。

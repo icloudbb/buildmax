@@ -76,9 +76,11 @@ issue. Build it on the **Definition** tab in the visual graph editor:
   started from: **No Issue access**, **Use the run's Issue, if any**, or
   **Require an Issue** (the workflow then runs only from an Issue). The hint
   under the field explains the selected choice.
-- Each step also has a generated ID, which raw JSON and run details use to
-  refer to it. It is under the inspector's **Advanced** disclosure, where you
-  can rename it to something meaningful; every reference to it follows.
+- Each step also has a generated ID, which raw JSON uses to refer to it and a
+  run's page lists as **Step ID** under each step; the run's graph, steps, and
+  requests call it **Step 1**, **Step 2**, as the editor does. It is under the
+  inspector's **Advanced** disclosure, where you can rename it to something
+  meaningful; every reference to it follows.
 - Drag from one node's right edge to another's left edge to make the second
   depend on the first. A node runs after all its dependencies succeed;
   independent nodes may run together. **Max parallel** sets a per-run ceiling,
@@ -182,7 +184,8 @@ field that needs fixing at once.
 
 Each firing creates an ordinary task for that agent, so it shows up in the task
 list with its own status, trace, and artifacts. The section lists each
-schedule's next and last firing and the tasks it created, and lets you edit,
+schedule's next and last firing, on the schedule's clock beside its timezone,
+and the tasks it created, and lets you edit,
 disable, re-enable, or delete it. **Edit** opens the same form with the
 schedule's values; its agent stays fixed. Deleting a schedule removes its
 timetable, input, and delivery history, and keeps the tasks it already created.

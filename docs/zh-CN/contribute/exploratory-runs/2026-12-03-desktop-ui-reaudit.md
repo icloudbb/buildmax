@@ -3,7 +3,7 @@
 > **翻译说明：** 本文是[英文原文](../../../contribute/exploratory-runs/2026-12-03-desktop-ui-reaudit.md)的简体中文派生翻译。若中英文存在语义冲突，以英文原文为准。
 > **受众：** Desktop 与 `@buildmax/gui` 贡献者、维护者 · **状态：** 待分诊
 
-本文是 [UI 体验专项](../../design/UI体验专项.md)阶段 5 复审的 Desktop 部分。它在阶段 4 的所有改造任务合并后重新运行阶段 0 的旅程，并与 [2026-10-06 Desktop 基线](https://github.com/icloudbb/buildmax/blob/718a6ab3969d35bdba7f66013d8ccfefe7549af8/docs/contribute/exploratory-runs/2026-10-06-desktop-ui-journey-audit.md)对比（问题编号 D1–D20 均指该报告）。Portal 部分见 [2026-12-03-portal-ui-reaudit.md](2026-12-03-portal-ui-reaudit.md)。
+本文是 [UI 体验专项](../../design/UI体验专项.md)阶段 5 复审的 Desktop 部分。它在阶段 4 的所有改造任务合并后重新运行阶段 0 的旅程，并与 [2026-10-06 Desktop 基线](https://github.com/icloudbb/buildmax/blob/718a6ab3969d35bdba7f66013d8ccfefe7549af8/docs/contribute/exploratory-runs/2026-10-06-desktop-ui-journey-audit.md)对比（问题编号 D1–D20 均指该报告）。Portal 部分见 [2026-12-03-portal-ui-reaudit.md](https://github.com/icloudbb/buildmax/blob/f801f7344e246a098999427623f4a124b20165e5/docs/zh-CN/contribute/exploratory-runs/2026-12-03-portal-ui-reaudit.md)（提交 `f801f734`，其中的问题均已修复）。
 
 **操作者是一个了解仓库的 Agent，而不是新用户。** 每一步都按屏幕上能看到的内容判断，代码只用于解释结果。本次复审是关于产品的证据，不是“非作者操作者旅程”（Q7）。
 
