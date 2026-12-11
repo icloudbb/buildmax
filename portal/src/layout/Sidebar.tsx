@@ -16,6 +16,7 @@ import {
   ArtifactIcon,
   FolderIcon,
   HelpIcon,
+  HomeIcon,
   IssueIcon,
   NewChatIcon,
   ScheduleIcon,
@@ -242,6 +243,17 @@ export function SidebarNavContent({
   return (
     <>
       <nav className="sidebar__nav" aria-label={t("shell.primary")}>
+        {/* Above the Space context it does not depend on: what waits on the
+            person in every Space. */}
+        <div className="sidebar__group">
+          <SidebarLink
+            to={{ name: "needsMe" }}
+            icon={HomeIcon}
+            label={t("needsMe.title")}
+            active={route.name === "needsMe"}
+            onNavigate={onNavigate}
+          />
+        </div>
         <div className="sidebar__section">
           {route.name === "admin" ? (
             <div className="sidebar__space-display" aria-label={t("shell.currentScope")}>{collapsed ? t("shell.deploymentInitial") : t("shell.deployment")}</div>

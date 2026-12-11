@@ -25,8 +25,10 @@ test("the signed-in shell renders against a real deployment", async ({ page }) =
 test("the sidebar is links to the hash routes, with exactly one current", async ({ page }) => {
   await page.goto("/")
   const nav = page.getByLabel("Sidebar", { exact: true }).getByRole("navigation", { name: "Primary" })
-  const issues = nav.getByRole("link", { name: "Issues" })
-  await expect(issues).toHaveAttribute("aria-current", "page")
+  // The bare address is the landing page, the work waiting across Spaces.
+  const landing = nav.getByRole("link", { name: "Waiting on you" })
+  await expect(landing).toHaveAttribute("aria-current", "page")
+  await expect(landing).toHaveAttribute("href", "#/")
   await expect(nav.locator('[aria-current="page"]')).toHaveCount(1)
 
   const href = await nav.getByRole("link", { name: "Workflows" }).getAttribute("href")
@@ -34,7 +36,7 @@ test("the sidebar is links to the hash routes, with exactly one current", async 
   await nav.getByRole("link", { name: "Workflows" }).click()
   await expect(page).toHaveURL(new RegExp(`${href}$`))
   await expect(nav.getByRole("link", { name: "Workflows" })).toHaveAttribute("aria-current", "page")
-  await expect(issues).not.toHaveAttribute("aria-current", "page")
+  await expect(landing).not.toHaveAttribute("aria-current", "page")
   await expect(nav.locator('[aria-current="page"]')).toHaveCount(1)
 })
 

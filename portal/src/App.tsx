@@ -40,10 +40,11 @@ function AppContent() {
     [conversationsLoading, conversationsData, conversationsError]
   )
 
+  // Signing in lands on the work waiting on the person, wherever it is.
   useEffect(() => {
     if (!token || !currentSpaceId) return
     if (route.name !== "login") return
-    navigate({ name: "issues", spaceId: currentSpaceId })
+    navigate({ name: "needsMe" })
   }, [token, route, currentSpaceId])
 
   // The URL is authoritative for Space context (docs/design/portal-navigation

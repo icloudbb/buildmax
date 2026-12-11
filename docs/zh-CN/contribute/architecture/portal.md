@@ -42,12 +42,13 @@ Portal 负责云端/Space 使用场景：
   `DetailHeader` 在唯一的 H1 中说明自己；Account、Space 设置和 Administration 仍把当前
   打开的分区作为最后一项。详情页头不再在面包屑旁另放“返回”链接，窄屏紧凑页头只显示
   Space 和菜单按钮。
-- Issues 是默认的 Space 目的地：裸 `#/`、登录后的第一个页面、未找到页面的返回
-  入口以及 Administration 返回 Space 的入口都解析到它。它的第一个区块
-  **等待你处理**（`features/needsMe/`）把 `GET /api/spaces/{space_id}/needs-me`
-  呈现为四组，每一项都链接到其解决之处：Issue、Task 页面，或承载该请求的
-  Workflow 运行。`internal/service/needsme` 决定哪些内容计入；Portal 只负责呈现，
-  加载中绝不显示为没有待处理的工作。
+- 裸 `#/` 与登录后的第一个页面解析到全局的 `needsMe` 路由 **等待你处理**
+  （`features/needsMe/`），侧边栏把它列在 Space 切换器之上。它把
+  `GET /api/needs-me` 呈现为跨调用者各 Space 合并的四组；每一项都注明其 Space，
+  并链接到它在该 Space 中的解决之处：Issue、Task 页面，或承载该请求的 Workflow
+  运行。`internal/service/needsme` 决定哪些内容计入以及如何合并；Portal 只负责
+  呈现，加载中绝不显示为没有待处理的工作。Issues 是默认的 Space 目的地：从落地页
+  切换 Space、未找到页面的返回入口以及 Administration 返回 Space 的入口都解析到它。
 - Task 依据每次 Task 读取都携带的 `origin` 命名，存储层随 Task 一起读出它
   （`internal/infra/db/task.go`，优先级见 `internal/core/task/origin.go`）：
   Workflow 步骤优先，其次是 Issue、对话或定时任务。`features/tasks/label.ts`

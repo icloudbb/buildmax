@@ -994,21 +994,22 @@ in the URL. Board projects top-level Issues into fixed To do, In progress, and
 Done lanes, each its own filtered query with its own total, paging, and failure
 state; a card moves through a named action that sends the ordinary versioned
 status update, so a stale card is refused and nothing is run. Board has no drag,
-rank, or stored lane. Issues is Portal's default Space destination: sign-in, the
-bare `#/`, and the way back from not-found and Administration land on it. It
-opens with **Waiting on you**, one read of `GET /api/spaces/{space_id}/needs-me`
-(`internal/service/needsme`): open Issues the caller owns whose latest run
-failed or awaits an answer, or that have a pending Workflow request; the
-caller's Tasks — created, requested through a Space Assistant, or started on an
-Issue they own — whose latest run failed or ended on questions; and every
-pending Workflow request in the Space. Each group holds up to ten items and its
-total, nothing is stored to dismiss an item, and a Workflow step's Task is left
-to its Workflow run. It is Space-scoped. Signed in to a server, Desktop's Home
-opens with the same section across every Space the person belongs to: the
-`ListNeedsMe` binding reads each Space's needs-me and names any Space it could
-not read rather than dropping it. An Issue opens in Desktop's Issues view; a run
-or a Workflow request opens in Portal, on the signed-in server, where it is
-resolved. A
+rank, or stored lane. Issues is Portal's default Space destination: choosing a
+Space from the landing page and the way back from not-found and Administration
+land on it. Sign-in and the bare `#/` land on **Waiting on you**, a global page
+listed above the Space switcher that reads `GET /api/needs-me`
+(`internal/service/needsme`) once across every Space the caller belongs to:
+open Issues the caller owns whose latest run failed or awaits an answer, or that
+have a pending Workflow request; the caller's Tasks — created, requested through
+a Space Assistant, or started on an Issue they own — whose latest run failed or
+ended on questions; and pending Workflow requests in the Spaces where the
+caller may run Workflows. The server merges each group across Spaces in its own
+order and keeps up to ten items and the total; every item names its Space and
+opens in it. Nothing is stored to dismiss an item, and a Workflow step's Task is
+left to its Workflow run. Signed in to a server, Desktop's Home opens with the
+same answer through the `ListNeedsMe` binding. An Issue opens in Desktop's
+Issues view; a run or a Workflow request opens in Portal, on the signed-in
+server, where it is resolved. A
 component
 specimen is now served at `/specimen`, outside the authenticated shell: it
 renders the shared action grammar, semantic tokens, status vocabulary, and every

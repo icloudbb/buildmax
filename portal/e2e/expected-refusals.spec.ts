@@ -26,7 +26,7 @@ test.describe("an account without a deployment grant", () => {
   test("loads its pages without a refused request", async ({ page }) => {
     const refused = watchRefusals(page)
     await page.goto("/")
-    await expect(page.getByRole("heading", { name: "Issues", level: 1 })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Waiting on you", level: 1 })).toBeVisible()
     await page.getByRole("link", { name: "Agents" }).first().click()
     await expect(page.getByRole("heading", { name: "Agents", level: 1 })).toBeVisible()
     await page.reload()

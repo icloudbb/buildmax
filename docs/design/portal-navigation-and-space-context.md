@@ -18,9 +18,9 @@
 > breadcrumbs carry the same Space/type/location cues as the desktop sidebar;
 > the migration-bounded redirects for the pre-Space-prefix hashes are removed
 > — an old flat hash is now an ordinary not-found, not a silent alias) have
-> all shipped, and so has slice 6 (approved 2026-10-12: Issues is the default
-> Space destination, topped by the section that shows the work that needs the
-> person).
+> all shipped, and so has slice 6 (approved 2026-10-12, revised 2026-12-10:
+> the page a signed-in person lands on is the work waiting on them across every
+> Space they belong to; Issues is the default destination within a Space).
 
 This record defines how Portal navigation communicates scope and how URLs keep
 Space-owned resources in the correct Space. It is an independently deliverable
@@ -66,8 +66,8 @@ resource or report that it cannot be accessed.
 Portal has two explicit navigation scopes:
 
 1. **Space scope** contains work and resources owned by the selected Space.
-2. **Global scope** contains Account, Help, Marketplace, and deployment
-   administration.
+2. **Global scope** contains the landing page of work waiting on the person,
+   Account, Help, Marketplace, and deployment administration.
 
 The URL is authoritative for Space context on Space-prefixed pages. A canonical
 ID-resolved exception may instead set Space context from the authorized resource
@@ -85,10 +85,10 @@ The primary Space navigation is grouped by user intent:
 “Home” becomes “Chat.” A true Overview is not added until a Space-wide query
 and operator-journey evidence establish which outcomes belong there. Portal
 must not implement an overview by fanning out across every collection API.
-The default Space destination is Issues, topped by the one bounded query
-[below](#landing-on-the-work-that-needs-you) that answers what is waiting on
-the signed-in person; that is the evidence-backed part of an overview, and
-nothing more.
+The default Space destination is Issues. What is waiting on the signed-in
+person is answered once, across their Spaces, by the one bounded query
+[below](#landing-on-the-work-that-needs-you), on the page they land on; that is
+the evidence-backed part of an overview, and nothing more.
 
 Deployment administration is visually and structurally outside Space scope.
 Its pages do not show an active Space switcher as if the selected Space changed
@@ -121,8 +121,8 @@ authorized lookup, Portal selects the artifact's Space and renders that context.
 The authenticated collection moves from `#/artifacts` to the Space-prefixed
 Resources route; public share URLs remain outside the authenticated shell.
 
-Global routes do not acquire a Space prefix. They include Account, Marketplace,
-Help, and deployment administration.
+Global routes do not acquire a Space prefix. They include the landing page
+(the bare `#/`), Account, Marketplace, Help, and deployment administration.
 
 Route handling follows these rules:
 
@@ -141,10 +141,13 @@ Route handling follows these rules:
 ## Landing on the work that needs you
 
 *Approved by the maintainer on 2026-10-12, from the
-[UI experience program's D6](ui-experience-program.md#d6-the-landing-page-shows-the-work-that-needs-the-person).*
+[UI experience program's D6](ui-experience-program.md#d6-the-landing-page-shows-the-work-that-needs-the-person).
+Decisions 5–7 revised by the maintainer on 2026-12-10, after the phase 5
+re-audit's finding N1.*
 
-**Outcome.** A Space member who opens Portal sees the work waiting on them
-without going looking for it, and each item opens where it is resolved.
+**Outcome.** A person who opens Portal sees the work waiting on them, in
+whichever of their Spaces it waits, without going looking for it, and each item
+opens where it is resolved.
 
 **Evidence.** The 2026-10-06 Portal audit signed in as a team member who owned
 an Issue in a Space with a failed run, two runs at "Needs your answer", and a
@@ -152,6 +155,13 @@ pending Workflow input request. Her landing page, Chat, showed none of it, and
 neither did Issues; the work was reachable only through one Agent's run list or
 Administration's counts. A new person's empty personal Space landed on Chat,
 which was also the only page that offered an immediate action.
+
+The [2026-12-03 re-audit](../contribute/exploratory-runs/2026-12-03-portal-ui-reaudit.md)
+signed in as the same person after the first, Space-scoped version shipped.
+Portal opened her personal Space, which said nothing was waiting, while six
+items waited on her in the team Space and the Space switcher gave no sign of
+them. Desktop's Home, which read every Space, showed all six to the same
+account.
 
 **Constraints.** The Issue list carries no run state. Tasks were listed only per
 Agent, Conversation, or Schedule. Pending Workflow requests were listed for the
@@ -173,22 +183,28 @@ first answer wins. Space is the authorization boundary.
 4. **Workflow requests.** Every pending request in the Space is listed for a
    caller who may run the Space's Workflows, oldest first, because no request
    names a responder and the first answer wins.
-5. **Scope.** The current Space only. A cross-Space view (Desktop's Home) fans
-   out per Space, as Desktop already does for owned Issues.
-6. **Query shape.** One service read, `needsme.Service.NeedsMe`, served as
-   `GET /api/spaces/{space_id}/needs-me`, returns four groups — attention
-   Issues, failed runs, runs awaiting an answer, and pending Workflow requests.
-   Each group holds at most ten items and the total that matched, so a client
-   can say that more exist. The route admits Space members like every Space
-   route; the service decides what the caller sees, including whether they may
-   answer Workflow requests. Portal and Desktop read the same definition rather
-   than each recombining list filters.
-7. **Host page.** The Issues page shows the section above its collection and is
-   the default Space destination: a bare `#/`, the first page after sign-in,
-   and the "back to Space" action all land there. Space switching still keeps
-   the current section. While nothing waits, the section says so calmly and
-   offers the immediate next action, creating an Issue. Loading never reads as
-   zero, and a failed read says it failed.
+5. **Scope.** Every Space the caller belongs to. Work is owned by a Space, but
+   waiting on a person is a fact about the person, and a Space-scoped answer
+   was true and useless whenever they landed in the wrong Space. Each Space
+   still decides what the caller sees in it: its membership, and its role for
+   Workflow requests.
+6. **Query shape.** One service read, `needsme.Service.NeedsMe`, served as the
+   account-scoped `GET /api/needs-me`, returns four groups — attention Issues,
+   failed runs, runs awaiting an answer, and pending Workflow requests. The
+   service reads each of the caller's Spaces and merges each group in its own
+   order (Issues most recently updated first, runs most recently ended first,
+   requests oldest first), so the ten it keeps are the first ten across every
+   Space, and the total counts them all. Every item names the Space it waits
+   in. Portal and Desktop read the same answer; neither fans out per Space or
+   recombines list filters.
+7. **Host page.** The page is global, not a section of a Space page: a bare
+   `#/` and the first page after sign-in land on it, and the sidebar lists it
+   above the Space switcher. Each item names its Space and opens in it.
+   Choosing a Space from the landing page goes to that Space's Issues, which
+   stays the default Space destination and where "back to Space" returns.
+   While nothing waits, the page says so calmly and offers the immediate next
+   action, going to Issues to start new work. Loading never reads as zero, and
+   a failed read says it failed.
 
 A Task a Workflow step dispatched is left out of both run groups. Its retry and
 its questions belong to its Workflow run — Portal refuses to continue or retry a
@@ -214,8 +230,10 @@ Each slice can merge independently in order:
    fallback-to-Home behavior.
 5. **Orientation polish.** Standardize breadcrumbs, page titles, and responsive
    collapse behavior.
-6. **The work that needs you.** Add the needs-me read and its route, host its
-   section on the Issues page, and make Issues the default destination.
+6. **The work that needs you.** Add the needs-me read and its route, give it
+   the landing page, and make Issues the default Space destination. Revised
+   on 2026-12-10 to read every Space on an account-scoped route and to move
+   the section from the Issues page to a global landing page.
 
 During migration, internal links must only emit canonical routes. Any temporary
 redirect for an old hash is bounded to the migration change and removed before
@@ -232,6 +250,8 @@ the record is marked implemented; it is not a compatibility contract.
 - Unknown, forbidden, and missing routes are distinguishable and actionable.
 - Sidebar grouping and breadcrumbs expose Space, resource type, and location at
   desktop and narrow widths.
+- Signing in, or opening the bare `#/`, shows the work waiting on the person
+  in every Space they belong to, each item naming its Space.
 - Portal route tests cover direct entry, browser back/forward, Space switching,
   and an invalid hash. The browser suite covers at least Issue, Task, Agent, and
   Workflow deep links.
@@ -254,6 +274,14 @@ the record is marked implemented; it is not a compatibility contract.
 - **Keep Chat as the landing page and add the section there.** Issue is the
   primary work object, and the audit found Issues the better default once it
   shows what is waiting; Chat stays one click away.
+- **Keep the section Space-scoped and land in a Space with work waiting, or
+  name the other Spaces that have some.** Either still makes a person look in
+  more than one place, and the second needs a count per Space that is the
+  cross-Space read under another name.
+- **Merge the Spaces in each client, one read per Space.** That is what
+  Desktop's Home did. It repeats the merge and its ordering in every client,
+  and a client cannot keep the true first ten without reading ten from every
+  Space.
 - **Preserve every legacy hash indefinitely.** Alpha has no external contract
   requiring that state, and permanent aliases multiply routing behavior.
 

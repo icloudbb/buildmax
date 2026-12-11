@@ -111,12 +111,8 @@ function issueQueryString(query: IssueCollectionQuery): string {
   return q ? `?${q}` : ""
 }
 
-/**
- * Parse window.location.hash into a typed Route. `currentSpaceId` resolves
- * the bare `#/` entry point, the one route that carries no Space id of its
- * own.
- */
-export function parseHash(hash: string, currentSpaceId: string): Route {
+/** Parse window.location.hash into a typed Route. */
+export function parseHash(hash: string): Route {
   const [raw, search = ""] = hash.replace(/^#\/?/, "").split("?", 2)
   const parts = raw.split("/").filter(Boolean)
 
@@ -176,13 +172,12 @@ export function parseHash(hash: string, currentSpaceId: string): Route {
     return parseSpaceScopedRoute(parts[1], parts.slice(2), new URLSearchParams(search))
   }
 
-  // Bare `#/` is the one legitimate empty path: the Space's default
-  // destination, Issues, which leads with the work waiting on the person.
-  // Anything else here matched no route at all -- a genuinely unknown address,
-  // not a fallback to guess from. See
-  // docs/design/portal-navigation-and-space-context.md.
+  // Bare `#/` is the one legitimate empty path: the page a person lands on,
+  // the work waiting on them across every Space. Anything else here matched no
+  // route at all -- a genuinely unknown address, not a fallback to guess from.
+  // See docs/design/portal-navigation-and-space-context.md.
   if (parts.length === 0) {
-    return parseSpaceScopedRoute(currentSpaceId, [SEGMENT.issues])
+    return { name: "needsMe" }
   }
   return { name: "notFound" }
 }
@@ -190,6 +185,8 @@ export function parseHash(hash: string, currentSpaceId: string): Route {
 /** Convert a Route into a canonical hash string (includes leading #). */
 export function buildHash(route: Route): string {
   switch (route.name) {
+    case "needsMe":
+      return "#/"
     case "login":
       return `#/${SEGMENT.login}`
     case "chat":
@@ -327,14 +324,8 @@ export function replaceRoute(route: Route): void {
   window.dispatchEvent(new HashChangeEvent("hashchange"))
 }
 
-/**
- * React hook: returns the current Route and re-renders on hashchange.
- * `currentSpaceId` resolves the bare `#/` entry point, which carries no
- * Space id of its own -- pass `""` while it is still unresolved (e.g. the
- * account's Spaces have not loaded yet); every Space-scoped Route's
- * `spaceId` will read as `""` until a real one is available.
- */
-export function useHashRoute(currentSpaceId: string): Route {
+/** React hook: returns the current Route and re-renders on hashchange. */
+export function useHashRoute(): Route {
   const [hash, setHash] = useState<string>(() => window.location.hash)
 
   useEffect(() => {
@@ -345,5 +336,5 @@ export function useHashRoute(currentSpaceId: string): Route {
     return () => window.removeEventListener("hashchange", onHashChange)
   }, [])
 
-  return useMemo(() => parseHash(hash, currentSpaceId), [hash, currentSpaceId])
+  return useMemo(() => parseHash(hash), [hash])
 }

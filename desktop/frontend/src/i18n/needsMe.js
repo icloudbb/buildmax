@@ -9,7 +9,6 @@ export const needsMeMessages = {
     'needsMe.empty': 'Nothing in your Spaces is waiting on you.',
     'needsMe.error': 'Could not check what is waiting on you: {error}',
     'needsMe.retry': 'Retry',
-    'needsMe.warning': 'Some Spaces could not be read, so this list may be incomplete: {spaces}',
     'needsMe.more': 'Showing {shown} of {total}',
     'needsMe.openFailed': 'Could not open Portal: {error}',
 
@@ -44,7 +43,6 @@ export const needsMeMessages = {
     'needsMe.empty': '你的 Space 中没有等待你处理的工作。',
     'needsMe.error': '无法检查等待你处理的工作：{error}',
     'needsMe.retry': '重试',
-    'needsMe.warning': '部分 Space 无法读取，此列表可能不完整：{spaces}',
     'needsMe.more': '显示 {total} 项中的 {shown} 项',
     'needsMe.openFailed': '无法打开 Portal：{error}',
 

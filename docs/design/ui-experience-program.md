@@ -298,9 +298,11 @@ reason still holds. The audit supplied the operator questions, so the query,
 what makes a run "mine", and the host page were designed before they were
 built. *Approved 2026-10-12 and shipped:* the navigation record's
 [needs-me section](portal-navigation-and-space-context.md#landing-on-the-work-that-needs-you)
-defines one Space-scoped read, `GET /api/spaces/{space_id}/needs-me`, and makes
-the Issues page, topped by that section, Portal's default Space destination.
-Desktop's Home shows the same answer across the person's Spaces (shipped).
+defines the read. *Revised 2026-12-10* after the phase 5 re-audit's Portal
+finding N1, where a member landed in a Space with nothing waiting while their
+work waited in another: the read is one account-scoped
+`GET /api/needs-me` across every Space the person belongs to, Portal lands on
+it as a global page, and Desktop's Home shows the same answer.
 
 ## Phases
 
@@ -311,7 +313,7 @@ Desktop's Home shows the same answer across the person's Spaces (shipped).
 | 2. Visual-language decision | Decided 2026-10-07: refine the current neutral style ([D1](#d1-audit-before-redesign)), and the landing page shows the work that needs the person ([D6](#d6-the-landing-page-shows-the-work-that-needs-the-person)). This record and the page-system record are updated | Decision, not a task |
 | 3. Portal rework | Blocker and Major findings resolved first, alternating with Desktop (tasks 22–36), then the rest | the needs-me landing, shell navigation, work naming, Administration labels, Workflow authoring, Files and Artifacts findability, and the schedule form (shipped) |
 | 4. Desktop rework | Same for Desktop; `App.jsx` decomposed where the findings touch it | narrow windows, first launch, the schedule form, the diff and terminal tabs, and the needs-me Home (shipped) |
-| 5. Chinese and re-audit | Complete `zh-CN` catalogs (shipped); the phase 0 journeys re-run in both locales and compared with the baseline: the [Portal](https://github.com/icloudbb/buildmax/blob/718a6ab3969d35bdba7f66013d8ccfefe7549af8/docs/contribute/exploratory-runs/2026-10-06-portal-ui-journey-audit.md) and [Desktop](https://github.com/icloudbb/buildmax/blob/718a6ab3969d35bdba7f66013d8ccfefe7549af8/docs/contribute/exploratory-runs/2026-10-06-desktop-ui-journey-audit.md) reports at commit `718a6ab3` | Ran 2026-12-03 ([Portal](../contribute/exploratory-runs/2026-12-03-portal-ui-reaudit.md), [Desktop](../contribute/exploratory-runs/2026-12-03-desktop-ui-reaudit.md)): seven of eight baseline Majors resolved, and the eighth, Desktop D3, fixed on 2026-12-05; Portal N1 is new and awaits the maintainer's decision |
+| 5. Chinese and re-audit | Complete `zh-CN` catalogs (shipped); the phase 0 journeys re-run in both locales and compared with the baseline: the [Portal](https://github.com/icloudbb/buildmax/blob/718a6ab3969d35bdba7f66013d8ccfefe7549af8/docs/contribute/exploratory-runs/2026-10-06-portal-ui-journey-audit.md) and [Desktop](https://github.com/icloudbb/buildmax/blob/718a6ab3969d35bdba7f66013d8ccfefe7549af8/docs/contribute/exploratory-runs/2026-10-06-desktop-ui-journey-audit.md) reports at commit `718a6ab3` | Ran 2026-12-03 ([Portal](../contribute/exploratory-runs/2026-12-03-portal-ui-reaudit.md), [Desktop](../contribute/exploratory-runs/2026-12-03-desktop-ui-reaudit.md)): seven of eight baseline Majors resolved, and the eighth, Desktop D3, fixed on 2026-12-05; Portal N1, new, decided on 2026-12-10 and fixed by the cross-Space landing page |
 
 Phase 0 and the token, guardrail, and i18n tasks are independent and can run in
 parallel. Primitive and Desktop convergence work depends on token integrity.
@@ -385,7 +387,8 @@ shipped in that record as they land.
 - **Default Space landing page.** *Resolved in phase 2:* the question is not
   Chat or Issues but what the landing shows. Whatever page a signed-in person
   lands on shows the work that needs them; see
-  [D6](#d6-the-landing-page-shows-the-work-that-needs-the-person). Issues
-  hosts it and is the default destination, as the
+  [D6](#d6-the-landing-page-shows-the-work-that-needs-the-person). Since
+  2026-12-10 that is a global page across the person's Spaces, and Issues is
+  the default destination within a Space, as the
   [navigation record](portal-navigation-and-space-context.md#landing-on-the-work-that-needs-you)
   decides.

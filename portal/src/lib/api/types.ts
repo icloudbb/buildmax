@@ -266,12 +266,18 @@ export interface ApiNeedsMeGroup<T> {
 /** Why an owned Issue needs its owner. */
 export type ApiAttentionReason = "run_failed" | "awaiting_answer" | "workflow_request"
 
-/** What in one Space is waiting on the caller: GET /api/spaces/{id}/needs-me. */
+/** The Space an item waits in. */
+export interface ApiNeedsMeSpace {
+  space_id: string
+  space_name: string
+}
+
+/** What is waiting on the caller across every Space they belong to: GET /api/needs-me. */
 export interface ApiNeedsMeResponse {
-  attention_issues: ApiNeedsMeGroup<{ issue: ApiIssue; reason: ApiAttentionReason }>
-  failed_tasks: ApiNeedsMeGroup<ApiTask>
-  awaiting_answer_tasks: ApiNeedsMeGroup<ApiTask>
-  workflow_requests: ApiNeedsMeGroup<ApiWorkflowRequest>
+  attention_issues: ApiNeedsMeGroup<ApiNeedsMeSpace & { issue: ApiIssue; reason: ApiAttentionReason }>
+  failed_tasks: ApiNeedsMeGroup<ApiNeedsMeSpace & { task: ApiTask }>
+  awaiting_answer_tasks: ApiNeedsMeGroup<ApiNeedsMeSpace & { task: ApiTask }>
+  workflow_requests: ApiNeedsMeGroup<ApiNeedsMeSpace & { request: ApiWorkflowRequest }>
 }
 
 export interface ApiWorkflowRequestListResponse {

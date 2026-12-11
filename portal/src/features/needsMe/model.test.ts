@@ -5,24 +5,28 @@ import { requestSummary, toNeedsMe, waitingCount } from "./model"
 const empty = { items: [], total: 0 }
 
 describe("needs-me model", () => {
-  it("counts every group's total, not only the items it returned", () => {
+  it("counts every group's total, and keeps the Space each item waits in", () => {
     const api: ApiNeedsMeResponse = {
       attention_issues: empty,
       failed_tasks: {
         items: [
           {
-            id: "t_1",
             space_id: "s",
-            session_id: null,
-            status: "FAILED",
-            input: "Summarize the brief",
-            output: null,
-            created_by: "u",
-            created_at: "2026-03-04T10:00:00Z",
-            started_at: null,
-            ended_at: "2026-03-04T10:05:00Z",
-            error_message: "boom",
-            failure_class: "model",
+            space_name: "QA",
+            task: {
+              id: "t_1",
+              space_id: "s",
+              session_id: null,
+              status: "FAILED",
+              input: "Summarize the brief",
+              output: null,
+              created_by: "u",
+              created_at: "2026-03-04T10:00:00Z",
+              started_at: null,
+              ended_at: "2026-03-04T10:05:00Z",
+              error_message: "boom",
+              failure_class: "model",
+            },
           },
         ],
         total: 14,
@@ -32,7 +36,11 @@ describe("needs-me model", () => {
     }
     const needs = toNeedsMe(api)
     expect(waitingCount(needs)).toBe(14)
-    expect(needs.failed.items[0]).toMatchObject({ id: "t_1", title: "Summarize the brief", timeAt: "2026-03-04T10:05:00Z" })
+    expect(needs.failed.items[0]).toMatchObject({
+      spaceId: "s",
+      spaceName: "QA",
+      item: { id: "t_1", title: "Summarize the brief", timeAt: "2026-03-04T10:05:00Z" },
+    })
   })
 
   it("reads nothing waiting as zero", () => {

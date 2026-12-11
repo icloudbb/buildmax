@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"sort"
 	"strings"
 	"time"
 
@@ -12,14 +11,10 @@ import (
 	"github.com/icloudbb/buildmax/internal/interface/client"
 )
 
-// Home's "Waiting on you" section is Portal's needs-me section across every
-// Space the person belongs to. What counts is the server's one definition
-// (internal/service/needsme); this only gathers and shapes it. See
-// docs/design/ui-experience-program.md, D6.
-
-// needsMeShown bounds each merged group, matching the server's per-Space
-// bound: Home lists what to act on next, and the total says how much more.
-const needsMeShown = 10
+// Home's "Waiting on you" section is the server's needs-me read across every
+// Space the person belongs to (internal/service/needsme), which also merges
+// and bounds the Spaces; this only shapes it for the view. See
+// docs/design/portal-navigation-and-space-context.md.
 
 // requestSummaryLimit keeps a request's one-line summary to a list row.
 const requestSummaryLimit = 140
@@ -76,15 +71,12 @@ type NeedsMeRequestGroup struct {
 	Total int                     `json:"total"`
 }
 
-// NeedsMePayload is the four groups across the person's Spaces. Warnings name
-// the Spaces that could not be read, so a partial answer never passes for a
-// whole one.
+// NeedsMePayload is the four groups across the person's Spaces.
 type NeedsMePayload struct {
 	Issues   NeedsMeIssueGroup   `json:"issues"`
 	Awaiting NeedsMeTaskGroup    `json:"awaiting"`
 	Requests NeedsMeRequestGroup `json:"requests"`
 	Failed   NeedsMeTaskGroup    `json:"failed"`
-	Warnings []string            `json:"warnings"`
 }
 
 // ListNeedsMe gathers what waits on the signed-in person in every Space they
@@ -96,66 +88,41 @@ func (a *App) ListNeedsMe() (*NeedsMePayload, error) {
 	}
 	ctx, cancel := a.requestContext()
 	defer cancel()
-	spaces, problems := c.ListNeedsMe(ctx, token)
+	n, err := c.ListNeedsMe(ctx, token)
+	if err != nil {
+		return nil, err
+	}
 	out := &NeedsMePayload{
-		Issues:   NeedsMeIssueGroup{Items: []NeedsMeIssuePayload{}},
-		Awaiting: NeedsMeTaskGroup{Items: []NeedsMeTaskPayload{}},
-		Requests: NeedsMeRequestGroup{Items: []NeedsMeRequestPayload{}},
-		Failed:   NeedsMeTaskGroup{Items: []NeedsMeTaskPayload{}},
-		Warnings: []string{},
+		Issues:   NeedsMeIssueGroup{Items: []NeedsMeIssuePayload{}, Total: n.AttentionIssues.Total},
+		Awaiting: NeedsMeTaskGroup{Items: []NeedsMeTaskPayload{}, Total: n.AwaitingAnswerTasks.Total},
+		Requests: NeedsMeRequestGroup{Items: []NeedsMeRequestPayload{}, Total: n.WorkflowRequests.Total},
+		Failed:   NeedsMeTaskGroup{Items: []NeedsMeTaskPayload{}, Total: n.FailedTasks.Total},
 	}
-	for _, p := range problems {
-		out.Warnings = append(out.Warnings, p.Error())
+	for _, item := range n.AttentionIssues.Items {
+		out.Issues.Items = append(out.Issues.Items, NeedsMeIssuePayload{
+			Issue:  issueItemPayload(item.SpaceID, item.SpaceName, item.Issue),
+			Reason: item.Reason,
+		})
 	}
-	// Every Space failing is a failure, not an empty answer.
-	if len(spaces) == 0 && len(problems) > 0 {
-		return nil, errors.New(strings.Join(out.Warnings, "; "))
+	for _, task := range n.AwaitingAnswerTasks.Items {
+		out.Awaiting.Items = append(out.Awaiting.Items, needsMeTask(task))
 	}
-	for _, s := range spaces {
-		n := s.NeedsMe
-		for _, item := range n.AttentionIssues.Items {
-			out.Issues.Items = append(out.Issues.Items, NeedsMeIssuePayload{
-				Issue:  issueItemPayload(s.SpaceID, s.SpaceName, item.Issue),
-				Reason: item.Reason,
-			})
-		}
-		out.Issues.Total += n.AttentionIssues.Total
-		for _, task := range n.AwaitingAnswerTasks.Items {
-			out.Awaiting.Items = append(out.Awaiting.Items, needsMeTask(s, task))
-		}
-		out.Awaiting.Total += n.AwaitingAnswerTasks.Total
-		for _, task := range n.FailedTasks.Items {
-			out.Failed.Items = append(out.Failed.Items, needsMeTask(s, task))
-		}
-		out.Failed.Total += n.FailedTasks.Total
-		for _, req := range n.WorkflowRequests.Items {
-			out.Requests.Items = append(out.Requests.Items, NeedsMeRequestPayload{
-				SpaceID:    s.SpaceID,
-				SpaceName:  s.SpaceName,
-				ID:         req.ID,
-				Kind:       req.Kind,
-				NodeID:     req.NodeID,
-				Summary:    requestSummary(req),
-				CreatedAt:  req.CreatedAt.UTC().Format(time.RFC3339),
-				PortalPath: portalPath(s.SpaceID, "workflow-runs", req.WorkflowRunID),
-			})
-		}
-		out.Requests.Total += n.WorkflowRequests.Total
+	for _, task := range n.FailedTasks.Items {
+		out.Failed.Items = append(out.Failed.Items, needsMeTask(task))
 	}
-	// Newest first, except requests: the server lists those oldest first, the
-	// one that has waited longest.
-	sort.SliceStable(out.Issues.Items, func(i, j int) bool {
-		return out.Issues.Items[i].Issue.UpdatedAt > out.Issues.Items[j].Issue.UpdatedAt
-	})
-	sort.SliceStable(out.Awaiting.Items, func(i, j int) bool { return out.Awaiting.Items[i].At > out.Awaiting.Items[j].At })
-	sort.SliceStable(out.Failed.Items, func(i, j int) bool { return out.Failed.Items[i].At > out.Failed.Items[j].At })
-	sort.SliceStable(out.Requests.Items, func(i, j int) bool {
-		return out.Requests.Items[i].CreatedAt < out.Requests.Items[j].CreatedAt
-	})
-	out.Issues.Items = firstN(out.Issues.Items, needsMeShown)
-	out.Awaiting.Items = firstN(out.Awaiting.Items, needsMeShown)
-	out.Failed.Items = firstN(out.Failed.Items, needsMeShown)
-	out.Requests.Items = firstN(out.Requests.Items, needsMeShown)
+	for _, item := range n.WorkflowRequests.Items {
+		req := item.Request
+		out.Requests.Items = append(out.Requests.Items, NeedsMeRequestPayload{
+			SpaceID:    item.SpaceID,
+			SpaceName:  item.SpaceName,
+			ID:         req.ID,
+			Kind:       req.Kind,
+			NodeID:     req.NodeID,
+			Summary:    requestSummary(req),
+			CreatedAt:  req.CreatedAt.UTC().Format(time.RFC3339),
+			PortalPath: portalPath(item.SpaceID, "workflow-runs", req.WorkflowRunID),
+		})
+	}
 	return out, nil
 }
 
@@ -177,18 +144,19 @@ func (a *App) OpenInPortal(path string) error {
 	return nil
 }
 
-func needsMeTask(s client.SpaceNeedsMe, task client.NeedsMeTask) NeedsMeTaskPayload {
+func needsMeTask(item client.NeedsMeTask) NeedsMeTaskPayload {
+	task := item.Task
 	at := task.CreatedAt
 	if task.EndedAt != nil {
 		at = *task.EndedAt
 	}
 	out := NeedsMeTaskPayload{
-		SpaceID:    s.SpaceID,
-		SpaceName:  s.SpaceName,
+		SpaceID:    item.SpaceID,
+		SpaceName:  item.SpaceName,
 		ID:         task.ID,
 		Title:      task.Title,
 		At:         at.UTC().Format(time.RFC3339),
-		PortalPath: portalPath(s.SpaceID, "tasks", task.ID),
+		PortalPath: portalPath(item.SpaceID, "tasks", task.ID),
 	}
 	if task.ErrorMessage != nil {
 		out.Error = *task.ErrorMessage
@@ -204,7 +172,7 @@ func needsMeTask(s client.SpaceNeedsMe, task client.NeedsMeTask) NeedsMeTaskPayl
 // requestSummary is what a request asks, in one line: a human_input step's
 // prompt, or the first question a step's Agent asked. Portal's section reads
 // it the same way.
-func requestSummary(req client.NeedsMeRequest) string {
+func requestSummary(req client.NeedsMeRequestFacts) string {
 	text := strings.TrimSpace(req.Prompt)
 	if text == "" && len(req.Questions) > 0 {
 		text = strings.TrimSpace(req.Questions[0].Question)
@@ -225,11 +193,4 @@ func requestSummary(req client.NeedsMeRequest) string {
 // portalPath is a Portal hash route under a Space, as Portal's router builds it.
 func portalPath(spaceID, collection, id string) string {
 	return "#/spaces/" + url.PathEscape(spaceID) + "/" + collection + "/" + url.PathEscape(id)
-}
-
-func firstN[T any](items []T, n int) []T {
-	if len(items) > n {
-		return items[:n]
-	}
-	return items
 }

@@ -312,7 +312,9 @@ The first complete slice is accepted only when:
    ([D6](ui-experience-program.md#d6-the-landing-page-shows-the-work-that-needs-the-person)):
    whatever page a signed-in person lands on shows the work that needs them.
    The audit found that neither Chat nor Issues did. *Approved 2026-10-12:*
-   Issues hosts that section and is the default destination; see the
+   Issues hosts that section and is the default destination. *Revised
+   2026-12-10:* the landing is a global page across the person's Spaces, and
+   Issues stays the default destination within a Space; see the
    [navigation record](portal-navigation-and-space-context.md#landing-on-the-work-that-needs-you).
 2. Which real Issue results and failure states should seed the specimen and
    operator review? Existing QA data did not complete an Issue-to-result run

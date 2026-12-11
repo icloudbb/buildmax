@@ -2,17 +2,16 @@ package client
 
 import (
 	"context"
-	"fmt"
-	"net/url"
 	"time"
 
 	coreissue "github.com/icloudbb/buildmax/internal/core/issue"
 	coretask "github.com/icloudbb/buildmax/internal/core/task"
 )
 
-// NeedsMe is one Space's answer to GET /api/spaces/{space_id}/needs-me: the
-// four groups internal/service/needsme defines, each up to ten items with the
-// total that matched. Only the fields a reader shows are decoded.
+// NeedsMe is GET /api/needs-me: the four groups internal/service/needsme
+// defines, merged across every Space the caller belongs to, each up to ten
+// items with the total that matched. Every item names its Space. Only the
+// fields a reader shows are decoded.
 type NeedsMe struct {
 	AttentionIssues     NeedsMeIssues   `json:"attention_issues"`
 	FailedTasks         NeedsMeTasks    `json:"failed_tasks"`
@@ -28,8 +27,10 @@ type NeedsMeIssues struct {
 // NeedsMeIssue is an Issue the caller owns and why it needs them: run_failed,
 // awaiting_answer, or workflow_request.
 type NeedsMeIssue struct {
-	Issue  coreissue.Issue `json:"issue"`
-	Reason string          `json:"reason"`
+	SpaceID   string          `json:"space_id"`
+	SpaceName string          `json:"space_name"`
+	Issue     coreissue.Issue `json:"issue"`
+	Reason    string          `json:"reason"`
 }
 
 type NeedsMeTasks struct {
@@ -37,9 +38,16 @@ type NeedsMeTasks struct {
 	Total int           `json:"total"`
 }
 
-// NeedsMeTask is a run waiting on the caller, named by its origin when it has
-// one, as every other reader names it.
+// NeedsMeTask is a run waiting on the caller.
 type NeedsMeTask struct {
+	SpaceID   string     `json:"space_id"`
+	SpaceName string     `json:"space_name"`
+	Task      NeedsMeRun `json:"task"`
+}
+
+// NeedsMeRun is the part of a Task a reader shows, named by its origin when
+// it has one, as every other reader names it.
+type NeedsMeRun struct {
 	ID           string           `json:"id"`
 	Title        string           `json:"title"`
 	CreatedAt    time.Time        `json:"created_at"`
@@ -53,9 +61,16 @@ type NeedsMeRequests struct {
 	Total int              `json:"total"`
 }
 
-// NeedsMeRequest is a pending Workflow request: a human_input step's prompt,
-// or the questions a step's Agent asked.
+// NeedsMeRequest is a pending Workflow request in a Space.
 type NeedsMeRequest struct {
+	SpaceID   string              `json:"space_id"`
+	SpaceName string              `json:"space_name"`
+	Request   NeedsMeRequestFacts `json:"request"`
+}
+
+// NeedsMeRequestFacts is the part of a request a reader shows: a human_input
+// step's prompt, or the questions a step's Agent asked.
+type NeedsMeRequestFacts struct {
 	ID            string                 `json:"id"`
 	WorkflowRunID string                 `json:"workflow_run_id"`
 	NodeID        string                 `json:"node_id"`
@@ -70,30 +85,12 @@ type NeedsMeRequestPrompt struct {
 	Question string `json:"question"`
 }
 
-// SpaceNeedsMe is one Space's groups, with the Space they belong to.
-type SpaceNeedsMe struct {
-	SpaceID   string
-	SpaceName string
-	NeedsMe   NeedsMe
-}
-
-// ListNeedsMe asks every Space the caller belongs to what waits on them. As
-// with ListOwnedIssues, a Space that fails is reported and skipped, so one
-// unreadable Space never hides the others' work.
-func (c *Client) ListNeedsMe(ctx context.Context, token string) ([]SpaceNeedsMe, []error) {
-	spaces, err := c.ListSpaces(ctx, token)
-	if err != nil {
-		return nil, []error{fmt.Errorf("list spaces: %w", err)}
+// ListNeedsMe asks the server what waits on the caller in every Space they
+// belong to. The server merges and bounds the Spaces, so this is one read.
+func (c *Client) ListNeedsMe(ctx context.Context, token string) (*NeedsMe, error) {
+	var needs NeedsMe
+	if err := c.getJSON(ctx, token, "/api/needs-me", &needs); err != nil {
+		return nil, err
 	}
-	var out []SpaceNeedsMe
-	var problems []error
-	for _, space := range spaces {
-		var needs NeedsMe
-		if err := c.getJSON(ctx, token, "/api/spaces/"+url.PathEscape(space.ID)+"/needs-me", &needs); err != nil {
-			problems = append(problems, fmt.Errorf("space %s: %w", space.Name, err))
-			continue
-		}
-		out = append(out, SpaceNeedsMe{SpaceID: space.ID, SpaceName: space.Name, NeedsMe: needs})
-	}
-	return out, problems
+	return &needs, nil
 }

@@ -6,7 +6,7 @@ const SPACE = "s_test123"
 
 describe("hash router", () => {
   it.each([
-    ["#/", { name: "issues", spaceId: SPACE }],
+    ["#/", { name: "needsMe" }],
     ["#/login", { name: "login" }],
     [`#/spaces/${SPACE}/chat`, { name: "chat", spaceId: SPACE }],
     [`#/spaces/${SPACE}/chat/c_123`, { name: "chat", spaceId: SPACE, conversationId: "c_123" }],
@@ -70,7 +70,7 @@ describe("hash router", () => {
     ["#/sign-in", { name: "signIn" }],
     ["#/sign-in/WDJB-MJHT", { name: "signIn", code: "WDJB-MJHT" }],
   ] satisfies Array<[string, Route]>)("parses %s", (hash, route) => {
-    expect(parseHash(hash, SPACE)).toEqual(route)
+    expect(parseHash(hash)).toEqual(route)
   })
 
   it.each([
@@ -122,57 +122,58 @@ describe("hash router", () => {
     [{ name: "artifacts", spaceId: SPACE }, `#/spaces/${SPACE}/artifacts`],
     [{ name: "artifact", artifactId: "gsyt7at6cjfr33d73mta" }, "#/artifact/gsyt7at6cjfr33d73mta"],
     [{ name: "marketplace" }, "#/marketplace"],
+    [{ name: "needsMe" }, "#/"],
     [{ name: "signIn" }, "#/sign-in"],
     [{ name: "signIn", code: "WDJB-MJHT" }, "#/sign-in/WDJB-MJHT"],
   ] satisfies Array<[Route, string]>)("builds %s", (route, hash) => {
     expect(buildHash(route)).toBe(hash)
   })
 
-  it("resolves the bare root to the current Space's Issues, the default destination", () => {
-    expect(parseHash("#/", SPACE)).toEqual({ name: "issues", spaceId: SPACE })
-    expect(parseHash("#", SPACE)).toEqual({ name: "issues", spaceId: SPACE })
+  it("resolves the bare root to the work waiting across every Space, the landing page", () => {
+    expect(parseHash("#/")).toEqual({ name: "needsMe" })
+    expect(parseHash("#")).toEqual({ name: "needsMe" })
   })
 
   it("renders not-found for an unrecognized hash, never silently falling through to Chat", () => {
-    expect(parseHash("#/unknown/path", SPACE)).toEqual({ name: "notFound" })
-    expect(parseHash(`#/spaces/${SPACE}/bogus`, SPACE)).toEqual({ name: "notFound" })
+    expect(parseHash("#/unknown/path")).toEqual({ name: "notFound" })
+    expect(parseHash(`#/spaces/${SPACE}/bogus`)).toEqual({ name: "notFound" })
   })
 
   it("renders not-found for a pre-migration flat hash -- the redirect was bounded to the migration, not a compatibility contract", () => {
-    expect(parseHash("#/issues", SPACE)).toEqual({ name: "notFound" })
-    expect(parseHash("#/issue/i_123", SPACE)).toEqual({ name: "notFound" })
-    expect(parseHash("#/agents", SPACE)).toEqual({ name: "notFound" })
-    expect(parseHash("#/explore", SPACE)).toEqual({ name: "notFound" })
-    expect(parseHash("#/space", SPACE)).toEqual({ name: "notFound" })
-    expect(parseHash("#/conversations", SPACE)).toEqual({ name: "notFound" })
-    expect(parseHash("#/home", SPACE)).toEqual({ name: "notFound" })
+    expect(parseHash("#/issues")).toEqual({ name: "notFound" })
+    expect(parseHash("#/issue/i_123")).toEqual({ name: "notFound" })
+    expect(parseHash("#/agents")).toEqual({ name: "notFound" })
+    expect(parseHash("#/explore")).toEqual({ name: "notFound" })
+    expect(parseHash("#/space")).toEqual({ name: "notFound" })
+    expect(parseHash("#/conversations")).toEqual({ name: "notFound" })
+    expect(parseHash("#/home")).toEqual({ name: "notFound" })
   })
 
   it("renders not-found for an incomplete Space-scoped path", () => {
-    expect(parseHash(`#/spaces/${SPACE}/workflow-runs`, SPACE)).toEqual({ name: "notFound" })
-    expect(parseHash(`#/spaces/${SPACE}/tasks`, SPACE)).toEqual({ name: "notFound" })
+    expect(parseHash(`#/spaces/${SPACE}/workflow-runs`)).toEqual({ name: "notFound" })
+    expect(parseHash(`#/spaces/${SPACE}/tasks`)).toEqual({ name: "notFound" })
   })
 
   it("carries the Issue collection's view and filters in the URL, so a copied link reproduces the projection", () => {
     const route: Route = { name: "issues", spaceId: SPACE, view: "board", owner: "me", executor: "agent:a_1" }
     const hash = buildHash(route)
     expect(hash).toBe(`#/spaces/${SPACE}/issues?view=board&owner=me&executor=agent%3Aa_1`)
-    expect(parseHash(hash, SPACE)).toEqual(route)
+    expect(parseHash(hash)).toEqual(route)
   })
 
   it("drops unknown or malformed Issue query values instead of refusing the page", () => {
-    expect(parseHash(`#/spaces/${SPACE}/issues?view=grid&executor=person:u_1&owner=`, SPACE)).toEqual({
+    expect(parseHash(`#/spaces/${SPACE}/issues?view=grid&executor=person:u_1&owner=`)).toEqual({
       name: "issues",
       spaceId: SPACE,
     })
   })
 
   it("ignores a query on a route that has none", () => {
-    expect(parseHash(`#/spaces/${SPACE}/agents?view=board`, SPACE)).toEqual({ name: "agents", spaceId: SPACE })
+    expect(parseHash(`#/spaces/${SPACE}/agents?view=board`)).toEqual({ name: "agents", spaceId: SPACE })
   })
 
   it("builds a stable, self-parsing marker for not-found", () => {
     const hash = buildHash({ name: "notFound" })
-    expect(parseHash(hash, SPACE)).toEqual({ name: "notFound" })
+    expect(parseHash(hash)).toEqual({ name: "notFound" })
   })
 })
