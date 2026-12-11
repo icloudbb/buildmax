@@ -14,6 +14,16 @@ Unreleased entries live one per file under
 touch the same line. `./make changelog` prints what they currently say, and
 release preparation folds them into a dated section here.
 
+## [0.2.0-alpha.27] - 2026-12-11
+
+### Changed
+
+- Portal now opens on **Waiting on you**, a page listing the work waiting on
+  you in every Space you belong to, each item naming its Space, instead of a
+  section at the top of the current Space's Issues. Portal and Desktop read it
+  from the new `GET /api/needs-me`, which replaces
+  `GET /api/spaces/{space_id}/needs-me`.
+
 ## [0.2.0-alpha.26] - 2026-12-05
 
 ### Added
@@ -4193,7 +4203,8 @@ its Portal image exists. This version replaces it.
 - Linux, macOS, and Windows archives with checksums and third-party notices.
 - Multi-architecture Linux container image published to GHCR.
 
-[Unreleased]: https://github.com/icloudbb/buildmax/compare/v0.2.0-alpha.26...HEAD
+[Unreleased]: https://github.com/icloudbb/buildmax/compare/v0.2.0-alpha.27...HEAD
+[0.2.0-alpha.27]: https://github.com/icloudbb/buildmax/compare/v0.2.0-alpha.26...v0.2.0-alpha.27
 [0.2.0-alpha.26]: https://github.com/icloudbb/buildmax/compare/v0.2.0-alpha.25...v0.2.0-alpha.26
 [0.2.0-alpha.25]: https://github.com/icloudbb/buildmax/compare/v0.2.0-alpha.24...v0.2.0-alpha.25
 [0.2.0-alpha.24]: https://github.com/icloudbb/buildmax/compare/v0.2.0-alpha.23...v0.2.0-alpha.24
