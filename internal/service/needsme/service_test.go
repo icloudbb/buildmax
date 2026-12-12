@@ -213,3 +213,41 @@ func entryIDs[T any](group Group[T], id func(T) string) string {
 	}
 	return fmt.Sprint(out)
 }
+
+// The P5 case: an Issue whose latest run failed, and that run itself. The
+// Issue stands for the run, so the five things to resolve read as five.
+func TestNeedsMeListsAnIssueRunOnceAsItsIssue(t *testing.T) {
+	issueID, otherID := "i_blocked", "i_elsewhere"
+	onIssue := func(task coretask.Task, id string) coretask.Task { task.IssueID = &id; return task }
+	reads := &fakeReads{spaces: []fakeSpace{{
+		space:   corespace.Space{ID: "tm_qa", Name: "QA"},
+		members: member("u_alice", corespace.RoleOwner),
+		issues: []coreissue.Attention{
+			{Issue: coreissue.Issue{ID: issueID, UpdatedAt: base}, Reason: coreissue.AttentionRunFailed},
+			{Issue: coreissue.Issue{ID: otherID, UpdatedAt: base}, Reason: coreissue.AttentionWorkflowRequest},
+		},
+		failed: []coretask.Task{
+			onIssue(ended("t_issue_run", 3), issueID),
+			// Its Issue is listed for a Workflow request, not this failure.
+			onIssue(ended("t_other_issue", 2), otherID),
+			ended("t_standalone", 1),
+		},
+		answer: []coretask.Task{onIssue(ended("t_asks", 4), issueID)},
+	}}}
+	svc := &Service{Issues: reads, Tasks: reads, Spaces: reads}
+	got, err := svc.NeedsMe(t.Context(), "u_alice")
+	if err != nil {
+		t.Fatalf("NeedsMe: %v", err)
+	}
+	if ids := entryIDs(got.FailedTasks, taskID); ids != "[QA/t_other_issue QA/t_standalone]" {
+		t.Errorf("failed = %s, want the listed Issue's run left out", ids)
+	}
+	if got.FailedTasks.Total != 2 {
+		t.Errorf("failed total = %d, want 2", got.FailedTasks.Total)
+	}
+	// The Issue is listed for its failure, not a question, so an asking run on
+	// it still shows.
+	if ids := entryIDs(got.AwaitingAnswerTasks, taskID); ids != "[QA/t_asks]" {
+		t.Errorf("awaiting answer = %s", ids)
+	}
+}

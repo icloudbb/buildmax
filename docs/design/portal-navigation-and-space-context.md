@@ -210,7 +210,11 @@ A Task a Workflow step dispatched is left out of both run groups. Its retry and
 its questions belong to its Workflow run — Portal refuses to continue or retry a
 step's Task on its own — so a step that asks appears once, as the pending
 Workflow request it opened, and a step that fails surfaces through its Workflow
-run and the Issue it serves.
+run and the Issue it serves. The same holds for a run started on an Issue: when
+the Issue is listed because that run failed or asks a question, the Issue
+stands for it and the run is left out of its run group, so one failure is one
+item. *Revised 2026-12-12*, after the confirmation re-audit found the landing
+counting such a failure twice.
 
 Each item links to its resolution: an Issue to its page, a run to its Task page
 (answer by continuing, or read the failure and its fix), and a Workflow request

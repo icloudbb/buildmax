@@ -48,12 +48,14 @@ export function Layout({
   // title alone. Space-scoped pages get the Space name; global pages (Account,
   // Admin, Marketplace, Help) don't, since the selected Space has no bearing
   // on them.
+  // Administration's Space pages carry the administered Space's id, not the
+  // selected one, and stay deployment pages.
+  const spaceScoped = route.name !== "admin" && "spaceId" in route
   useEffect(() => {
-    const spaceScoped = "spaceId" in route
     document.title = [pageTitle, spaceScoped ? currentSpace?.name : null, "BuildMax"]
       .filter(Boolean)
       .join(" · ")
-  }, [pageTitle, route, currentSpace])
+  }, [pageTitle, spaceScoped, currentSpace])
 
   return (
     <div className="shell">
@@ -69,8 +71,17 @@ export function Layout({
           <MenuIcon className="shell__menu-icon" />
         </button>
         {/* Scope only: the page's own H1 names the page, so the header does
-            not repeat it (docs/design/portal-frontend-page-system.md). */}
-        <span className="shell__compact-space">{route.name === "admin" ? t("shell.deployment") : currentSpace?.name ?? unresolvedSpaceLabel(spacesState, t)}</span>
+            not repeat it (docs/design/portal-frontend-page-system.md). A page
+            outside any Space does not name the selected one. */}
+        <span className="shell__compact-space">
+          {route.name === "admin"
+            ? t("shell.deployment")
+            : spaceScoped
+              ? (currentSpace?.name ?? unresolvedSpaceLabel(spacesState, t))
+              : route.name === "needsMe"
+                ? t("shell.allSpaces")
+                : "BuildMax"}
+        </span>
       </header>
       <Drawer
         id="nav-drawer"

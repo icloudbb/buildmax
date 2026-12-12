@@ -1,21 +1,35 @@
 /* Space-wide schedules overview: one row per schedule across every agent. */
 
+/* A rule between rows, so a wrapped row's actions do not run into the next
+   schedule's name on a phone. */
 .schedules-page__item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.5rem 1rem;
   flex-wrap: wrap;
+  margin-bottom: 0;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--color-border);
 }
 
+.schedules-page__item:last-child {
+  border-bottom: none;
+}
+
+/* The text takes the room left by the status and actions and wraps inside it,
+   so a long description does not push them under it on a wide screen; on a
+   phone, where the text needs the full width, they wrap below. */
 .schedules-page__main {
   display: flex;
+  flex: 1 1 0;
   flex-direction: column;
   gap: 0.2rem;
-  min-width: 0;
+  min-width: min(100%, 18rem);
 }
 
 .schedules-page__side {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 0.6rem;
@@ -33,6 +47,13 @@
 
 .schedules-page__agent-link:hover {
   text-decoration: underline;
+}
+
+.schedules-page__warning {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.8rem;
+  color: var(--color-warning);
 }
 
 .schedules-page__failures {

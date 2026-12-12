@@ -1,5 +1,5 @@
 import { Button, useLocale } from '@buildmax/gui';
-import { folderBaseName, formatSessionMeta } from '../lib/format';
+import { formatSessionMeta } from '../lib/format';
 import { useT } from '../i18n';
 import { NeedsMeSection } from './NeedsMeSection';
 
@@ -47,7 +47,7 @@ export function HomeDashboard({
                   >
                     <span className="page-home__item-title">{s.pinned ? '★ ' : ''}{s.title?.trim() || t('chat.untitled')}</span>
                     <span className="page-home__item-meta">
-                      {project?.name || folderBaseName(s.workspace) || t('home.unknownProject')} · {formatSessionMeta(s.created_at, t, locale)}
+                      {project.name} · {formatSessionMeta(s.created_at, t, locale)}
                     </span>
                   </button>
                 );

@@ -1006,8 +1006,9 @@ a Space Assistant, or started on an Issue they own — whose latest run failed o
 ended on questions; and pending Workflow requests in the Spaces where the
 caller may run Workflows. The server merges each group across Spaces in its own
 order and keeps up to ten items and the total; every item names its Space and
-opens in it. Nothing is stored to dismiss an item, and a Workflow step's Task is
-left to its Workflow run. Signed in to a server, Desktop's Home opens with the
+opens in it. Nothing is stored to dismiss an item, a Workflow step's Task is
+left to its Workflow run, and a run started on an Issue listed for the same
+failure or question is left to that Issue. Signed in to a server, Desktop's Home opens with the
 same answer through the `ListNeedsMe` binding. An Issue opens in Desktop's
 Issues view; a run or a Workflow request opens in Portal, on the signed-in
 server, where it is resolved. A
@@ -1033,7 +1034,8 @@ line icons where it showed emoji and text glyphs.
 Portal's shell states scope once: sidebar destinations are links to their
 routes, the current one marked `aria-current="page"`; the breadcrumb lists only
 a page's parents, the page names itself once in its H1, detail pages carry no
-second "Back to" link, and the narrow header shows only the Space. Portal
+second "Back to" link, and the narrow header shows only the scope: the Space,
+or on a page outside every Space, Deployment or All your Spaces. Portal
 learns whether to show Administration from the `system_roles` its session
 routes return, and a signed-out session check answers 204, so an ordinary page
 load, signed in or out, logs no expected 401 or 403. Portal and Desktop start

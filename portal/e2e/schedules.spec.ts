@@ -86,7 +86,7 @@ test("a failed triggered-task load can be retried in its schedule card", async (
 
   recover = true
   await card.getByRole("button", { name: "Retry triggered tasks" }).click()
-  await expect(card.getByText("This schedule has not fired yet.")).toBeVisible()
+  await expect(card.getByText("This schedule has not run yet.")).toBeVisible()
   await expect(card.getByRole("alert")).toHaveCount(0)
 })
 

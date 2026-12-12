@@ -39,7 +39,7 @@ function dropBeforeKey(e, tabs, index) {
 // The saved workspace layout keeps a tab's default title in English, so a
 // language switch never leaves stale text in it. A default is translated here,
 // where the tab is drawn; a title the person or a session gave is shown as is.
-function tabTitle(tab, t) {
+export function tabTitle(tab, t) {
   if (tab.kind === 'chat' && tab.title === 'Chat') return t('chat.untitled');
   if (tab.kind === 'chat' && tab.title === 'New Chat') return t('chat.newChat');
   if (tab.kind === 'browser' && tab.title === 'Browser') return t('shell.browser');
@@ -136,8 +136,10 @@ export function TabBar({
           } : undefined}
           onContextMenu={(e) => {
             e.preventDefault();
-            // The context-menu key reports no pointer position; open under the tab.
-            const fromKey = e.clientX === 0 && e.clientY === 0;
+            // From the context-menu key, open under the tab: Chromium reports
+            // that as a pointer event with no pointer type, at the tab's middle,
+            // and WebKit as a mouse event at 0,0.
+            const fromKey = e.nativeEvent.pointerType === '' || (e.clientX === 0 && e.clientY === 0);
             const rect = e.currentTarget.getBoundingClientRect();
             setMenu({ key: tab.key, x: fromKey ? rect.left : e.clientX, y: fromKey ? rect.bottom : e.clientY });
           }}

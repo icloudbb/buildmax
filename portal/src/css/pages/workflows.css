@@ -111,8 +111,12 @@
   justify-content: flex-start;
 }
 
+/* One column the page's width: an implicit column takes its widest panel's
+   content, so a wide graph pushed every panel past a phone's screen instead of
+   scrolling in its own frame. */
 .workflow-run-page__grid {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
 }
 

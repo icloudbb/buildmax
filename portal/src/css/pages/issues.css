@@ -315,6 +315,15 @@
 /* --- Issue Detail tabs: Overview / Discussion / Results / Runs ---
    Same shape as .agent-detail__tab* -- kept as separate rules, scoped to this
    page, rather than sharing agent-detail's classes across pages. */
+.issue-detail-page__link {
+  color: var(--color-link);
+  text-decoration: none;
+}
+
+.issue-detail-page__link:hover {
+  text-decoration: underline;
+}
+
 .issue-detail-page__tabs {
   display: flex;
   gap: 0.25rem;

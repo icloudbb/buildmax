@@ -361,7 +361,9 @@ operating system (`open` on macOS, `start` on Windows, `xdg-open` or the target
 itself on Linux) and does not wait for it, so a pinned website opens in the
 default browser, not in a tab. The Launchpad button opens a menu of the entries
 and the add actions; adding a website by address and removing entries need a
-form, so each opens a dialog.
+form, so each opens a dialog. The website dialog accepts an http(s) address with
+a dotted host, `localhost`, or an IP literal, adding `https://` when no scheme is
+given, and refuses anything else before it reaches the operating system.
 
 Interface text comes from `desktop/frontend/src/i18n/`, one file per area with
 English and Simplified Chinese together, through the same `@buildmax/gui`

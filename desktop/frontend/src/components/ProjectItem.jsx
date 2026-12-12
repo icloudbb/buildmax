@@ -120,7 +120,7 @@ export function ProjectItem({ project, sessions, isActive, selectedSessionId, on
           >
             <MenuItem onSelect={startRename}>{t('shell.rename')}</MenuItem>
             <MenuItem tone="danger" onSelect={handleClearSessions}>{t('home.project.clearSessions')}</MenuItem>
-            <MenuItem tone="danger" onSelect={handleDelete}>{t('shell.remove')}</MenuItem>
+            <MenuItem tone="danger" onSelect={handleDelete}>{t('home.deleteProject.title')}</MenuItem>
           </Menu>
           <button
             type="button"

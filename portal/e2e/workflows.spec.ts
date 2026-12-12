@@ -357,8 +357,9 @@ test("a run waits on an input step, and the answer in the run view lets it finis
     description: "Created by the Portal browser tests.",
     instructions: "Reply with exactly: deployment smoke ok",
   })
+  const workflowName = tagged("Workflow input step probe")
   const workflow = await postJSON<{ id: string }>(page, `${current.space}/workflows`, current, {
-    name: tagged("Workflow input probe"),
+    name: workflowName,
     definition: JSON.stringify({
       schema_version: 1,
       nodes: [
@@ -389,7 +390,8 @@ test("a run waits on an input step, and the answer in the run view lets it finis
   await page.goto(`/#/spaces/${current.spaceId}/workflows`)
   const waiting = page.getByRole("region", { name: "Waiting for input" })
   await expect(waiting.getByText("Ship the report?")).toBeVisible()
-  await waiting.getByRole("button", { name: /approve/ }).click()
+  // Named by its Workflow, not the step's id.
+  await waiting.getByRole("button", { name: new RegExp(workflowName) }).click()
   await expect(page).toHaveURL(new RegExp(`workflow-runs/${runId}$`))
 
   const request = page.getByRole("region", { name: "Request from step 1" })

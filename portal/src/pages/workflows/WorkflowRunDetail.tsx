@@ -265,11 +265,10 @@ export function WorkflowRunDetail({ token, spaceId, workflowRunId }: WorkflowRun
             <details className="workflow-run-page__diagnostics">
               <summary>{t("workflows.run.details")}</summary>
             <div className="workflow-run-page__meta">
-              <div><CopyableId label={t("workflows.run.id")} id={run.id} /></div>
               {run.workflowRevision ? (
                 <div><strong>{t("workflows.run.version")}</strong> v{run.workflowRevision}</div>
               ) : null}
-              <div><strong>{t("workflows.run.created")}</strong> {formatRelativeTime(run.createdAt, locale)}</div>
+              <div><strong>{t("workflows.run.created")}</strong> {formatTimestamp(run.createdAt, locale)}</div>
               {run.startedAt ? <div><strong>{t("workflows.run.started")}</strong> {formatTimestamp(run.startedAt, locale)}</div> : null}
               {run.endedAt ? <div><strong>{t("workflows.run.ended")}</strong> {formatTimestamp(run.endedAt, locale)}</div> : null}
               {run.deadlineAt ? <div><strong>{t("workflows.run.deadline")}</strong> {formatTimestamp(run.deadlineAt, locale)}</div> : null}
@@ -283,6 +282,8 @@ export function WorkflowRunDetail({ token, spaceId, workflowRunId }: WorkflowRun
                 <strong>{t("workflows.run.mode")}</strong> {isLive ? t("workflows.run.live") : t("workflows.run.final")}
               </div>
               {refreshedLabel ? <div><strong>{t("workflows.run.lastRefreshed")}</strong> {refreshedLabel}</div> : null}
+              {/* Last, as in a Task's run details: the ID is for a report, not for reading. */}
+              <div><CopyableId label={t("workflows.run.id")} id={run.id} /></div>
             </div>
             </details>
           </section>

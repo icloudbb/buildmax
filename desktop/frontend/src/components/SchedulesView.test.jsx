@@ -81,6 +81,17 @@ describe('SchedulesView', () => {
     expect(screen.getByText(/^Next: Jan 2, 05:00 PM/)).toBeTruthy();
   });
 
+  it('returns focus to New Schedule when its dialog is dismissed', async () => {
+    render(<SchedulesView app={baseApp([sampleTask])} />);
+    const opener = await screen.findByRole('button', { name: 'New Schedule' });
+    opener.focus();
+    fireEvent.click(opener);
+    await screen.findByRole('dialog');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'New Schedule' }));
+  });
+
   it('says Paused instead of a next run for a paused task', async () => {
     render(<SchedulesView app={baseApp([{ ...sampleTask, enabled: false }])} />);
     await screen.findByText('Morning');
