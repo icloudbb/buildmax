@@ -805,9 +805,14 @@ export function IssueDetail({ token, spaceId, issueId, userId }: IssueDetailProp
             <p className="page-activity__meta" role="status">
               {t("issues.detail.runStarted")}{" "}
               {startedRun.kind === "agent" ? (
-                <a href={buildHash({ name: "task", spaceId, taskId: startedRun.taskId })}>{t("issues.outcome.openTask")}</a>
+                <a className="issue-detail-page__link" href={buildHash({ name: "task", spaceId, taskId: startedRun.taskId })}>
+                  {t("issues.outcome.openTask")}
+                </a>
               ) : (
-                <a href={buildHash({ name: "workflowRun", spaceId, workflowRunId: startedRun.workflowRunId })}>
+                <a
+                  className="issue-detail-page__link"
+                  href={buildHash({ name: "workflowRun", spaceId, workflowRunId: startedRun.workflowRunId })}
+                >
                   {t("issues.outcome.openRun")}
                 </a>
               )}

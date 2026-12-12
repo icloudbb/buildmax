@@ -27,7 +27,6 @@ interface Seeded {
   spaceName: string
   issueId: string
   issueTitle: string
-  failedTaskId: string
   workflowRunId: string
   askingTaskId: string | null
 }
@@ -131,7 +130,6 @@ async function seed(page: Page, current: Session): Promise<Seeded> {
     spaceName,
     issueId: issue.id,
     issueTitle,
-    failedTaskId: failed.id,
     workflowRunId: started.run.id,
     askingTaskId,
   }
@@ -192,10 +190,8 @@ test("the work waiting on a person in another Space is listed, and each item ope
   const issueLink = attention.getByRole("link", { name: new RegExp(seeded.issueTitle) })
   await expect(issueLink).toContainText(seeded.spaceName)
   await expect(issueLink).toContainText("Its latest run failed")
-  // A run that failed before it started is named by the Issue it serves.
-  const failedLink = failedRuns.getByRole("link").filter(inSeeded)
-  await expect(failedLink).toContainText(seeded.issueTitle)
-  await expect(failedLink).toContainText("This Agent's Secret grant is disabled")
+  // The Issue stands for its failed run, so the failure is listed once.
+  await expect(failedRuns.getByRole("link").filter({ hasText: seeded.issueTitle })).toHaveCount(0)
   const requestLink = requests.getByRole("link", { name: /Approve the needs-me release notes\?/ }).filter(inSeeded)
   await expect(requestLink).toBeVisible()
   const awaitingLink = awaiting.getByRole("link").filter(inSeeded)
@@ -211,9 +207,9 @@ test("the work waiting on a person in another Space is listed, and each item ope
       await page.setViewportSize({ width, height: 900 })
       await page.reload()
       await expect(page.getByRole("heading", { level: 1, name: locale === "en" ? "Waiting on you" : "等待你处理" })).toBeVisible()
-      // The Issue, and its failed run named after it.
-      await expect(main.getByText(seeded.issueTitle)).toHaveCount(2)
-      await expect(main.getByText(seeded.issueTitle).first()).toBeVisible()
+      // The Issue alone: its failed run is not listed beside it.
+      await expect(main.getByText(seeded.issueTitle)).toHaveCount(1)
+      await expect(main.getByText(seeded.issueTitle)).toBeVisible()
       await expectNoHorizontalOverflow(page)
     }
   }
@@ -226,9 +222,6 @@ test("the work waiting on a person in another Space is listed, and each item ope
   const spacePath = `#/spaces/${seeded.space.spaceId}`
   await issueLink.click()
   await expect(page).toHaveURL(new RegExp(`${spacePath}/issues/${seeded.issueId}$`))
-  await page.goto("/")
-  await failedLink.click()
-  await expect(page).toHaveURL(new RegExp(`${spacePath}/tasks/${seeded.failedTaskId}$`))
   await page.goto("/")
   await requestLink.click()
   await expect(page).toHaveURL(new RegExp(`${spacePath}/workflow-runs/${seeded.workflowRunId}$`))

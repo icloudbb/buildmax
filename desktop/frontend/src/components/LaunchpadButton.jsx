@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
   BaseModal, Button, Field, Input, Menu, MenuItem, MenuSection, MenuSeparator, RocketIcon,
 } from '@buildmax/gui';
@@ -108,12 +108,27 @@ export function LaunchpadButton() {
   );
 }
 
+// A website is an http(s) URL with a dotted host, localhost, or an IP literal,
+// and no spaces; a sentence typed into the field is not one.
+function isWebsite(target) {
+  if (/\s/.test(target)) return false;
+  try {
+    const url = new URL(target);
+    const host = url.hostname;
+    const named = host.includes('.') || host === 'localhost' || host.startsWith('[');
+    return (url.protocol === 'http:' || url.protocol === 'https:') && named;
+  } catch {
+    return false;
+  }
+}
+
 function AddWebsiteModal({ onClose, onAdded }) {
   const t = useT();
   const titleId = useId();
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
   const [failed, setFailed] = useState(false);
+  const [invalid, setInvalid] = useState(false);
 
   async function submit(e) {
     e?.preventDefault?.();
@@ -123,6 +138,11 @@ function AddWebsiteModal({ onClose, onAdded }) {
     // A bare host is meant as a website; default it to https so the OS opens it
     // in the browser rather than treating it as a file path.
     if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(target)) target = `https://${target}`;
+    // Refused here rather than handed to the OS, which would open nothing.
+    if (!isWebsite(target)) {
+      setInvalid(true);
+      return;
+    }
     try {
       await app.AddLaunchpadEntry(name.trim(), target, []);
       await onAdded();
@@ -135,11 +155,11 @@ function AddWebsiteModal({ onClose, onAdded }) {
   return (
     <BaseModal open title={t('launchpad.addURLTitle')} titleId={titleId} onClose={onClose}>
       <form className="modal__body" onSubmit={submit}>
-        <Field id="launchpad-url" label={t('launchpad.address')} error={failed ? t('launchpad.addFailed') : undefined}>
+        <Field id="launchpad-url" label={t('launchpad.address')} error={invalid ? t('launchpad.invalidAddress') : failed ? t('launchpad.addFailed') : undefined}>
           <Input
             placeholder="https://…"
             value={address}
-            onChange={(ev) => { setAddress(ev.target.value); setFailed(false); }}
+            onChange={(ev) => { setAddress(ev.target.value); setFailed(false); setInvalid(false); }}
             data-autofocus
           />
         </Field>
@@ -158,21 +178,36 @@ function AddWebsiteModal({ onClose, onAdded }) {
 function RemoveEntriesModal({ entries, onRemove, onClose }) {
   const t = useT();
   const titleId = useId();
+  const listRef = useRef(null);
+  const doneRef = useRef(null);
+  // The row whose Remove had focus: once it is gone, focus moves to the row
+  // now in its place, else the one above, else Done -- never to the page.
+  const removedAt = useRef(null);
+  useEffect(() => {
+    if (removedAt.current === null) return;
+    const buttons = listRef.current?.querySelectorAll('button') ?? [];
+    const next = buttons[Math.min(removedAt.current, buttons.length - 1)] ?? doneRef.current;
+    removedAt.current = null;
+    next?.focus();
+  }, [entries]);
   return (
     <BaseModal open title={t('launchpad.manageTitle')} titleId={titleId} onClose={onClose}>
       <div className="modal__body">
         {entries.length === 0 ? (
           <p className="launchpad-empty">{t('launchpad.empty')}</p>
         ) : (
-          <ul className="launchpad-manage">
-            {entries.map((e) => (
+          <ul className="launchpad-manage" ref={listRef}>
+            {entries.map((e, index) => (
               <li key={e.id} className="launchpad-manage__row">
                 <span className="launchpad-manage__name" title={e.target}>{e.name}</span>
                 <Button
                   size="compact"
                   variant="danger"
                   aria-label={t('launchpad.removeEntry', { name: e.name })}
-                  onClick={() => onRemove(e.id)}
+                  onClick={() => {
+                    removedAt.current = index;
+                    onRemove(e.id);
+                  }}
                 >
                   {t('launchpad.remove')}
                 </Button>
@@ -181,7 +216,7 @@ function RemoveEntriesModal({ entries, onRemove, onClose }) {
           </ul>
         )}
         <div className="modal__actions">
-          <Button onClick={onClose}>{t('launchpad.done')}</Button>
+          <Button ref={doneRef} onClick={onClose}>{t('launchpad.done')}</Button>
         </div>
       </div>
     </BaseModal>

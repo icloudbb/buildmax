@@ -28,6 +28,7 @@ export const workflowsMessages = {
     },
     "workflows.pending.question": "asked a question",
     "workflows.pending.input": "needs input",
+    "workflows.pending.workflow": "A Workflow",
 
     "workflows.list.label": "Workflow list",
     "workflows.list.count": { one: "{count} workflow", other: "{count} workflows" },
@@ -302,6 +303,7 @@ export const workflowsMessages = {
     "workflows.pending.count": "{count} 个请求等待回答",
     "workflows.pending.question": "提出了一个问题",
     "workflows.pending.input": "需要输入",
+    "workflows.pending.workflow": "某个 Workflow",
 
     "workflows.list.label": "Workflow 列表",
     "workflows.list.count": "{count} 个 Workflow",

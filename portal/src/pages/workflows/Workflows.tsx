@@ -64,6 +64,12 @@ export function Workflows({ token, spaceId }: WorkflowsProps) {
 
   const workflowCountLabel = t("workflows.list.count", { count: workflowsData?.length ?? 0 })
 
+  // A request is named by its Workflow, never its step's id. The step's place
+  // is left to the run page: the run may be on an older revision whose steps
+  // the current definition has moved.
+  const workflowName = (request: WorkflowRequest) =>
+    workflowsData?.find((w) => w.id === request.workflowId)?.name ?? t("workflows.pending.workflow")
+
   return (
     <div className="page-activity">
       <PageHeader
@@ -118,7 +124,7 @@ export function Workflows({ token, spaceId }: WorkflowsProps) {
                   className="workflow-page__pending-link"
                   onClick={() => navigate({ name: "workflowRun", spaceId, workflowRunId: request.workflowRunId })}
                 >
-                  <strong>{request.nodeId}</strong>{" "}
+                  <strong>{workflowName(request)}</strong>{" "}
                   <span className="page-activity__meta">
                     {request.kind === "question" ? t("workflows.pending.question") : t("workflows.pending.input")}
                     {request.prompt ? ` · ${request.prompt.split("\n")[0]}` : ""}

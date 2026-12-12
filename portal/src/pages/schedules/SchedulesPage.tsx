@@ -62,6 +62,9 @@ export function SchedulesPage({ token, spaceId }: SchedulesPageProps) {
     () => Object.fromEntries(executors.map((e) => [`${e.kind}:${e.id}`, e.name])),
     [executors]
   )
+  // Workflows a schedule cannot start, kept so a schedule pointing at one still
+  // names it and says why its runs fail rather than showing a bare id.
+  const [unrunnableWorkflows, setUnrunnableWorkflows] = useState<Record<string, { name: string; status: string }>>({})
 
   const fetchSchedules = useCallback(() => {
     if (!token || !spaceId) {
@@ -82,6 +85,13 @@ export function SchedulesPage({ token, spaceId }: SchedulesPageProps) {
           .filter((w) => w.status === "published")
           .map((w) => ({ kind: "workflow", id: w.id, name: w.name, definition: w.definition }))
         setExecutors([...agentOptions, ...workflowOptions])
+        setUnrunnableWorkflows(
+          Object.fromEntries(
+            workflowRes.workflows
+              .filter((w) => w.status !== "published")
+              .map((w) => [w.id, { name: w.name, status: w.status }])
+          )
+        )
       })
       // schedulesData from a prior fetch is left in place, so a failed refresh
       // reads as Stale rather than wiping the list.
@@ -253,7 +263,9 @@ export function SchedulesPage({ token, spaceId }: SchedulesPageProps) {
         {schedulesState.kind === "error" || schedulesState.kind === "forbidden" || schedulesState.kind === "notFound" ? null : (
           <ul className="issues-page__list">
             {(schedulesData ?? []).map((s) => {
-              const executorName = executorNames[`${s.executor_kind}:${s.executor_id}`] ?? s.executor_id
+              const unrunnable = s.executor_kind === "workflow" ? unrunnableWorkflows[s.executor_id] : undefined
+              const executorName =
+                executorNames[`${s.executor_kind}:${s.executor_id}`] ?? unrunnable?.name ?? s.executor_id
               const openExecutor = () =>
                 s.executor_kind === "workflow"
                   ? navigate({ name: "workflow", spaceId, workflowId: s.executor_id })
@@ -274,6 +286,13 @@ export function SchedulesPage({ token, spaceId }: SchedulesPageProps) {
                       <code>{s.cron_expr}</code> {s.timezone}
                       {s.enabled ? t("schedules.next", { when: formatScheduleTime(s.next_fire_at, s.timezone) }) : ""}
                     </span>
+                    {unrunnable ? (
+                      <span className="schedules-page__warning">
+                        {unrunnable.status === "archived"
+                          ? t("schedules.workflowArchived")
+                          : t("schedules.workflowUnpublished")}
+                      </span>
+                    ) : null}
                   </div>
                   <div className="schedules-page__side">
                     <StatusLabel status={s.enabled ? "enabled" : "paused"} />

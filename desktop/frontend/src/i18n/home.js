@@ -8,7 +8,6 @@ export const homeMessages = {
     'home.subtitleFresh': 'Create a project from a folder, then start a chat in it.',
     'home.recentChats': 'Recent chats',
     'home.noRecentChats': 'No recent chats yet.',
-    'home.unknownProject': 'Unknown project',
     'home.recentProjects': 'Recent projects',
     'home.noRecentProjects': 'Create a project once, then it will stay here for quick access.',
     'home.age.now': 'Just now',
@@ -34,7 +33,10 @@ export const homeMessages = {
     'home.session.unpin': 'Unpin',
 
     'home.deleteProject.title': 'Delete project',
-    'home.deleteProject.message': 'This project still has {count} session(s). Delete the project and its sessions? Files in the project folder are not touched.',
+    'home.deleteProject.message': {
+      one: 'This project still has {count} session. Delete the project and its session? Files in the project folder are not touched.',
+      other: 'This project still has {count} sessions. Delete the project and its sessions? Files in the project folder are not touched.',
+    },
     'home.deleteProject.messageUnknown': 'This project still has some session(s). Delete the project and its sessions? Files in the project folder are not touched.',
     'home.clearSessions.title': 'Clear all sessions',
     'home.clearSessions.message': 'Clear all sessions for {name}? This does not delete files in the project folder.',
@@ -48,7 +50,6 @@ export const homeMessages = {
     'home.subtitleFresh': '用一个文件夹创建项目，然后在其中开始对话。',
     'home.recentChats': '最近的对话',
     'home.noRecentChats': '还没有最近的对话。',
-    'home.unknownProject': '未知项目',
     'home.recentProjects': '最近的项目',
     'home.noRecentProjects': '项目创建后会一直显示在这里，方便快速打开。',
     'home.age.now': '刚刚',

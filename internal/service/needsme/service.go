@@ -64,8 +64,9 @@ type Group[T any] struct {
 	Total int
 }
 
-// Result is the four groups. A run that both failed and belongs to an
-// attention Issue appears in both: one names the work, the other the run.
+// Result is the four groups. A run is listed once: when the Issue it was
+// started on is listed for that run's failure or question, the Issue stands for
+// it, as a Workflow run stands for its steps' Tasks.
 type Result struct {
 	// AttentionIssues are open Issues the caller owns whose latest run failed
 	// or awaits an answer, or that have a pending Workflow request; most
@@ -129,14 +130,19 @@ func (s *Service) addSpace(ctx context.Context, out *Result, space corespace.Spa
 	add(&out.AttentionIssues, space, issues, total)
 	if s.Tasks != nil {
 		for _, wait := range []struct {
-			kind  coretask.Wait
-			group *Group[coretask.Task]
-		}{{coretask.WaitFailed, &out.FailedTasks}, {coretask.WaitAnswer, &out.AwaitingAnswerTasks}} {
+			kind   coretask.Wait
+			reason coreissue.AttentionReason
+			group  *Group[coretask.Task]
+		}{
+			{coretask.WaitFailed, coreissue.AttentionRunFailed, &out.FailedTasks},
+			{coretask.WaitAnswer, coreissue.AttentionAwaitingAnswer, &out.AwaitingAnswerTasks},
+		} {
 			tasks, total, err := s.Tasks.ListTasksWaitingOn(ctx, space.ID, userID, wait.kind, GroupLimit)
 			if err != nil {
 				return err
 			}
-			add(wait.group, space, tasks, total)
+			kept := withoutListedIssues(tasks, issues, wait.reason)
+			add(wait.group, space, kept, total-(len(tasks)-len(kept)))
 		}
 	}
 	if s.Requests != nil && corespace.Allows(role, corespace.ActionRunWorkflow) {
@@ -147,6 +153,27 @@ func (s *Service) addSpace(ctx context.Context, out *Result, space corespace.Spa
 		add(&out.WorkflowRequests, space, requests, total)
 	}
 	return nil
+}
+
+// withoutListedIssues drops the Tasks started on an Issue listed for the same
+// reason, so a failed or asking Issue run is not counted twice. Only the
+// Issues within GroupLimit are known here, so past that bound a run can still
+// appear beside its Issue.
+func withoutListedIssues(tasks []coretask.Task, issues []coreissue.Attention, reason coreissue.AttentionReason) []coretask.Task {
+	listed := make(map[string]bool, len(issues))
+	for _, a := range issues {
+		if a.Reason == reason {
+			listed[a.Issue.ID] = true
+		}
+	}
+	kept := tasks[:0:0]
+	for _, task := range tasks {
+		if task.IssueID != nil && listed[*task.IssueID] {
+			continue
+		}
+		kept = append(kept, task)
+	}
+	return kept
 }
 
 func add[T any](group *Group[T], space corespace.Space, items []T, total int) {

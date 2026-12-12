@@ -447,6 +447,9 @@ export function AdminOverview({ token }: { token: string | null }) {
         ) : attention.spaces.length === 0 ? (
           <p className="admin-empty">{t("admin.overview.noAttention")}</p>
         ) : (
+          // Six columns cannot fit a phone: the table scrolls in its own frame
+          // rather than widening the page.
+          <div className="admin-table-scroll">
           <table className="admin-table admin-table--prose">
             <thead>
               <tr>
@@ -491,6 +494,7 @@ export function AdminOverview({ token }: { token: string | null }) {
               ))}
             </tbody>
           </table>
+          </div>
         )}
         {attention && attention.total > attention.spaces.length ? (
           <p className="admin-empty">

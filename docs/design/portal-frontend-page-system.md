@@ -154,7 +154,8 @@ pages show a back/parent breadcrumb, without repeating the current title in
 three stacked places. *Shipped:* the breadcrumb lists a page's parents and
 leaves the page out, so its name appears once, in its H1; Account, Space
 settings, and Administration keep the open section as the last crumb, because
-their H1 names the whole area. The narrow header shows only the Space, a
+their H1 names the whole area. The narrow header shows only the scope -- the
+Space, or on a page outside every Space, Deployment or All your Spaces -- a
 `DetailHeader`'s actions hold no "Back to" link that repeats the breadcrumb,
 and sidebar destinations are real links marked with `aria-current="page"`.
 

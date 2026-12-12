@@ -100,7 +100,7 @@ Project 的中央界面是由 tab 组成的网格。每个 tab 渲染一种类�
 
 浏览器 tab 显示某个 Session 中 Agent 浏览器页面的只读实时视图，由 `desktop/browser/frame` 屏幕流渲染。
 
-状态栏是全局的：在 Home 和 Project 中都包含侧边栏开关（同一个按钮负责隐藏和显示侧边栏）、Launchpad 和主题切换，打开 Project 时还会增加新建终端和网格/tab 切换控件。Launchpad 是一组快速启动条目（应用、可执行文件、文档或 URL，可带参数），由 `internal/infra/locallaunchpadstore` 保存在 `<BUILDMAX_HOME>/launchpad.json` 中。条目是全局的，而不是按 Project 划分。`LaunchEntry` 把目标交给操作系统（macOS 上用 `open`，Windows 上用 `start`，Linux 上用 `xdg-open` 或直接执行目标），且不等待其结束，因此固定的网站在默认浏览器中打开，而不是在 tab 中。Launchpad 按钮打开一个列出条目和添加操作的菜单；按网址添加网站和移除条目需要表单，因此各自打开一个对话框。
+状态栏是全局的：在 Home 和 Project 中都包含侧边栏开关（同一个按钮负责隐藏和显示侧边栏）、Launchpad 和主题切换，打开 Project 时还会增加新建终端和网格/tab 切换控件。Launchpad 是一组快速启动条目（应用、可执行文件、文档或 URL，可带参数），由 `internal/infra/locallaunchpadstore` 保存在 `<BUILDMAX_HOME>/launchpad.json` 中。条目是全局的，而不是按 Project 划分。`LaunchEntry` 把目标交给操作系统（macOS 上用 `open`，Windows 上用 `start`，Linux 上用 `xdg-open` 或直接执行目标），且不等待其结束，因此固定的网站在默认浏览器中打开，而不是在 tab 中。Launchpad 按钮打开一个列出条目和添加操作的菜单；按网址添加网站和移除条目需要表单，因此各自打开一个对话框。网站对话框接受主机名带点、`localhost` 或 IP 字面量的 http(s) 地址，未写协议时补上 `https://`，其他输入在交给操作系统之前就被拒绝。
 
 界面文案来自 `desktop/frontend/src/i18n/`：每个区域一个文件，英文与简体中文放在一起，
 使用与 Portal 相同的 `@buildmax/gui` `LocaleProvider` 与翻译函数。`main.jsx` 用该

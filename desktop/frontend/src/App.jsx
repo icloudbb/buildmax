@@ -5,7 +5,7 @@ import { CreateProjectModal, ConfirmModal } from './components/Modals';
 import { Sidebar } from './components/Sidebar';
 import { TerminalHost } from './components/TerminalHost';
 import { ChatSession } from './components/ChatSession';
-import { TabBar } from './components/TabBar';
+import { TabBar, tabTitle } from './components/TabBar';
 import { FileView } from './components/FileView';
 import { DiffView } from './components/DiffView';
 import BrowserView from './components/BrowserView';
@@ -204,14 +204,18 @@ export default function App() {
     return map;
   }, [projects]);
 
+  // Only chats a project hosts: one opens in its project's workspace, and a
+  // scheduled run's chat has no project. It opens from Schedules' Recent runs,
+  // and is left out here as the sidebar leaves it out.
   const recentSessions = useMemo(() => {
-    return [...sessions]
+    return sessions
+      .filter((s) => s.project_id && projectById.has(s.project_id))
       .sort((a, b) => {
         if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
         return compareRecent(a.created_at, b.created_at);
       })
       .slice(0, 6);
-  }, [sessions]);
+  }, [sessions, projectById]);
 
   const recentProjects = useMemo(() => {
     return [...projects]
@@ -1405,7 +1409,7 @@ export default function App() {
                     : currentProject
                     ? `${currentProject.name}${totalPanes > 1
                       ? ` · ${t('shell.panes', { count: totalPanes })}`
-                      : (focusedActiveTab?.title ? ` · ${focusedActiveTab.title}` : '')}`
+                      : (focusedActiveTab?.title ? ` · ${tabTitle(focusedActiveTab, t)}` : '')}`
                     : t('shell.nav.home')}
               </span>
               {currentProject && view === 'workbench' && (

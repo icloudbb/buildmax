@@ -46,3 +46,11 @@ test('the schedule dialog words its errors, keeps its footer in view, and clears
   await form.getByRole('button', { name: 'Cancel' }).click()
   await expect(form).toBeHidden()
 })
+
+test('dismissing the schedule dialog returns focus to New Schedule', async ({ page }) => {
+  const form = page.getByRole('dialog', { name: 'New schedule' })
+  await expect(form).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(form).toBeHidden()
+  await expect(page.locator('.page-schedules').getByRole('button', { name: 'New Schedule' })).toBeFocused()
+})

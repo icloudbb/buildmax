@@ -221,6 +221,11 @@
   border-bottom: none;
 }
 
+.admin-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
 .admin-table__muted {
   color: var(--color-text-muted);
 }

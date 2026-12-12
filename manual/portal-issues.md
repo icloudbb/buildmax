@@ -61,7 +61,9 @@ each item names the space it waits in:
 
 A run counts as yours when you started it, asked for it through a Space
 Assistant, or own the issue it was started on. A workflow step's run is not
-listed on its own: its question or failure belongs to its workflow run. Each
+listed on its own: its question or failure belongs to its workflow run. Nor is
+a run started on an issue that is already listed for that failure or question:
+the issue stands for it. Each
 group shows up to ten items and how many there are in all.
 
 Nothing here needs dismissing. An item leaves the list when the work moves on:
