@@ -198,17 +198,18 @@
   color: var(--color-danger);
 }
 
+/* A row spans the thread so a bubble's percentage cap is measured against the
+   thread. Sized to its content instead, the row made that cap a fraction of
+   the bubble's own width, and a one-line bubble always clipped its end. */
 .bm-chat-thread__row {
   display: flex;
   flex-direction: row;
   align-items: flex-start;
   gap: 0.5rem;
-  align-self: flex-start;
-  max-width: 100%;
 }
 
 .bm-chat-thread__row--user {
-  align-self: flex-end;
+  justify-content: flex-end;
 }
 
 .bm-chat-thread__row--user .bm-chat-thread__icon {

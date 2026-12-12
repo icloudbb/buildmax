@@ -108,7 +108,8 @@ Launchpad 可打开用户固定的应用与网站。可调整大小的 pane 分�
 新建项目的名称输入框会提示留空时使用文件夹名称。
 
 登录服务器后，Desktop 还会显示 **Issues** 入口：跨 Space 列出本人负责的未完成 Issue，显示单个
-Issue 的描述、子 Issue 和最近讨论，支持带版本号的状态变更，以及以本人身份发表评论。**Start chat**
+Issue 的描述、子 Issue 和最近讨论，支持带版本号的状态变更，以及以本人身份发表评论。Agent 对失败运行
+的报告会引向 Portal 中解释该运行的页面，服务器的错误原文折叠在其下。**Start chat**
 在所选 Project 中新开聊天，把 Issue 作为可编辑的输入框草稿；在本人发送之前不会发出任何内容，也没有
 会话记录这个 Issue。本地模式下不显示 Issues 入口。它与 CLI 的 `buildmax issue` 命令构成本地 Issue
 桥接的全部：没有持久的 Issue↔Session 关联、工作区映射、离线队列或本地结果记录，见

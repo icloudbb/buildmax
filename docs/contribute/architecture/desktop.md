@@ -402,7 +402,11 @@ the stored login. `ListMyIssues` returns the spaces it could not read as
 warnings rather than dropping them. `SetIssueStatus` sends only the version and
 status it was given and reports a 409 as `conflict`, which the view answers by
 reloading. `CommentOnIssue` posts without `author_kind`, so the comment is the
-person's, not a `local_agent` report.
+person's, not a `local_agent` report. `GetIssueDetail` reads the run behind
+each Agent comment (`GET /api/spaces/{id}/task-runs/{run}`) and marks the
+comment `run_failed` with a Portal route to the run's Task when that run
+failed; the view then leads with Portal instead of the server's error. A run
+that cannot be read leaves its comment as written.
 
 In server mode Home opens with "Waiting on you" (`components/NeedsMeSection.jsx`).
 `ListNeedsMe` in `internal/interface/desktop/needs_me.go` reads

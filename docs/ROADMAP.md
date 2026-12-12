@@ -202,8 +202,8 @@ database password rotation, and disk and bucket monitoring, accepted the
 remaining partial rows as limits, and signed the decision on 2026-10-04; the
 redacted evidence bundle is published on the release.
 
-**Next:** requalify a later candidate once the R6 re-audit's remaining Major
-finding is fixed or accepted, then cut the Beta from it. The gate qualifies the immutable artifacts proposed for
+**Next:** requalify a later candidate, now that every finding of the R6
+re-audit is fixed, then cut the Beta from it. The gate qualifies the immutable artifacts proposed for
 release, and v0.2.0-alpha.23 through v0.2.0-alpha.25 shipped Portal, Desktop,
 sign-in, and security updates without qualification. On 2026-12-03 the project
 owner chose this over cutting the Beta from the qualified v0.2.0-alpha.22
@@ -377,19 +377,17 @@ Artifacts findability, and Desktop's narrow windows, first launch, diff and
 terminal tabs, schedule form, and a Home across Spaces that shows what waits on
 the person followed by 2026-12-03. The CLI/TUI is out of scope.
 
-**Next:** finish the
-[Desktop](contribute/exploratory-runs/2026-12-03-desktop-ui-reaudit.md)
-re-audit of 2026-12-03; the Portal half has no open finding. The re-audit ran
-after the last rework tasks shipped. It
-resolved seven of the eight baseline Majors. The eighth, Desktop's Start chat
+**Next:** confirm the Done-when conditions below against a candidate that
+carries the rework. Every finding of the 2026-12-03 re-audit, which ran after
+the last rework tasks shipped, is fixed. It resolved seven of the eight
+baseline Majors. The eighth, Desktop's Start chat
 opening no chat the first time after the app starts (D3), was fixed on
 2026-12-05. The one new Major, a member of several Spaces landing in Portal
 where nothing waits while their work waits in another Space (N1), was decided
 on 2026-12-10: Portal now lands on the work waiting on the person across every
 Space they belong to, read once from the account-scoped `GET /api/needs-me`
 that Desktop's Home shares. Portal's Minor and Cosmetic findings (N2–N9) were
-fixed on 2026-12-11. What remains is Desktop's: its new Minor and two Cosmetic
-findings, and D7.
+fixed on 2026-12-11, and Desktop's (D7 and N1–N3) on 2026-12-12.
 
 **Done when:** every Blocker and Major audit finding is resolved or accepted
 with a reason and a re-audit finds none new, the token, contrast, and

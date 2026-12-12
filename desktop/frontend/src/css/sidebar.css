@@ -302,6 +302,12 @@
   display: flex;
 }
 
+/* The current row's tint is darker than the sidebar, so its meta steps up a
+   shade to keep AA contrast. */
+.sidebar__row-main[aria-current="true"] .sidebar__row-meta {
+  color: var(--color-text-muted);
+}
+
 .sidebar__row:hover .sidebar__row-meta,
 .sidebar__row:focus-within .sidebar__row-meta {
   display: none;

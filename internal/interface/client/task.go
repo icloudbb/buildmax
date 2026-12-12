@@ -133,6 +133,24 @@ func (c *Client) GetTask(ctx context.Context, token, spaceID, taskID string) (Ta
 	return out, nil
 }
 
+// TaskRun is one run of a task as a local caller reads it: whether it ended,
+// and how.
+type TaskRun struct {
+	ID     string `json:"task_run_id"`
+	TaskID string `json:"task_id"`
+	Status string `json:"status"`
+}
+
+// GetTaskRun reads one run of a task in the space.
+func (c *Client) GetTaskRun(ctx context.Context, token, spaceID, runID string) (TaskRun, error) {
+	var out TaskRun
+	path := "/api/spaces/" + url.PathEscape(spaceID) + "/task-runs/" + url.PathEscape(runID)
+	if err := c.getJSON(ctx, token, path, &out); err != nil {
+		return TaskRun{}, err
+	}
+	return out, nil
+}
+
 // FindTask resolves a task id to the space that holds it, fanning out across the
 // caller's spaces when spaceID is empty — the same reason FindAgent does.
 func (c *Client) FindTask(ctx context.Context, token, spaceID, taskID string) (Task, error) {

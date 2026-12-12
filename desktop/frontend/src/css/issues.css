@@ -138,6 +138,23 @@
   overflow-wrap: anywhere;
 }
 
+/* A failed run's report leads with what to do; the raw error stays folded. */
+.page-issues__run-failed {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+}
+
+.page-issues__run-failed p {
+  margin: 0;
+}
+
+.page-issues__run-failed summary {
+  cursor: pointer;
+  color: var(--color-text-muted);
+}
+
 /* Comments render Markdown; a writer's single line breaks stay visible. */
 .page-issues__comment-body p {
   white-space: pre-wrap;

@@ -251,7 +251,8 @@ Server, and nothing fires while the app is closed.
 Signed in to a server, Desktop also shows an **Issues** destination: the open
 Space Issues the person owns across spaces, one Issue's description, sub-issues,
 and recent discussion, a versioned status change, and a comment posted as the
-person. **Start chat** opens a new chat in a chosen project with the Issue as an
+person. An Agent's report of a failed run leads to the run in Portal, which
+explains it, with the server's error folded under it. **Start chat** opens a new chat in a chosen project with the Issue as an
 editable composer draft; nothing is sent until the person sends it and no
 session records the Issue. Local mode shows no Issues destination. This and the
 CLI's `buildmax issue` commands are the whole local Issue bridge: there is no

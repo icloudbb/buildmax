@@ -57,7 +57,20 @@ func (f *fakeIssueServer) handler(t *testing.T) http.Handler {
 			_, _ = w.Write([]byte(`{"comments":[
 				{"author_kind":"user","author_id":"u_1","body":"mine","created_at":"2026-09-02T00:00:00Z"},
 				{"author_kind":"user","author_id":"u_2","body":"theirs","created_at":"2026-09-03T00:00:00Z"},
-				{"author_kind":"local_agent","author_id":"u_1","body":"agent report","created_at":"2026-09-04T00:00:00Z"}],"total":3}`))
+				{"author_kind":"local_agent","author_id":"u_1","body":"agent report","created_at":"2026-09-04T00:00:00Z"},
+				{"author_kind":"agent","author_id":"a_1","body":"Run failed.\n\nsecret grant unavailable","source_task_id":"t_1","source_task_run_id":"tr_failed","created_at":"2026-09-05T00:00:00Z"},
+				{"author_kind":"agent","author_id":"a_1","body":"Done.","source_task_id":"t_2","source_task_run_id":"tr_ok","created_at":"2026-09-06T00:00:00Z"},
+				{"author_kind":"agent","author_id":"a_1","body":"Run failed.\n\nunreadable","source_task_id":"t_3","source_task_run_id":"tr_gone","created_at":"2026-09-07T00:00:00Z"}],"total":6}`))
+		case strings.Contains(path, "/task-runs/") && r.Method == http.MethodGet:
+			switch run := path[strings.LastIndex(path, "/")+1:]; run {
+			case "tr_failed":
+				_, _ = w.Write([]byte(`{"task_run_id":"tr_failed","task_id":"t_1","status":"FAILED"}`))
+			case "tr_ok":
+				_, _ = w.Write([]byte(`{"task_run_id":"tr_ok","task_id":"t_2","status":"SUCCEEDED"}`))
+			default:
+				w.WriteHeader(http.StatusNotFound)
+				_, _ = w.Write([]byte(`{"error":"not found"}`))
+			}
 		case strings.HasSuffix(path, "/comments") && r.Method == http.MethodPost:
 			var body map[string]any
 			_ = json.NewDecoder(r.Body).Decode(&body)
@@ -150,8 +163,30 @@ func TestGetIssueDetailMarksThePersonsOwnComments(t *testing.T) {
 	for _, c := range detail.Comments {
 		mine = append(mine, c.Mine)
 	}
-	if len(mine) != 3 || !mine[0] || mine[1] || mine[2] {
+	if len(mine) != 6 || !mine[0] || mine[1] || mine[2] || mine[3] || mine[4] || mine[5] {
 		t.Fatalf("mine = %v, want only the person's own user comment", mine)
+	}
+}
+
+// An Agent's report of a failed run is marked by the run's status, not its
+// text, and leads to the run's Task in Portal. A run that cannot be read
+// leaves its comment as written rather than failing the thread.
+func TestGetIssueDetailMarksReportsOfFailedRuns(t *testing.T) {
+	startIssueServer(t)
+
+	detail, err := NewApp().GetIssueDetail("s_b", "Beta", "i_new")
+	if err != nil {
+		t.Fatalf("GetIssueDetail: %v", err)
+	}
+	failed := map[string]string{}
+	for _, c := range detail.Comments {
+		if c.RunFailed {
+			failed[c.Body] = c.PortalPath
+		}
+	}
+	want := map[string]string{"Run failed.\n\nsecret grant unavailable": "#/spaces/s_b/tasks/t_1"}
+	if len(failed) != 1 || failed["Run failed.\n\nsecret grant unavailable"] != want["Run failed.\n\nsecret grant unavailable"] {
+		t.Fatalf("failed-run comments = %v, want %v", failed, want)
 	}
 }
 

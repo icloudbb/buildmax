@@ -36,6 +36,7 @@ export function IssuesView({ app, projects, currentProject, onStartChat, initial
   const [comment, setComment] = useState('');
   const [commentBusy, setCommentBusy] = useState(false);
   const [commentError, setCommentError] = useState(null);
+  const [openError, setOpenError] = useState(null);
   const [projectId, setProjectId] = useState(currentProject?.id ?? projects[0]?.id ?? '');
   // Bumped to re-read the selected Issue after a change.
   const [detailSeq, setDetailSeq] = useState(0);
@@ -95,6 +96,11 @@ export function IssuesView({ app, projects, currentProject, onStartChat, initial
     } finally {
       setStatusBusy(false);
     }
+  }
+
+  function openInPortal(path) {
+    setOpenError(null);
+    Promise.resolve(app.OpenInPortal(path)).catch((err) => setOpenError(errorText(err)));
   }
 
   async function postComment(e) {
@@ -270,10 +276,26 @@ export function IssuesView({ app, projects, currentProject, onStartChat, initial
                 {detail.comments.map((c, i) => (
                   <li key={`${c.created_at}-${i}`} className="page-issues__comment">
                     <span className="page-issues__row-meta">{commentAuthorLabel(c, t)} · {formatWhen(c.created_at, locale)}</span>
-                    <div className="page-issues__comment-body"><MarkdownMessage content={c.body} /></div>
+                    {c.run_failed ? (
+                      // The body is the server's error. Portal's Task page says
+                      // what it means and how to fix it, as Home does for the same run.
+                      <div className="page-issues__run-failed">
+                        <p>{t('issues.runFailed')}</p>
+                        <div>
+                          <Button size="compact" onClick={() => openInPortal(c.portal_path)}>{t('issues.openRun')}</Button>
+                        </div>
+                        <details>
+                          <summary>{t('issues.runError')}</summary>
+                          <div className="page-issues__comment-body"><MarkdownMessage content={c.body} /></div>
+                        </details>
+                      </div>
+                    ) : (
+                      <div className="page-issues__comment-body"><MarkdownMessage content={c.body} /></div>
+                    )}
                   </li>
                 ))}
               </ul>
+              {openError && <p className="page-schedules__form-error" role="alert">{t('issues.openFailed', { error: openError })}</p>}
               <form className="page-schedules__form" onSubmit={postComment}>
                 <label className="page-schedules__field">
                   <span>{t('issues.addComment')}</span>

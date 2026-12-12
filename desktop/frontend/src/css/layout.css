@@ -293,11 +293,14 @@
   outline-offset: 2px;
 }
 
+/* Cut at the start, as a schedule card does, so the folder's name stays. */
 .folder-picker__path {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  direction: rtl;
+  text-align: left;
   color: var(--color-text);
   font-weight: 500;
 }

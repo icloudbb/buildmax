@@ -129,7 +129,7 @@ Issue，显示单个 Issue 的描述、子 Issue 和最近讨论，可以改变�
 绑定位于 `internal/interface/desktop/issues.go`，使用已保存的登录，调用 CLI 的 `buildmax issue` 命令所用的
 同一组 `internal/interface/client` 路由。`ListMyIssues` 把读取失败的 Space 作为警告返回，而不是丢弃。
 `SetIssueStatus` 只发送给定的版本号和状态，并把 409 报告为 `conflict`，视图据此重新加载。
-`CommentOnIssue` 发送时不带 `author_kind`，因此评论属于本人，而不是一条 `local_agent` 汇报。
+`CommentOnIssue` 发送时不带 `author_kind`，因此评论属于本人，而不是一条 `local_agent` 汇报。`GetIssueDetail` 会读取每条 Agent 评论背后的运行（`GET /api/spaces/{id}/task-runs/{run}`），当该运行失败时把评论标记为 `run_failed`，并附上指向该运行 Task 的 Portal 路由；视图于是先引向 Portal，而不是展示服务器的错误。读取不到的运行会让评论保持原样。
 
 服务器模式下，Home 以“等待你处理”开头（`components/NeedsMeSection.jsx`）。`internal/interface/desktop/needs_me.go` 中的 `ListNeedsMe` 只读取一次 `GET /api/needs-me`（服务器已跨此人的各 Space 合并好），仅为视图整理其形状；读取失败是错误，而不是部分答案。Issue 在 Issues 视图中以选中状态打开。运行与 Workflow 请求带有 Portal 的 hash 路由；`OpenInPortal` 只接受这种路由，并在系统浏览器中于已登录的服务器上打开它。
 
