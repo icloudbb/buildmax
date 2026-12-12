@@ -1,4 +1,4 @@
-FROM golang:1.26-alpine3.23 AS build
+FROM golang:1.26-alpine3.24 AS build
 WORKDIR /src
 # The server is a packaging of internal/testsupport/mocktelegram, which is
 # stdlib-only, so copying that one package keeps the build free of downloads.
