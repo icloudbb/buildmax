@@ -14,6 +14,46 @@ Unreleased entries live one per file under
 touch the same line. `./make changelog` prints what they currently say, and
 release preparation folds them into a dated section here.
 
+## [0.2.0-alpha.28] - 2026-12-12
+
+### Changed
+
+- Desktop's model picker below the chat box is now a keyboard menu (arrow keys,
+  Escape returns focus to it, and `/model` opens it), and the context gauge's
+  counts open in a panel that Escape, Tab, or a click outside closes.
+
+- Desktop's menus now work from the keyboard: the user menu, the project and
+  chat row menus, the tab strip's right-click menu, and the Launchpad move with
+  the arrow keys, close on Escape, and return focus to what opened them, and a
+  tab's menu also opens from the context-menu key. Deleting a chat now asks
+  first, as clearing a project's chats does. The Launchpad adds a website and
+  removes entries in a dialog.
+
+### Fixed
+
+- The "Waiting on you" page in Portal and Desktop Home list a failed or
+  questioning run started on an Issue once, as that Issue, instead of also
+  listing its Task.
+
+- Desktop: Home's Recent chats no longer lists a scheduled run's chat, which
+  could not open there (it opens from Schedules' Recent runs); the Launchpad
+  refuses an address that is not a website; menu and dialog wording names what
+  they act on ("Remove apps and websites…", "Delete project", "1 session");
+  the status bar translates a new chat's title; the tab menu opened from the
+  context-menu key appears under the tab; and focus returns to New Schedule when
+  its dialog is dismissed and stays in the Launchpad dialog as entries are
+  removed.
+
+- Portal: a Workflow run page and the Administration attention table fit a
+  phone screen; the Workflows list names a waiting request's Workflow instead
+  of a step id; a schedule whose Workflow is archived or a draft names
+  it and says why it cannot run; an Agent's schedules use Pause and Resume and
+  "Next run"/"Last run", as the Schedules page does; the "Run started" link on
+  an Issue is styled as a link; a
+  Workflow run's details list its ID last; the phone header no longer names a
+  Space on a page outside every Space; and schedule rows have separators and
+  keep their actions beside the text on a wide screen.
+
 ## [0.2.0-alpha.27] - 2026-12-12
 
 ### Changed
@@ -4236,7 +4276,8 @@ its Portal image exists. This version replaces it.
 - Linux, macOS, and Windows archives with checksums and third-party notices.
 - Multi-architecture Linux container image published to GHCR.
 
-[Unreleased]: https://github.com/icloudbb/buildmax/compare/v0.2.0-alpha.27...HEAD
+[Unreleased]: https://github.com/icloudbb/buildmax/compare/v0.2.0-alpha.28...HEAD
+[0.2.0-alpha.28]: https://github.com/icloudbb/buildmax/compare/v0.2.0-alpha.27...v0.2.0-alpha.28
 [0.2.0-alpha.27]: https://github.com/icloudbb/buildmax/compare/v0.2.0-alpha.26...v0.2.0-alpha.27
 [0.2.0-alpha.26]: https://github.com/icloudbb/buildmax/compare/v0.2.0-alpha.25...v0.2.0-alpha.26
 [0.2.0-alpha.25]: https://github.com/icloudbb/buildmax/compare/v0.2.0-alpha.24...v0.2.0-alpha.25
