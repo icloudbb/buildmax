@@ -1025,7 +1025,10 @@ of a narrow editor). Every Portal page uses them: a collection shows no count or
 pagination before it loads, every status reads from the one vocabulary (a
 finished run reads Succeeded in chat as on the Issue), and success confirmations
 for model, Space-owner, tier, administrator, and password changes are toasts.
-Desktop uses only the field, in its New Project dialog. Desktop's dialogs are
+Desktop uses the field in its New Project dialog, gui's `Menu` for every menu
+(the user menu, the project and chat row menus, the Launchpad, and the
+composer's model picker), `ContextMenu` for the tab strip's right-click menu,
+and a non-modal `Popover` for the composer's context counts. Desktop's dialogs are
 gui's `BaseModal` and its background-jobs drawer gui's `Drawer`, so each traps
 focus and returns it to what opened it, and a confirmation over a dialog closes
 alone on Escape. Its page, dialog, and banner actions are gui's `Button`, and

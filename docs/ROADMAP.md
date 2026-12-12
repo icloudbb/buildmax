@@ -39,10 +39,11 @@ R0 closed the supported worker contract, R1 durable state correctness, and R2
 long-running operation and recovery. R3 qualified one immutable candidate,
 v0.2.0-alpha.22, through the documented operator journey on 2026-10-04.
 R4–R5 are post-Beta, evidence-led work rather than prerequisites hidden inside
-the release path. R6, opened on 2026-10-05, is active now: the functional gate
-passed, but the Portal and Desktop experience has not been validated beyond its
-implementers. These are priorities, not claims that someone is currently
-assigned to every item.
+the release path. R6, opened on 2026-10-05 because the Portal and Desktop
+experience had not been validated beyond its implementers, closed on
+2026-12-12. The Beta now waits on requalifying a candidate that carries it.
+These are priorities, not claims that someone is currently assigned to every
+item.
 
 Each priority below opens with a machine-readable `**Status:**` line —
 `open`, `in-progress`, `candidate-proof-remains`, or `done` — that `./make board`
@@ -202,8 +203,8 @@ database password rotation, and disk and bucket monitoring, accepted the
 remaining partial rows as limits, and signed the decision on 2026-10-04; the
 redacted evidence bundle is published on the release.
 
-**Next:** requalify a later candidate, now that every finding of the R6
-re-audit is fixed, then cut the Beta from it. The gate qualifies the immutable artifacts proposed for
+**Next:** requalify a later candidate, now that R6 is done, then cut the Beta
+from it. The gate qualifies the immutable artifacts proposed for
 release, and v0.2.0-alpha.23 through v0.2.0-alpha.26 shipped Portal, Desktop,
 sign-in, and security updates without qualification. On 2026-12-03 the project
 owner chose this over cutting the Beta from the qualified v0.2.0-alpha.22
@@ -345,9 +346,9 @@ being duplicated here.
 
 ### R6. Validate And Rebuild The Portal And Desktop Experience
 
-**Status:** in-progress
+**Status:** done
 
-**Opened 2026-10-05; the Beta candidate waits on its re-audit findings.** The
+**Closed 2026-12-12.** Opened on 2026-10-05: the
 v0.2.0-alpha.22 qualification proved the journeys work, but only their
 implementers drove them: the non-author operator journey was waived, the Desktop
 UI suite and packaged launch were accepted as partial, and no Portal or Desktop
@@ -377,17 +378,21 @@ Artifacts findability, and Desktop's narrow windows, first launch, diff and
 terminal tabs, schedule form, and a Home across Spaces that shows what waits on
 the person followed by 2026-12-03. The CLI/TUI is out of scope.
 
-**Next:** confirm the Done-when conditions below against a candidate that
-carries the rework. Every finding of the 2026-12-03 re-audit, which ran after
-the last rework tasks shipped, is fixed. It resolved seven of the eight
-baseline Majors. The eighth, Desktop's Start chat
+**Re-audits.** Every finding of the 2026-12-03 re-audit, which ran after the
+last rework tasks shipped, is fixed. It resolved seven of the eight baseline
+Majors. The eighth, Desktop's Start chat
 opening no chat the first time after the app starts (D3), was fixed on
 2026-12-05. The one new Major, a member of several Spaces landing in Portal
 where nothing waits while their work waits in another Space (N1), was decided
 on 2026-12-10: Portal now lands on the work waiting on the person across every
 Space they belong to, read once from the account-scoped `GET /api/needs-me`
 that Desktop's Home shares. Portal's Minor and Cosmetic findings (N2–N9) were
-fixed on 2026-12-11, and Desktop's (D7 and N1–N3) on 2026-12-12.
+fixed on 2026-12-11, and Desktop's (D7 and N1–N3) on 2026-12-12. A
+confirmation re-audit of v0.2.0-alpha.27 on 2026-12-12 found no Blocker and one
+new Major, Desktop's chat Delete removing a transcript without asking; it and
+every Minor and Cosmetic finding were fixed the same day, when Desktop's last
+hand-rolled menus and panels also moved to gui. The maintainer accepted closing
+on those fixes without a third full re-audit.
 
 **Done when:** every Blocker and Major audit finding is resolved or accepted
 with a reason and a re-audit finds none new, the token, contrast, and

@@ -153,6 +153,38 @@ describe("Menu", () => {
     fireEvent.click(trigger())
     expect(screen.queryByRole("menu")).toBeNull()
   })
+
+  it("opens and closes from its owner's state when given open", () => {
+    function Controlled() {
+      const [open, setOpen] = useState(false)
+      return (
+        <div>
+          <button type="button" onClick={() => setOpen(true)}>
+            /model
+          </button>
+          <Menu
+            open={open}
+            onOpenChange={setOpen}
+            trigger={(props) => (
+              <button type="button" {...props}>
+                Model
+              </button>
+            )}
+          >
+            <MenuItemRadio checked onSelect={() => {}}>
+              mock
+            </MenuItemRadio>
+          </Menu>
+        </div>
+      )
+    }
+    render(<Controlled />)
+    fireEvent.click(screen.getByRole("button", { name: "/model" }))
+    expect(document.activeElement).toBe(screen.getByRole("menuitemradio", { name: "mock" }))
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" })
+    expect(screen.queryByRole("menu")).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Model" }))
+  })
 })
 
 function ContextHarness({ onClose = () => {}, onRename = () => {} }: { onClose?: () => void; onRename?: () => void }) {

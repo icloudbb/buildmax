@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { ChatInput } from './ChatInput';
+import { ChatInput, ContextDonut } from './ChatInput';
 
 afterEach(cleanup);
 
@@ -185,14 +185,48 @@ describe('ChatInput command palette', () => {
 
     // Open the picker and switch to the second model.
     fireEvent.click(await screen.findByTitle('gpt-4o'));
-    fireEvent.click(await screen.findByRole('option', { name: /claude/ }));
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: /claude/ }));
     await waitFor(() => expect(SetProjectModel).toHaveBeenCalledWith('p1', 's1', 'claude'));
 
-    // Reopen: the newly selected model is the active option, not the first.
+    // Reopen: the newly selected model is the checked one, not the first.
     fireEvent.click(await screen.findByTitle('claude'));
-    const active = await screen.findByRole('option', { name: /claude/ });
-    expect(active.getAttribute('aria-selected')).toBe('true');
-    expect(screen.getByRole('option', { name: /gpt-4o/ }).getAttribute('aria-selected')).toBe('false');
+    const active = await screen.findByRole('menuitemradio', { name: /claude/ });
+    expect(active.getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('menuitemradio', { name: /gpt-4o/ }).getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('opens the model menu from /model and returns focus to its button on Escape', async () => {
+    const app = makeApp({
+      GetSlashCommands: () => Promise.resolve([{ name: 'model', description: 'Switch model' }]),
+      GetSlashModels: () => Promise.resolve({ models: [{ name: 'gpt-4o' }], current: 'gpt-4o' }),
+    });
+    renderInput({ app });
+    await screen.findByTitle('gpt-4o');
+
+    fireEvent.change(composer(), { target: { value: '/model' } });
+    // The palette lists it (the status bar's hint names it too).
+    await screen.findByRole('listbox', { name: /commands/i });
+    fireEvent.keyDown(composer(), { key: 'Enter' });
+
+    const menu = await screen.findByRole('menu', { name: 'Select model' });
+    expect(document.activeElement).toBe(screen.getByRole('menuitemradio', { name: /gpt-4o/ }));
+    fireEvent.keyDown(menu, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByTitle('gpt-4o'));
+  });
+});
+
+describe('ContextDonut', () => {
+  it('opens the exact counts in a panel and closes it on Escape', () => {
+    render(<ContextDonut status={{ context_tokens: 45000, context_window: 100000 }} />);
+    const ring = screen.getByRole('button', { name: 'Context: 45% used' });
+    fireEvent.click(ring);
+    const panel = screen.getByRole('dialog', { name: 'Context window' });
+    expect(panel.textContent).toContain('45%');
+    expect(document.activeElement).toBe(panel);
+    fireEvent.keyDown(panel, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(ring);
   });
 });
 

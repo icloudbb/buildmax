@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { ChatComposer, InfoIcon } from '@buildmax/gui';
+import { useEffect, useState } from 'react';
+import { ChatComposer, InfoIcon, Menu, MenuItemRadio, MenuSection, Popover } from '@buildmax/gui';
 import { formatTokenCount } from '../lib/format';
 import { ApprovalPanel } from './ApprovalPanel';
 import { QuestionPanel } from './QuestionPanel';
@@ -56,23 +56,6 @@ export function CommandPalette({ items, selected, onSelect, onHighlight }) {
 // approximate.
 export function ContextDonut({ status }) {
   const t = useT();
-  const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    function onOutside(e) {
-      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
-    }
-    function onKey(e) { if (e.key === 'Escape') setOpen(false); }
-    document.addEventListener('mousedown', onOutside);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onOutside);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-
   const used = Number(status?.context_tokens) || 0;
   const limit = Number(status?.context_window) || 0;
   const known = limit > 0;
@@ -88,50 +71,51 @@ export function ContextDonut({ status }) {
   const label = known ? t('chat.context.used', { pct }) : t('chat.context.unknown');
 
   return (
-    <div className="ctx-donut" ref={ref}>
-      <button
-        type="button"
-        className="ctx-donut__btn"
-        onClick={() => setOpen((v) => !v)}
-        aria-label={label}
-        aria-expanded={open}
-        title={label}
-      >
-        <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden focusable="false">
-          <circle className="ctx-donut__track" cx="10" cy="10" r={radius} fill="none" strokeWidth="4" />
-          {known && (
-            <circle
-              className={`ctx-donut__fill ctx-donut__fill--${level}`}
-              cx="10"
-              cy="10"
-              r={radius}
-              fill="none"
-              strokeWidth="4"
-              strokeDasharray={`${share * circumference} ${circumference}`}
-              strokeLinecap={share > 0 ? 'round' : 'butt'}
-              transform="rotate(-90 10 10)"
-            />
-          )}
-        </svg>
-      </button>
-
-      {open && (
-        <div className="ctx-donut__popover" role="dialog" aria-label={t('chat.context.window')}>
-          {known ? (
-            <>
-              <div className="ctx-donut__popover-pct">{pct}%</div>
-              <dl className="ctx-donut__popover-list">
-                <div><dt>{t('chat.context.usedLabel')}</dt><dd>{formatTokenCount(used)}</dd></div>
-                <div><dt>{t('chat.context.freeLabel')}</dt><dd>{formatTokenCount(free)}</dd></div>
-                <div><dt>{t('chat.context.windowLabel')}</dt><dd>{formatTokenCount(limit)}</dd></div>
-              </dl>
-            </>
-          ) : (
-            <p className="ctx-donut__popover-empty">{t('chat.context.noReading')}</p>
-          )}
-        </div>
+    <Popover
+      label={t('chat.context.window')}
+      placement="above"
+      anchorClassName="ctx-donut"
+      className="ctx-donut__popover"
+      trigger={(props) => (
+        <button
+          type="button"
+          className="ctx-donut__btn"
+          aria-label={label}
+          title={label}
+          {...props}
+        >
+          <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden focusable="false">
+            <circle className="ctx-donut__track" cx="10" cy="10" r={radius} fill="none" strokeWidth="4" />
+            {known && (
+              <circle
+                className={`ctx-donut__fill ctx-donut__fill--${level}`}
+                cx="10"
+                cy="10"
+                r={radius}
+                fill="none"
+                strokeWidth="4"
+                strokeDasharray={`${share * circumference} ${circumference}`}
+                strokeLinecap={share > 0 ? 'round' : 'butt'}
+                transform="rotate(-90 10 10)"
+              />
+            )}
+          </svg>
+        </button>
       )}
-    </div>
+    >
+      {known ? (
+        <>
+          <div className="ctx-donut__popover-pct">{pct}%</div>
+          <dl className="ctx-donut__popover-list">
+            <div><dt>{t('chat.context.usedLabel')}</dt><dd>{formatTokenCount(used)}</dd></div>
+            <div><dt>{t('chat.context.freeLabel')}</dt><dd>{formatTokenCount(free)}</dd></div>
+            <div><dt>{t('chat.context.windowLabel')}</dt><dd>{formatTokenCount(limit)}</dd></div>
+          </dl>
+        </>
+      ) : (
+        <p className="ctx-donut__popover-empty">{t('chat.context.noReading')}</p>
+      )}
+    </Popover>
   );
 }
 
@@ -163,7 +147,6 @@ export function ChatInput({ draft = null, onDraftConsumed, onSend, onCancel, loa
   const [currentModel, setCurrentModel] = useState('');
   const [gitBranch, setGitBranch] = useState('');
   const [showModelDropdown, setShowModelDropdown] = useState(false);
-  const modelDropdownRef = useRef(null);
 
   // Lazy-loaded panel state, one per command that opens a panel.
   const [showMCP, setShowMCP] = useState(false);
@@ -234,18 +217,6 @@ export function ChatInput({ draft = null, onDraftConsumed, onSend, onCancel, loa
       .catch(() => { if (!cancelled) setGitBranch(''); });
     return () => { cancelled = true; };
   }, [currentProject, app, sessionId]);
-
-  // Close model dropdown on outside click.
-  useEffect(() => {
-    if (!showModelDropdown) return;
-    function onOutside(e) {
-      if (modelDropdownRef.current && !modelDropdownRef.current.contains(e.target)) {
-        setShowModelDropdown(false);
-      }
-    }
-    document.addEventListener('mousedown', onOutside);
-    return () => document.removeEventListener('mousedown', onOutside);
-  }, [showModelDropdown]);
 
   // Palette: trigger on a leading "/"; the text after it filters. A space means
   // the command name is finished and arguments have begun, so the palette hides.
@@ -363,7 +334,6 @@ export function ChatInput({ draft = null, onDraftConsumed, onSend, onCancel, loa
   }
 
   async function handleModelSwitch(modelName) {
-    setShowModelDropdown(false);
     try {
       await app.SetProjectModel(currentProject.id, sessionId || '', modelName);
       setCurrentModel(modelName);
@@ -432,49 +402,54 @@ export function ChatInput({ draft = null, onDraftConsumed, onSend, onCancel, loa
       />
 
       <div className="chat-status-bar">
-        {/* Model dropdown — kept as a persistent control; /model opens it too. */}
-        <div className="model-selector" ref={modelDropdownRef}>
-          <button
-            type="button"
-            className="model-selector__btn"
-            onClick={() => setShowModelDropdown((v) => !v)}
-            title={currentModel || t('chat.model.select')}
-          >
-            <span className="model-selector__label">{displayModel}</span>
-            <span className="model-selector__arrow" aria-hidden>▾</span>
-          </button>
-          {showModelDropdown && models.length > 0 && (
-            <div className="model-selector__dropdown" role="listbox">
-              {modelMode && (
-                <div className="model-selector__mode">
-                  {modelMode.managed ? t('shell.promptsGoTo', { server: modelMode.server }) : t('chat.model.direct')}
-                </div>
-              )}
-              {models.map((m) => {
-                // Derive the active mark from currentModel, the state a switch
-                // updates. The is_current flags from GetSlashModels are computed
-                // once at load and go stale after every SetProjectModel.
-                const isCurrent = m.name === currentModel || m.provider_model === currentModel;
-                return (
-                  <button
-                    key={m.name}
-                    type="button"
-                    role="option"
-                    aria-selected={isCurrent}
-                    className={`model-selector__option ${isCurrent ? 'model-selector__option--active' : ''}`}
-                    onClick={() => handleModelSwitch(m.name)}
-                  >
-                    <span className="model-selector__option-name">{m.name}</span>
-                    {m.provider_model && m.provider_model !== m.name && (
-                      <span className="model-selector__option-sub">{m.provider_model}</span>
-                    )}
-                    {isCurrent && <span className="model-selector__option-check" aria-hidden>✓</span>}
-                  </button>
-                );
-              })}
-            </div>
+        {/* The model picker is gui's Menu; /model opens it too. */}
+        <Menu
+          open={showModelDropdown}
+          onOpenChange={setShowModelDropdown}
+          label={t('chat.model.select')}
+          placement="above"
+          anchorClassName="model-selector"
+          className="model-selector__menu"
+          trigger={(props) => (
+            <button
+              type="button"
+              className="model-selector__btn"
+              title={currentModel || t('chat.model.select')}
+              {...props}
+            >
+              <span className="model-selector__label">{displayModel}</span>
+              <span className="model-selector__arrow" aria-hidden>▾</span>
+            </button>
           )}
-        </div>
+        >
+          {modelMode && (
+            <MenuSection>
+              <span className="model-selector__mode">
+                {modelMode.managed ? t('shell.promptsGoTo', { server: modelMode.server }) : t('chat.model.direct')}
+              </span>
+            </MenuSection>
+          )}
+          {models.length === 0 && (
+            <MenuSection>
+              <span className="model-selector__mode">{t('chat.model.none')}</span>
+            </MenuSection>
+          )}
+          {models.map((m) => (
+            // The checked mark follows currentModel, the state a switch updates;
+            // GetSlashModels' is_current flags are computed once at load and go
+            // stale after every SetProjectModel.
+            <MenuItemRadio
+              key={m.name}
+              checked={m.name === currentModel || m.provider_model === currentModel}
+              onSelect={() => handleModelSwitch(m.name)}
+            >
+              <span className="model-selector__option-name">{m.name}</span>
+              {m.provider_model && m.provider_model !== m.name && (
+                <span className="model-selector__option-sub">{m.provider_model}</span>
+              )}
+            </MenuItemRadio>
+          ))}
+        </Menu>
 
         {/* Git branch */}
         {gitBranch && (
