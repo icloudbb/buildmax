@@ -3,7 +3,7 @@
 > **简体中文：** [阅读中文镜像](zh-CN/ROADMAP.md)
 >
 > **Audience:** users, operators, and contributors · **Status:** current — Alpha
-> **Last reviewed:** 2026-12-03
+> **Last reviewed:** 2026-12-12
 
 BuildMax is an open-source Agent runtime for local work and private Space
 deployment. CLI/TUI, Desktop, and Server/Portal use the same Go Agent Core.
@@ -13,7 +13,7 @@ You can use the local tools without deploying a Server.
 deploy, run work, understand failures, and recover using documented procedures.
 The v0.2.0-alpha.22 candidate passed that gate on 2026-10-04, with the waivers
 and accepted limits in the [Beta readiness record](deploy/beta-readiness.md).
-The releases since, v0.2.0-alpha.23 through v0.2.0-alpha.25, have not been
+The releases since, v0.2.0-alpha.23 through v0.2.0-alpha.26, have not been
 qualified. Releases stay Alpha-versioned until a Beta release is cut; no date is committed
 here, and readiness depends on evidence, not the number of features implemented.
 
@@ -22,7 +22,7 @@ here, and readiness depends on evidence, not the number of features implemented.
 | Horizon | User outcome | Current position |
 |---|---|---|
 | Available in Alpha | Run Agents locally or in a private Space, with managed models, background and scheduled work, shared results, and diagnostic traces. | Implemented capabilities have different limits; see the [current-state assessment](current-state.md) and [user manual](../manual/introduction.md). |
-| Next: private-deployment Beta | Trust the worker boundary, supported Server topology, persistence, and recovery procedures. | R0 through R3 are closed: on 2026-10-04 the v0.2.0-alpha.22 candidate passed the Beta qualification on DigitalOcean, with its evidence published on the release. A Beta release has not been cut, and the releases since, through v0.2.0-alpha.25 on 2026-12-02, have not been qualified. |
+| Next: private-deployment Beta | Trust the worker boundary, supported Server topology, persistence, and recovery procedures. | R0 through R3 are closed: on 2026-10-04 the v0.2.0-alpha.22 candidate passed the Beta qualification on DigitalOcean, with its evidence published on the release. A Beta release has not been cut, and the releases since, through v0.2.0-alpha.26 on 2026-12-07, have not been qualified. |
 | Later: evidence-led expansion | Richer Workflows, integrations, and local experiences that solve demonstrated user problems. | Candidate directions, not release commitments. |
 
 This roadmap owns priority, sequencing, and release gates. Implementation
@@ -204,7 +204,7 @@ redacted evidence bundle is published on the release.
 
 **Next:** requalify a later candidate, now that every finding of the R6
 re-audit is fixed, then cut the Beta from it. The gate qualifies the immutable artifacts proposed for
-release, and v0.2.0-alpha.23 through v0.2.0-alpha.25 shipped Portal, Desktop,
+release, and v0.2.0-alpha.23 through v0.2.0-alpha.26 shipped Portal, Desktop,
 sign-in, and security updates without qualification. On 2026-12-03 the project
 owner chose this over cutting the Beta from the qualified v0.2.0-alpha.22
 artifacts, so the first Beta carries those security updates and the rework. The
