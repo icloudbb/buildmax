@@ -167,6 +167,12 @@ const (
 	PluginSuspended     = "plugin.suspended"
 	PluginResumed       = "plugin.resumed"
 	SpacePluginCuration = "space.plugin_curation_set"
+	// SpacePluginAcquisition records whether a space's runs may add a plugin to
+	// their own Task. PluginTaskAdded is one run doing so: attributed to the
+	// Task's initiating principal, with the run in TaskRunID, because the agent
+	// acted on that person's work. See docs/design/plugin-space-distribution.md §16.
+	SpacePluginAcquisition = "space.plugin_acquisition_set"
+	PluginTaskAdded        = "plugin.task_added"
 	// SpaceSandboxDefaultsSet records a space's default sandbox tiers changing --
 	// the tiers an agent that declares neither inherits. See
 	// docs/design/agent-sandbox-policy.md §9 M3.

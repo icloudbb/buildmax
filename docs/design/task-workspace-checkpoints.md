@@ -1097,7 +1097,12 @@ visibly — which the run-details `restore_status` now makes assertable.
 
 The Task-scoped autonomous Plugin installation row (16.4 item 7) and the
 Plugin-environment continuity bullets are separate Plugin-distribution work, not
-part of the workspace-checkpoint feature, and remain unbuilt.
+part of the workspace-checkpoint feature. Its staging half has shipped: a
+successful result checkpoint commits a run's staged additions as the Task's
+environment head in the same transaction, a Continue is based on that head and
+a Retry on the repeated run's base, with MySQL-gated evidence. Continuing in a
+new run on its own, the immediate handoff, remains unbuilt
+([plugin-space-distribution.md §16.1](./plugin-space-distribution.md#161-the-immediate-capability-handoff-transition)).
 
 Out of scope for this feature: setting and surfacing a
 `workspace_checkpoint_status=failed` record for a successful run whose checkpoint

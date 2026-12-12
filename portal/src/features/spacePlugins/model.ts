@@ -3,6 +3,7 @@ import type { MessageKey } from "../../i18n"
 import type {
   ApiAgent,
   ApiPluginActivation,
+  ApiPluginAcquisition,
   ApiPluginCuration,
   ApiPluginRelease,
 } from "../../lib/api/types"
@@ -113,6 +114,13 @@ export function curationCopy(curation: ApiPluginCuration, t: Translate<MessageKe
   return curation === "curated"
     ? t("settings.plugins.curationCurated")
     : t("settings.plugins.curationOpen")
+}
+
+/** acquisitionCopy spells out what a running agent may do under a policy. */
+export function acquisitionCopy(acquisition: ApiPluginAcquisition, t: Translate<MessageKey>): string {
+  return acquisition === "allowed"
+    ? t("settings.plugins.acquisitionAllowed")
+    : t("settings.plugins.acquisitionOff")
 }
 
 /** originCopy says how an activation came to exist, and who caused it. */

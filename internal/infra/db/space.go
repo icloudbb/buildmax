@@ -22,7 +22,11 @@ type spaceRow struct {
 	// PluginCuration is who fills the space's plugin activation list. It
 	// defaults to open: the gate that crosses spaces is operator eligibility,
 	// not a space's housekeeping. See docs/design/plugin-space-distribution.md.
-	PluginCuration            string `gorm:"column:plugin_curation;type:varchar(16);not null;default:'open'"`
+	PluginCuration string `gorm:"column:plugin_curation;type:varchar(16);not null;default:'open'"`
+	// PluginAcquisition is whether the space's runs may add a plugin to their
+	// own Task. It defaults to off: that is plugin-management authority, which
+	// running a Task does not imply.
+	PluginAcquisition         string `gorm:"column:plugin_acquisition;type:varchar(16);not null;default:'off'"`
 	AgentInstructions         string `gorm:"column:agent_instructions;type:text"`
 	AgentInstructionsRevision int    `gorm:"column:agent_instructions_revision;not null;default:0"`
 	// DefaultSandboxNetworkTier and DefaultSandboxFilesystemTier mirror
@@ -100,6 +104,7 @@ func toSpace(row *spaceReadRow) *corespace.Space {
 		Name:                         row.Row.Name,
 		QuotaTier:                    row.Row.QuotaTier,
 		PluginCuration:               coreplugin.NormalizeCuration(row.Row.PluginCuration),
+		PluginAcquisition:            coreplugin.NormalizeAcquisition(row.Row.PluginAcquisition),
 		AgentInstructions:            row.Row.AgentInstructions,
 		AgentInstructionsRevision:    row.Row.AgentInstructionsRevision,
 		DefaultSandboxNetworkTier:    row.Row.DefaultSandboxNetworkTier,
@@ -225,10 +230,11 @@ func (s *Store) CreateSpace(ctx context.Context, name, createdBy, quotaTier stri
 		// 'open' default lands in the row but not in this struct, so reading
 		// the field back off a create used to answer "" where reading the same
 		// row through GetSpace answered "open".
-		PluginCuration: coreplugin.NormalizeCuration(spaceDB.PluginCuration),
-		CreatedBy:      createdBy,
-		CreatedAt:      now,
-		UpdatedAt:      now,
+		PluginCuration:    coreplugin.NormalizeCuration(spaceDB.PluginCuration),
+		PluginAcquisition: coreplugin.NormalizeAcquisition(spaceDB.PluginAcquisition),
+		CreatedBy:         createdBy,
+		CreatedAt:         now,
+		UpdatedAt:         now,
 	}, nil
 }
 
@@ -423,6 +429,17 @@ func (s *Store) SetSpacePluginCuration(ctx context.Context, spaceID string, mode
 	// resolved a moment ago, so it is not a missing row.
 	return s.db.WithContext(ctx).Model(&spaceRow{}).Where("id = ?", key).
 		Update("plugin_curation", string(mode)).Error
+}
+
+// SetSpacePluginAcquisition records whether the space's runs may add a plugin
+// to their own Task. Validated above this layer, like the curation mode.
+func (s *Store) SetSpacePluginAcquisition(ctx context.Context, spaceID string, mode coreplugin.Acquisition) error {
+	key, err := lookupKey(ctx, s.db, "space", spaceID)
+	if err != nil {
+		return err
+	}
+	return s.db.WithContext(ctx).Model(&spaceRow{}).Where("id = ?", key).
+		Update("plugin_acquisition", string(mode)).Error
 }
 
 // SetSpaceQuotaTier records the quota tier the space runs under.

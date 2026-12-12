@@ -9,6 +9,7 @@ import (
 
 	"github.com/icloudbb/buildmax/internal/core/apierr"
 	coreplugin "github.com/icloudbb/buildmax/internal/core/plugin"
+	coretask "github.com/icloudbb/buildmax/internal/core/task"
 	"github.com/icloudbb/buildmax/internal/util"
 	"gorm.io/gorm"
 )
@@ -97,39 +98,11 @@ func (s *Store) FinalizePluginEnvironment(ctx context.Context, in coreplugin.Cre
 		if err != nil {
 			return err
 		}
-
-		// Idempotency: an existing revision for this run wins.
-		var existing pluginEnvironmentRow
-		findErr := tx.Where("source_task_run_id = ?", runKey).Take(&existing).Error
-		switch {
-		case findErr == nil:
-			if existing.Entries != string(encoded) {
-				return ErrEnvironmentConflict
-			}
-			out = toPluginEnvironment(&existing, in.SpaceID, in.TaskID, in.SourceTaskRunID, in.BaseEnvironmentID)
-			return nil
-		case errors.Is(findErr, gorm.ErrRecordNotFound):
-			// fall through to insert
-		default:
-			return findErr
-		}
-
-		publicID, err := util.NewPublicID()
+		row, err := insertPluginEnvironmentTx(tx, spaceKey, taskKey, runKey, baseKey, string(encoded))
 		if err != nil {
 			return err
 		}
-		row := pluginEnvironmentRow{
-			PublicID:          publicID,
-			SpaceID:           spaceKey,
-			TaskID:            taskKey,
-			SourceTaskRunID:   runKey,
-			BaseEnvironmentID: baseKey,
-			Entries:           string(encoded),
-		}
-		if err := tx.Create(&row).Error; err != nil {
-			return err
-		}
-		out = toPluginEnvironment(&row, in.SpaceID, in.TaskID, in.SourceTaskRunID, in.BaseEnvironmentID)
+		out = toPluginEnvironment(row, in.SpaceID, in.TaskID, in.SourceTaskRunID, in.BaseEnvironmentID)
 		return nil
 	})
 	if err != nil {
@@ -200,6 +173,92 @@ func (s *Store) GetRunPluginEnvironmentBase(ctx context.Context, taskRunID strin
 		return nil, err
 	}
 	return toPluginEnvironment(&r.Row, r.SpacePublicID, r.TaskPublicID, r.RunPublicID, r.BasePublicID), nil
+}
+
+// insertPluginEnvironmentTx records a revision for a run, or returns the one it
+// already has: identical entries are the same commit, different ones are
+// ErrEnvironmentConflict, and an accepted revision is never rewritten.
+func insertPluginEnvironmentTx(tx *gorm.DB, spaceKey, taskKey, runKey uint64, baseKey *uint64, entries string) (*pluginEnvironmentRow, error) {
+	var existing pluginEnvironmentRow
+	findErr := tx.Where("source_task_run_id = ?", runKey).Take(&existing).Error
+	switch {
+	case findErr == nil:
+		if existing.Entries != entries {
+			return nil, ErrEnvironmentConflict
+		}
+		return &existing, nil
+	case !errors.Is(findErr, gorm.ErrRecordNotFound):
+		return nil, findErr
+	}
+	publicID, err := util.NewPublicID()
+	if err != nil {
+		return nil, err
+	}
+	row := pluginEnvironmentRow{
+		PublicID:          publicID,
+		SpaceID:           spaceKey,
+		TaskID:            taskKey,
+		SourceTaskRunID:   runKey,
+		BaseEnvironmentID: baseKey,
+		Entries:           entries,
+	}
+	if err := tx.Create(&row).Error; err != nil {
+		return nil, err
+	}
+	return &row, nil
+}
+
+// commitPluginEnvironmentTx freezes what a run staged into a revision, links it
+// as the run's result, and makes it the Task's environment head. It runs inside
+// the transaction that advanced the workspace head for the run's successful
+// result, so the two heads move together or not at all; a run that staged
+// nothing changes neither. See docs/design/plugin-space-distribution.md §16.1.
+func commitPluginEnvironmentTx(ctx context.Context, tx *gorm.DB, spaceKey, taskKey, runKey uint64) error {
+	var run taskRunRow
+	if err := tx.Select("id", "plugin_pins", "plugin_environment_pending", "plugin_environment_base_id").
+		Where("id = ?", runKey).Take(&run).Error; err != nil {
+		return err
+	}
+	staged := decodeEnvironmentEntries(run.PluginEnvironmentPending)
+	if len(staged) == 0 {
+		return nil
+	}
+	var base *coreplugin.PluginEnvironment
+	if run.PluginEnvironmentBaseID != nil {
+		var baseRow pluginEnvironmentRow
+		if err := tx.Where("id = ?", *run.PluginEnvironmentBaseID).Take(&baseRow).Error; err != nil {
+			return err
+		}
+		base = toPluginEnvironment(&baseRow, "", "", "", nil)
+	}
+	entries := coreplugin.NextEnvironmentEntries(decodePluginPins(run.PluginPins), base, staged)
+	if entries == nil {
+		return tx.WithContext(ctx).Model(&taskRunRow{}).Where("id = ?", runKey).
+			Update("plugin_environment_status", string(coretask.PluginEnvironmentUnchanged)).Error
+	}
+	encoded, err := json.Marshal(entries)
+	if err != nil {
+		return fmt.Errorf("encode entries: %w", err)
+	}
+	row, err := insertPluginEnvironmentTx(tx, spaceKey, taskKey, runKey, run.PluginEnvironmentBaseID, string(encoded))
+	if err != nil {
+		return err
+	}
+	if err := tx.WithContext(ctx).Model(&taskRunRow{}).Where("id = ?", runKey).Updates(map[string]any{
+		"plugin_environment_result_id": row.ID,
+		"plugin_environment_status":    string(coretask.PluginEnvironmentCommitted),
+	}).Error; err != nil {
+		return err
+	}
+	// The same compare-and-set as the workspace head: advance only from where
+	// this run began.
+	q := tx.WithContext(ctx).Model(&taskRow{}).Where("id = ?", taskKey)
+	if run.PluginEnvironmentBaseID == nil {
+		q = q.Where("plugin_environment_head_id IS NULL")
+	} else {
+		q = q.Where("plugin_environment_head_id = ?", *run.PluginEnvironmentBaseID)
+	}
+	return q.Update("plugin_environment_head_id", row.ID).Error
 }
 
 func toPluginEnvironment(row *pluginEnvironmentRow, spaceID, taskID, runID string, baseID *string) *coreplugin.PluginEnvironment {

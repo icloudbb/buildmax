@@ -32,6 +32,10 @@ var ErrNoActivatableRelease = errors.New("this plugin has no release that can be
 // ErrInvalidCuration means the requested curation mode is not one of the two.
 var ErrInvalidCuration = errors.New("unknown plugin curation mode")
 
+// ErrInvalidAcquisition means the requested acquisition policy is not one of
+// the two.
+var ErrInvalidAcquisition = errors.New("unknown plugin acquisition policy")
+
 // ActivateInput pins a release for a space. Version empty means the newest
 // activatable release, which is what a curated activation from Portal sends
 // when the admin did not pick one.
@@ -52,7 +56,7 @@ func (s *Service) Activate(ctx context.Context, in ActivateInput) (*coreplugin.A
 	if err != nil {
 		return nil, err
 	}
-	return s.pin(ctx, in.SpaceID, *release, coreplugin.ActivationCurated, in.ActorID)
+	return s.pin(ctx, in.SpaceID, *release, coreplugin.ActivationCurated, in.ActorID, "")
 }
 
 // MovePin repoints a space's activation at another release.
@@ -77,7 +81,7 @@ func (s *Service) MovePin(ctx context.Context, in ActivateInput) (*coreplugin.Ac
 	if err != nil {
 		return nil, err
 	}
-	s.recordActivation(ctx, in.ActorID, in.SpaceID, coreaudit.PluginPinMoved, *activation)
+	s.recordActivation(ctx, in.ActorID, "", in.SpaceID, coreaudit.PluginPinMoved, *activation)
 	return activation, nil
 }
 
@@ -93,7 +97,7 @@ func (s *Service) SetActivationEnabled(ctx context.Context, spaceID, pluginName 
 	if enabled {
 		action = coreaudit.PluginResumed
 	}
-	s.recordActivation(ctx, actorID, spaceID, action, *activation)
+	s.recordActivation(ctx, actorID, "", spaceID, action, *activation)
 	return activation, nil
 }
 
@@ -137,7 +141,7 @@ func (s *Service) ResolveSelection(ctx context.Context, spaceID string, names []
 		if curation == coreplugin.CurationCurated {
 			return nil, fmt.Errorf("%w: %s", ErrNotActivated, name)
 		}
-		created, err := s.autoActivate(ctx, spaceID, name, actorID)
+		created, err := s.autoActivate(ctx, spaceID, name, actorID, "")
 		if err != nil {
 			return nil, err
 		}
@@ -147,14 +151,15 @@ func (s *Service) ResolveSelection(ctx context.Context, spaceID string, names []
 }
 
 // autoActivate is open mode's activation: caused by an agent naming the plugin,
-// attributed to whoever saved that agent, and otherwise identical to a curated
-// one — same pin, same digest, same audit event.
-func (s *Service) autoActivate(ctx context.Context, spaceID, pluginName, actorID string) (*coreplugin.Activation, error) {
+// attributed to whoever saved that agent — or, for a run adding the plugin to
+// its Task, to the Task's principal and that run — and otherwise identical to a
+// curated one: same pin, same digest, same audit event.
+func (s *Service) autoActivate(ctx context.Context, spaceID, pluginName, actorID, taskRunID string) (*coreplugin.Activation, error) {
 	release, err := s.activatableRelease(ctx, pluginName, "")
 	if err != nil {
 		return nil, err
 	}
-	activation, err := s.pin(ctx, spaceID, *release, coreplugin.ActivationAutomatic, actorID)
+	activation, err := s.pin(ctx, spaceID, *release, coreplugin.ActivationAutomatic, actorID, taskRunID)
 	if errors.Is(err, coreplugin.ErrAlreadyActivated) {
 		// Two agents saved at once, both naming the plugin. The row the other
 		// write created is the answer, and it is the same pin this one would
@@ -164,7 +169,7 @@ func (s *Service) autoActivate(ctx context.Context, spaceID, pluginName, actorID
 	return activation, err
 }
 
-func (s *Service) pin(ctx context.Context, spaceID string, release coreplugin.Release, origin coreplugin.ActivationOrigin, actorID string) (*coreplugin.Activation, error) {
+func (s *Service) pin(ctx context.Context, spaceID string, release coreplugin.Release, origin coreplugin.ActivationOrigin, actorID, taskRunID string) (*coreplugin.Activation, error) {
 	activation, err := s.Activations.ActivatePlugin(ctx, coreplugin.ActivateInput{
 		SpaceID:    spaceID,
 		PluginName: release.PluginName,
@@ -176,7 +181,7 @@ func (s *Service) pin(ctx context.Context, spaceID string, release coreplugin.Re
 	if err != nil {
 		return nil, err
 	}
-	s.recordActivation(ctx, actorID, spaceID, coreaudit.PluginActivated, *activation)
+	s.recordActivation(ctx, actorID, taskRunID, spaceID, coreaudit.PluginActivated, *activation)
 	return activation, nil
 }
 
@@ -248,16 +253,38 @@ func checkActivatable(release coreplugin.Release) error {
 	return nil
 }
 
-func (s *Service) recordActivation(ctx context.Context, actorID, spaceID, action string, a coreplugin.Activation) {
+func (s *Service) recordActivation(ctx context.Context, actorID, taskRunID, spaceID, action string, a coreplugin.Activation) {
 	s.Audit.Record(ctx, coreaudit.Event{
 		SpaceID:    spaceID,
 		ActorType:  coreaudit.ActorUser,
 		ActorID:    actorID,
+		TaskRunID:  taskRunID,
 		Action:     action,
 		TargetType: "plugin",
 		TargetID:   releaseTarget(a.PluginName, a.Version),
 		Detail:     releaseDetail(a.PluginName, a.Version, a.Digest),
 	})
+}
+
+// SetAcquisition records whether a space's runs may add a plugin to their own
+// Task.
+func (s *Service) SetAcquisition(ctx context.Context, spaceID string, mode coreplugin.Acquisition, actorID string) error {
+	if !coreplugin.ValidAcquisition(mode) {
+		return fmt.Errorf("%w: %q", ErrInvalidAcquisition, mode)
+	}
+	if err := s.Spaces.SetSpacePluginAcquisition(ctx, spaceID, mode); err != nil {
+		return err
+	}
+	s.Audit.Record(ctx, coreaudit.Event{
+		SpaceID:    spaceID,
+		ActorType:  coreaudit.ActorUser,
+		ActorID:    actorID,
+		Action:     coreaudit.SpacePluginAcquisition,
+		TargetType: "space",
+		TargetID:   spaceID,
+		Detail:     string(mode),
+	})
+	return nil
 }
 
 // SetCuration records who fills a space's plugin activation list.

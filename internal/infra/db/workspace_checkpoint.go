@@ -138,8 +138,16 @@ func (s *Store) FinalizeWorkspaceCheckpoint(ctx context.Context, in coretask.Fin
 		if err := linkRunCheckpoint(ctx, tx, runKey, in.Kind, row.ID); err != nil {
 			return err
 		}
-		if err := advanceTaskHead(ctx, tx, taskKey, in.Kind, row.ID, run.WorkspaceBaseCheckpointID, task.WorkspaceHeadCheckpointID); err != nil {
+		advanced, err := advanceTaskHead(ctx, tx, taskKey, in.Kind, row.ID, run.WorkspaceBaseCheckpointID, task.WorkspaceHeadCheckpointID)
+		if err != nil {
 			return err
+		}
+		// The Plugin environment head moves with the workspace head it was
+		// staged against, or not at all.
+		if advanced && in.Kind == coretask.CheckpointKindSuccessful {
+			if err := commitPluginEnvironmentTx(ctx, tx, spaceKey, taskKey, runKey); err != nil {
+				return err
+			}
 		}
 
 		out = toWorkspaceCheckpoint(&row, in.SpaceID, in.TaskID, in.SourceTaskRunID, in.BaseCheckpointID)
@@ -170,10 +178,11 @@ func linkRunCheckpoint(ctx context.Context, tx *gorm.DB, runKey uint64, kind cor
 // advanceTaskHead moves the Task's recoverable head under the §9.4 rules. A
 // seed establishes it when absent; a successful result advances it only when it
 // still points at the run's base; a partial never touches it. The WHERE clauses
-// are the compare-and-set: a lost race is a no-op, not an override.
-func advanceTaskHead(ctx context.Context, tx *gorm.DB, taskKey uint64, kind coretask.CheckpointKind, checkpointID uint64, runBase *uint64, currentHead *uint64) error {
+// are the compare-and-set: a lost race is a no-op, not an override. It reports
+// whether the head moved.
+func advanceTaskHead(ctx context.Context, tx *gorm.DB, taskKey uint64, kind coretask.CheckpointKind, checkpointID uint64, runBase *uint64, currentHead *uint64) (bool, error) {
 	if !coretask.AdvancesWorkspaceHead(kind) {
-		return nil
+		return false, nil
 	}
 	q := tx.WithContext(ctx).Model(&taskRow{}).Where("id = ?", taskKey)
 	switch kind {
@@ -190,7 +199,8 @@ func advanceTaskHead(ctx context.Context, tx *gorm.DB, taskKey uint64, kind core
 	}
 	// RowsAffected zero means a concurrent writer already moved the head; that
 	// is the intended no-op, not an error.
-	return q.Update("workspace_head_checkpoint_id", checkpointID).Error
+	res := q.Update("workspace_head_checkpoint_id", checkpointID)
+	return res.RowsAffected > 0, res.Error
 }
 
 // GetWorkspaceCheckpoint reads one checkpoint by its public handle.

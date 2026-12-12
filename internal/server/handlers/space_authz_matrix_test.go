@@ -89,6 +89,7 @@ var spaceRoutes = []authzCase{
 	{"POST", "/api/spaces/{space_id}/plugin-activations", corespace.RoleAdmin, false},
 	{"PATCH", "/api/spaces/{space_id}/plugin-activations/{plugin_name}", corespace.RoleAdmin, false},
 	{"PUT", "/api/spaces/{space_id}/plugin-curation", corespace.RoleAdmin, false},
+	{"PUT", "/api/spaces/{space_id}/plugin-acquisition", corespace.RoleAdmin, false},
 	{"GET", "/api/spaces/{space_id}/available-plugins", corespace.RoleMember, false},
 	{"GET", "/api/spaces/{space_id}/available-plugins/{plugin_name}", corespace.RoleMember, false},
 

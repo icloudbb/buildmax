@@ -85,3 +85,63 @@ func (h *Handler) runSpace(w http.ResponseWriter, r *http.Request, handler strin
 	}
 	return task.SpaceID, true
 }
+
+// addTaskPlugin stages a plugin from the run's own space's ceiling for the
+// run's Task. The run keeps what it loaded; the Task's next run gets the
+// addition once this one succeeds. The space's acquisition policy decides
+// whether a run may ask at all.
+func (h *Handler) addTaskPlugin(w http.ResponseWriter, r *http.Request) {
+	if h.cfg.Plugins == nil || h.cfg.Plugins.Environments == nil || h.cfg.TaskRuns == nil {
+		httputil.WriteJSONError(w, http.StatusServiceUnavailable, "plugin acquisition is not configured")
+		return
+	}
+	var req pluginwire.AddTaskPluginRequest
+	if !httputil.DecodeJSONBody(w, r, &req) {
+		return
+	}
+	if req.PluginName == "" {
+		httputil.WriteJSONError(w, http.StatusBadRequest, "plugin_name is required")
+		return
+	}
+	taskRunID := r.PathValue("task_run_id")
+	run, task, err := h.cfg.TaskRuns.GetTaskRunWithTask(r.Context(), taskRunID)
+	if err != nil {
+		httputil.WriteInternalError(w, err, "worker handler error", "handler", "add_task_plugin", "task_run_id", taskRunID)
+		return
+	}
+	if run == nil || task == nil {
+		httputil.WriteJSONError(w, http.StatusNotFound, "run not found")
+		return
+	}
+	if !requireRunning(w, run.Status) {
+		return
+	}
+	got, err := h.cfg.Plugins.AddToTask(r.Context(), pluginsvc.AddToTaskInput{
+		SpaceID:     task.SpaceID,
+		TaskRunID:   run.ID,
+		PluginName:  req.PluginName,
+		PrincipalID: task.CreatedBy,
+		Loaded:      run.PluginPins,
+	})
+	switch {
+	case err == nil:
+		httputil.WriteJSON(w, http.StatusOK, pluginwire.AddTaskPluginResponse{
+			Outcome:   string(got.Outcome),
+			Name:      got.Entry.PluginName,
+			Version:   got.Entry.Version,
+			Digest:    got.Entry.Digest,
+			Activated: got.Activated,
+		})
+	case errors.Is(err, pluginsvc.ErrAcquisitionOff):
+		httputil.WriteJSONError(w, http.StatusForbidden, err.Error())
+	case errors.Is(err, apierr.ErrNotFound):
+		httputil.WriteJSONError(w, http.StatusNotFound, "no plugin named "+req.PluginName+" is in the catalog")
+	case errors.Is(err, pluginsvc.ErrNotActivated),
+		errors.Is(err, pluginsvc.ErrActivationSuspended),
+		errors.Is(err, pluginsvc.ErrExecutableContent),
+		errors.Is(err, pluginsvc.ErrNoActivatableRelease):
+		httputil.WriteJSONError(w, http.StatusUnprocessableEntity, err.Error())
+	default:
+		httputil.WriteInternalError(w, err, "worker handler error", "handler", "add_task_plugin", "task_run_id", taskRunID)
+	}
+}

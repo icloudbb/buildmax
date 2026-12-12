@@ -48,6 +48,9 @@ type Service struct {
 	Activations ActivationStore
 	Spaces      corespace.Store
 	Packages    PackageStore
+	// Environments stages and reads Task-scoped additions. Nil in a deployment
+	// that runs no background work.
+	Environments EnvironmentStore
 	// KeyPrefix scopes package keys inside the object store.
 	KeyPrefix string
 	Audit     *audit.Recorder

@@ -127,6 +127,15 @@ export const settingsMessages = {
     "settings.plugins.curationCurated": "Curated — an admin activates a plugin before an agent may name it.",
     "settings.plugins.curationOpen":
       "Open — an agent may name any plugin in the catalog, and naming it activates it here.",
+    "settings.plugins.allowed": "Allowed",
+    "settings.plugins.off": "Off",
+    "settings.plugins.agentAdds": "agents adding plugins",
+    "settings.plugins.allowAdds": "Allow agents to add plugins",
+    "settings.plugins.disallowAdds": "Stop agents adding plugins",
+    "settings.plugins.acquisitionAllowed":
+      "Allowed — a running agent may add a plugin available here to its own Task with buildmax plugin add. The Task's next run loads it; in open mode adding one activates it here.",
+    "settings.plugins.acquisitionOff":
+      "Off — a running agent uses only the plugins its agent names. Plugins earlier runs added to a Task keep loading.",
     "settings.plugins.originAutomatic": "Activated automatically when {user} saved an agent that names it",
     "settings.plugins.originManual": "Activated by {user}",
     "settings.plugins.updateAvailable": "Update to {version} available",
@@ -303,6 +312,15 @@ export const settingsMessages = {
     "settings.plugins.openCatalog": "开放目录",
     "settings.plugins.curationCurated": "精选：管理员启用插件后，Agent 才能引用它。",
     "settings.plugins.curationOpen": "开放：Agent 可以引用目录中的任意插件，引用即在此启用。",
+    "settings.plugins.allowed": "允许",
+    "settings.plugins.off": "关闭",
+    "settings.plugins.agentAdds": "Agent 添加插件",
+    "settings.plugins.allowAdds": "允许 Agent 添加插件",
+    "settings.plugins.disallowAdds": "禁止 Agent 添加插件",
+    "settings.plugins.acquisitionAllowed":
+      "允许：运行中的 Agent 可以用 buildmax plugin add 把此处可用的插件加入自己的任务，任务的下一次运行加载它；开放模式下添加即在此启用。",
+    "settings.plugins.acquisitionOff":
+      "关闭：运行中的 Agent 只使用其 Agent 引用的插件。之前的运行已加入任务的插件仍会加载。",
     "settings.plugins.originAutomatic": "{user} 保存引用它的 Agent 时自动启用",
     "settings.plugins.originManual": "由 {user} 启用",
     "settings.plugins.updateAvailable": "可更新到 {version}",

@@ -155,6 +155,7 @@ Space 是授权边界：一个请求被允许，是因为调用者对该资源�
 | `personal_for_user_id` | `bigint unsigned` | 是 | 在用户的个人 Space 上设置；唯一，因此一个用户最多拥有一个 |
 | `quota_tier` | `varchar(64)` | 是 | 引用 `quota_tier.tier_name`；创建时设置，之后只能由系统管理员的层级分配修改 |
 | `plugin_curation` | `varchar(16)` | 否 | 默认 `'open'`；`open` 或 `curated`，见 `plugin_activation` |
+| `plugin_acquisition` | `varchar(16)` | 否 | 默认 `'off'`；`off` 或 `allowed`：运行中的 Agent 能否把插件加入自己的 Task |
 | `agent_instructions` | `text` | 是 | 追加到每次后台 Agent 运行的 Space 级指令；为空表示没有这一层 |
 | `agent_instructions_revision` | `bigint` | 否 | 每当 `agent_instructions` 变化时递增；从 0 开始 |
 | `default_sandbox_network_tier` | `varchar(64)` | 是 | 未声明网络级别的 Agent 所继承的级别；为空表示无，见 `agent` |
@@ -716,6 +717,7 @@ Space 拥有的重复时间触发器。每次到期触发由 `executor_kind` 与
 | `plugin_environment_result_id` | `bigint unsigned` | 是 | 已提交的自主安装请求的新 Plugin 集合；在下一个 TaskRun 边界生效 |
 | `plugin_environment_status` | `varchar(32)` | 是 | `unchanged`、`pending`、`committed` 或 `failed` |
 | `plugin_environment_error` | `text` | 是 | 长度受限的安装或物化原因 |
+| `plugin_environment_pending` | `text` | 是 | `buildmax plugin add` 为该 Task 暂存的条目 JSON 数组；随本次运行的成功结果检查点提交为一个修订 |
 | `created_at` | `datetime(6)` | 是 | `autoCreateTime` |
 
 索引：主键 `id`；索引 `cancel_requested_at`；索引 `created_by`；索引 `last_seen_at`；索引 `previous_task_run_id`；索引 `retry_of_task_run_id`；索引 `source_message_id`；(`task_id`, `created_at`) 上的索引 `idx_task_run_task_created`；(`status`, `created_at`) 上的索引 `idx_task_run_status_created`；(`failure_class`, `ended_at`) 上的索引 `idx_task_run_failure_ended`；唯一索引 `public_id`；(`task_id`, `idempotency_key`) 上的唯一索引 `idx_task_run_idempotency`。
@@ -790,7 +792,7 @@ worker 在终态 PATCH 中写入 `trace_path`，成功和失败都写。它采�
 | `task_id` | `bigint unsigned` | 否 | 环境所有者 |
 | `source_task_run_id` | `bigint unsigned` | 否 | 提交安装的运行 |
 | `base_environment_id` | `bigint unsigned` | 是 | 谱系前驱；首个修订为 `NULL` |
-| `entries` | `text` | 否 | `{plugin_name, version, digest, source, installer, scope}` 的 JSON 数组，一次写入、整体读取 |
+| `entries` | `text` | 否 | `{plugin_name, version, digest, source, installer, scope, added_by, added_in_task_run_id}` 的 JSON 数组，一次写入、整体读取；后两项只出现在自主条目上 |
 | `created_at` | `datetime(6)` | 否 | UTC 提交时间 |
 
 `source_task_run_id` 唯一，因此一次运行最多提交一个环境。`entries` 整体读取，

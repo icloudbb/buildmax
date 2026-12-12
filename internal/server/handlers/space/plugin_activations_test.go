@@ -248,6 +248,35 @@ func TestSetCurationRoundTripsAndValidates(t *testing.T) {
 	}
 }
 
+// Acquisition reads off until an admin allows it, and a member cannot change it.
+func TestSetAcquisitionDefaultsOffAndNeedsAnAdmin(t *testing.T) {
+	f := newActivationFixture(t, coreplugin.CurationOpen)
+	read := func() coreplugin.Acquisition {
+		t.Helper()
+		rec := f.call(t, http.MethodGet, "u_member", "/plugin-activations", "")
+		var got pluginwire.ActivationsResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+			t.Fatalf("decode: %v", err)
+		}
+		return got.Acquisition
+	}
+	if got := read(); got != coreplugin.AcquisitionOff {
+		t.Fatalf("default acquisition = %q, want off", got)
+	}
+	if rec := f.call(t, http.MethodPut, "u_member", "/plugin-acquisition", `{"acquisition":"allowed"}`); rec.Code != http.StatusForbidden {
+		t.Fatalf("member status = %d, want 403", rec.Code)
+	}
+	if rec := f.call(t, http.MethodPut, "u_owner", "/plugin-acquisition", `{"acquisition":"sometimes"}`); rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("unknown policy status = %d, want 422", rec.Code)
+	}
+	if rec := f.call(t, http.MethodPut, "u_owner", "/plugin-acquisition", `{"acquisition":"allowed"}`); rec.Code != http.StatusOK {
+		t.Fatalf("owner status = %d: %s", rec.Code, rec.Body.String())
+	}
+	if got := read(); got != coreplugin.AcquisitionAllowed {
+		t.Fatalf("acquisition = %q, want allowed", got)
+	}
+}
+
 // A deployment without a Marketplace answers rather than panicking.
 func TestActivationRoutesWithoutTheService(t *testing.T) {
 	spaceID := "tm_1"

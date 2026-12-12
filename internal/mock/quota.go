@@ -150,6 +150,10 @@ func (d *DenyQuotaSpaceStore) SetSpacePluginCuration(_ context.Context, _ string
 	return nil
 }
 
+func (d *DenyQuotaSpaceStore) SetSpacePluginAcquisition(_ context.Context, _ string, _ coreplugin.Acquisition) error {
+	return nil
+}
+
 func (d *DenyQuotaSpaceStore) SetSpaceQuotaTier(_ context.Context, _, _ string) error {
 	return nil
 }

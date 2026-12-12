@@ -100,6 +100,9 @@ const (
 	SpaceActivationPath = "/api/spaces/%s/plugin-activations/%s"
 	// SpacePluginCurationPath sets who fills the space's activation list.
 	SpacePluginCurationPath = "/api/spaces/%s/plugin-curation"
+	// SpacePluginAcquisitionPath sets whether the space's runs may add a plugin
+	// to their own Task.
+	SpacePluginAcquisitionPath = "/api/spaces/%s/plugin-acquisition"
 )
 
 // ActivationsResponse is what a space has activated and who fills the list.
@@ -109,6 +112,7 @@ const (
 // and "nothing may be named" in curated mode.
 type ActivationsResponse struct {
 	Curation    coreplugin.Curation     `json:"curation"`
+	Acquisition coreplugin.Acquisition  `json:"acquisition"`
 	Activations []coreplugin.Activation `json:"activations"`
 }
 
@@ -132,6 +136,12 @@ type SetCurationRequest struct {
 	Curation coreplugin.Curation `json:"curation"`
 }
 
+// SetAcquisitionRequest chooses whether the space's runs may add a plugin to
+// their own Task.
+type SetAcquisitionRequest struct {
+	Acquisition coreplugin.Acquisition `json:"acquisition"`
+}
+
 // Available-plugin paths: a space's activation ceiling, read-only. A member
 // reads it on the space route; a run reads its own space's on the worker route,
 // through the run bridge. See docs/design/plugin-space-distribution.md §16.
@@ -145,7 +155,25 @@ const (
 	// the space of the run the path names.
 	WorkerAvailablePath       = "/api/worker/task-runs/%s/available-plugins"
 	WorkerAvailablePluginPath = "/api/worker/task-runs/%s/available-plugins/%s"
+	// WorkerTaskPluginsPath adds a plugin from that ceiling to the run's Task.
+	WorkerTaskPluginsPath = "/api/worker/task-runs/%s/task-plugins"
 )
+
+// AddTaskPluginRequest names the plugin a run adds to its Task.
+type AddTaskPluginRequest struct {
+	PluginName string `json:"plugin_name"`
+}
+
+// AddTaskPluginResponse is what adding did: staged, already_staged, or
+// already_loaded, the release the Task gets, and whether the add activated the
+// plugin in an open space.
+type AddTaskPluginResponse struct {
+	Outcome   string `json:"outcome"`
+	Name      string `json:"name"`
+	Version   string `json:"version"`
+	Digest    string `json:"digest"`
+	Activated bool   `json:"activated"`
+}
 
 // QuerySearch carries the search terms of an available-plugin search.
 const QuerySearch = "q"

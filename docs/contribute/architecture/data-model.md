@@ -251,6 +251,7 @@ The ownership and authorization boundary for every Portal resource.
 | `personal_for_user_id` | `bigint unsigned` | yes | Set on a user's personal space; unique, so a user has at most one |
 | `quota_tier` | `varchar(64)` | yes | References `quota_tier.tier_name`; set at creation, changed only by System Administrator tier assignment |
 | `plugin_curation` | `varchar(16)` | no | Default `'open'`; `open` or `curated`, see `plugin_activation` |
+| `plugin_acquisition` | `varchar(16)` | no | Default `'off'`; `off` or `allowed`: whether a running Agent may add a plugin to its own Task |
 | `agent_instructions` | `text` | yes | Space-level instructions appended to every background Agent run; empty means no layer |
 | `agent_instructions_revision` | `bigint` | no | Advances whenever `agent_instructions` changes; starts at 0 |
 | `default_sandbox_network_tier` | `varchar(64)` | yes | Tier an agent that declares no network tier inherits; empty means none, see `agent` |
@@ -999,6 +1000,7 @@ One execution attempt. This is the row quota and token accounting read.
 | `plugin_environment_result_id` | `bigint unsigned` | yes | New Plugin set a committed autonomous install requested; takes effect on the next TaskRun boundary |
 | `plugin_environment_status` | `varchar(32)` | yes | `unchanged`, `pending`, `committed`, or `failed` |
 | `plugin_environment_error` | `text` | yes | Bounded installation or materialization reason |
+| `plugin_environment_pending` | `text` | yes | JSON array of the entries `buildmax plugin add` staged for the Task; committed into a revision with the run's successful result checkpoint |
 | `created_at` | `datetime(6)` | yes | `autoCreateTime` |
 
 Indexes: PK `id`; index `cancel_requested_at`; index `created_by`; index
@@ -1164,7 +1166,7 @@ it. See [plugin space distribution](../../design/plugin-space-distribution.md)
 | `task_id` | `bigint unsigned` | no | Environment owner |
 | `source_task_run_id` | `bigint unsigned` | no | The run whose committed install created it |
 | `base_environment_id` | `bigint unsigned` | yes | Lineage predecessor; null for the first revision |
-| `entries` | `text` | no | JSON array of `{plugin_name, version, digest, source, installer, scope}`, written once and read whole |
+| `entries` | `text` | no | JSON array of `{plugin_name, version, digest, source, installer, scope, added_by, added_in_task_run_id}`, written once and read whole; the last two only on an autonomous entry |
 | `created_at` | `datetime(6)` | no | UTC commit time |
 
 Uniqueness is `source_task_run_id`: a run commits at most one environment.

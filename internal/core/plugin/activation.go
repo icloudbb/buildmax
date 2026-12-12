@@ -42,6 +42,35 @@ func NormalizeCuration(s string) Curation {
 	return CurationOpen
 }
 
+// Acquisition is a space's answer to whether a running agent may add a plugin
+// to its own Task. It is separate from curation: curation bounds what the
+// space's runs may use, acquisition decides whether a run may extend its own
+// set within that bound. Ordinary Task execution authority does not imply it.
+// See docs/design/plugin-space-distribution.md §16.
+type Acquisition string
+
+const (
+	// AcquisitionOff refuses every add. It is the default: a space has not
+	// granted its runs plugin-management authority until an admin says so.
+	AcquisitionOff Acquisition = "off"
+	// AcquisitionAllowed lets a run stage a plugin from the space's
+	// activation ceiling for its own Task.
+	AcquisitionAllowed Acquisition = "allowed"
+)
+
+// ValidAcquisition reports whether a is a value that may be stored.
+func ValidAcquisition(a Acquisition) bool {
+	return a == AcquisitionOff || a == AcquisitionAllowed
+}
+
+// NormalizeAcquisition reads a stored value. Anything but allowed is off.
+func NormalizeAcquisition(s string) Acquisition {
+	if Acquisition(s) == AcquisitionAllowed {
+		return AcquisitionAllowed
+	}
+	return AcquisitionOff
+}
+
 // ActivationOrigin says who put an activation there.
 type ActivationOrigin string
 

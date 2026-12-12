@@ -113,6 +113,10 @@ type taskRunRow struct {
 	PluginEnvironmentResultID    *uint64 `gorm:"column:plugin_environment_result_id;index"`
 	PluginEnvironmentStatus      string  `gorm:"column:plugin_environment_status;type:varchar(32)"`
 	PluginEnvironmentError       *string `gorm:"column:plugin_environment_error;type:text"`
+	// PluginEnvironmentPending is a JSON array of the plugins this run staged
+	// for its Task, committed into a revision with its successful result
+	// checkpoint. See docs/design/plugin-space-distribution.md §16.1.
+	PluginEnvironmentPending string `gorm:"column:plugin_environment_pending;type:text"`
 }
 
 func (taskRunRow) TableName() string { return "task_run" }
@@ -133,6 +137,9 @@ type taskRunReadRow struct {
 	BaseCheckpointPublicID    *string `gorm:"column:base_checkpoint_public_id"`
 	ResultCheckpointPublicID  *string `gorm:"column:result_checkpoint_public_id"`
 	PartialCheckpointPublicID *string `gorm:"column:partial_checkpoint_public_id"`
+	// The same for the Plugin environment the run was based on and committed.
+	BaseEnvironmentPublicID   *string `gorm:"column:base_environment_public_id"`
+	ResultEnvironmentPublicID *string `gorm:"column:result_environment_public_id"`
 }
 
 func (s *Store) taskRunSelect(ctx context.Context) *gorm.DB {
@@ -144,7 +151,8 @@ func taskRunSelectTx(tx *gorm.DB) *gorm.DB {
 		Select("task_run.*, t.public_id AS task_public_id, pr.public_id AS previous_public_id, ro.public_id AS retry_of_public_id, " +
 			"cb.public_id AS cancel_requested_by_public_id, sm.public_id AS source_message_public_id, " +
 			"COALESCE(sp.public_id, '') AS space_public_id, " +
-			"wcb.public_id AS base_checkpoint_public_id, wcr.public_id AS result_checkpoint_public_id, wcp.public_id AS partial_checkpoint_public_id").
+			"wcb.public_id AS base_checkpoint_public_id, wcr.public_id AS result_checkpoint_public_id, wcp.public_id AS partial_checkpoint_public_id, " +
+			"peb.public_id AS base_environment_public_id, per.public_id AS result_environment_public_id").
 		Joins("INNER JOIN task t ON t.id = task_run.task_id").
 		Joins("LEFT JOIN space sp ON sp.id = t.space_id").
 		Joins("LEFT JOIN task_run pr ON pr.id = task_run.previous_task_run_id").
@@ -156,7 +164,9 @@ func taskRunSelectTx(tx *gorm.DB) *gorm.DB {
 		// reads back to record which checkpoint a result was built from.
 		Joins("LEFT JOIN workspace_checkpoint wcb ON wcb.id = task_run.workspace_base_checkpoint_id").
 		Joins("LEFT JOIN workspace_checkpoint wcr ON wcr.id = task_run.workspace_result_checkpoint_id").
-		Joins("LEFT JOIN workspace_checkpoint wcp ON wcp.id = task_run.workspace_partial_checkpoint_id")
+		Joins("LEFT JOIN workspace_checkpoint wcp ON wcp.id = task_run.workspace_partial_checkpoint_id").
+		Joins("LEFT JOIN plugin_environment peb ON peb.id = task_run.plugin_environment_base_id").
+		Joins("LEFT JOIN plugin_environment per ON per.id = task_run.plugin_environment_result_id")
 }
 
 func toTaskRun(row *taskRunReadRow) *coretask.Run {
@@ -205,6 +215,11 @@ func toTaskRun(row *taskRunReadRow) *coretask.Run {
 		WorkspaceRestoreError:          row.Row.WorkspaceRestoreError,
 		WorkspaceCheckpointStatus:      row.Row.WorkspaceCheckpointStatus,
 		WorkspaceCheckpointError:       row.Row.WorkspaceCheckpointError,
+		PluginEnvironmentBaseID:        row.BaseEnvironmentPublicID,
+		PluginEnvironmentResultID:      row.ResultEnvironmentPublicID,
+		PluginEnvironmentStatus:        row.Row.PluginEnvironmentStatus,
+		PluginEnvironmentError:         row.Row.PluginEnvironmentError,
+		PluginEnvironmentPending:       decodeEnvironmentEntries(row.Row.PluginEnvironmentPending),
 	}
 	if row.Row.CancelRequestedBy != nil {
 		by := derefPublicID(row.CancelRequestedByPub)
@@ -350,7 +365,7 @@ func createTaskRunTx(ctx context.Context, tx *gorm.DB, canonicalTaskID string, i
 	err := func() error {
 		var taskLock taskRow
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
-			Select("id", "last_run_id", "workspace_head_checkpoint_id").Where("public_id = ?", canonicalTaskID).Take(&taskLock).Error; err != nil {
+			Select("id", "last_run_id", "workspace_head_checkpoint_id", "plugin_environment_head_id").Where("public_id = ?", canonicalTaskID).Take(&taskLock).Error; err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				return apierr.ErrNotFound
 			}
@@ -416,9 +431,13 @@ func createTaskRunTx(ctx context.Context, tx *gorm.DB, canonicalTaskID string, i
 			// establishes the seed. Retry overrides this below. See
 			// docs/design/task-workspace-checkpoints.md §5.2.
 			WorkspaceBaseCheckpointID: taskLock.WorkspaceHeadCheckpointID,
-			SandboxNetworkTier:        in.SandboxNetworkTier,
-			SandboxFilesystemTier:     in.SandboxFilesystemTier,
-			IdempotencyKey:            in.IdempotencyKey,
+			// The Plugin environment follows the workspace: a Continue starts
+			// from the Task's head, a Retry from the repeated run's base. See
+			// docs/design/plugin-space-distribution.md §16.
+			PluginEnvironmentBaseID: taskLock.PluginEnvironmentHeadID,
+			SandboxNetworkTier:      in.SandboxNetworkTier,
+			SandboxFilesystemTier:   in.SandboxFilesystemTier,
+			IdempotencyKey:          in.IdempotencyKey,
 		}
 		if in.RetryOfTaskRunID != nil && *in.RetryOfTaskRunID != "" {
 			canonicalRetryOf, ok := util.CanonicalPublicID(*in.RetryOfTaskRunID)
@@ -426,7 +445,7 @@ func createTaskRunTx(ctx context.Context, tx *gorm.DB, canonicalTaskID string, i
 				return apierr.ErrNotFound
 			}
 			var retryOfRow taskRunRow
-			if err := tx.Select("id", "workspace_base_checkpoint_id").
+			if err := tx.Select("id", "workspace_base_checkpoint_id", "plugin_environment_base_id").
 				Where("public_id = ?", canonicalRetryOf).
 				Take(&retryOfRow).Error; err != nil {
 				if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -438,6 +457,7 @@ func createTaskRunTx(ctx context.Context, tx *gorm.DB, canonicalTaskID string, i
 			// Retry repeats an attempt, so it receives the exact base the repeated
 			// run received — never that run's partial or result. See §5.3.
 			row.WorkspaceBaseCheckpointID = retryOfRow.WorkspaceBaseCheckpointID
+			row.PluginEnvironmentBaseID = retryOfRow.PluginEnvironmentBaseID
 			retryOf = optionalCanonicalPublicID(in.RetryOfTaskRunID)
 		}
 		// A message that cannot be resolved leaves the run unattributed rather
@@ -559,6 +579,71 @@ func (s *Store) RecordTaskRunFailureCause(ctx context.Context, taskRunID string,
 	return s.db.WithContext(ctx).Model(&taskRunRow{}).
 		Where("public_id = ? AND failure_cause IS NULL", id).
 		Update("failure_cause", string(encoded)).Error
+}
+
+// StageTaskRunPluginEntry adds one plugin to what an executing run stages for
+// its Task. It returns the entry now staged under that name and whether this
+// call added it: a second add of the same plugin is the first one, not a
+// change. Only a RUNNING run stages; anything else is ErrNotFound, because a
+// run that has ended can no longer commit what it staged.
+func (s *Store) StageTaskRunPluginEntry(ctx context.Context, taskRunID string, entry coreplugin.EnvironmentEntry) (*coreplugin.EnvironmentEntry, bool, error) {
+	id, ok := util.CanonicalPublicID(taskRunID)
+	if !ok {
+		return nil, false, apierr.ErrNotFound
+	}
+	var out *coreplugin.EnvironmentEntry
+	var added bool
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var run taskRunRow
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Select("id", "status", "plugin_environment_pending").
+			Where("public_id = ?", id).Take(&run).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return apierr.ErrNotFound
+			}
+			return err
+		}
+		if run.Status != string(coretask.RunStatusRunning) {
+			return apierr.ErrNotFound
+		}
+		staged := decodeEnvironmentEntries(run.PluginEnvironmentPending)
+		for i := range staged {
+			if staged[i].PluginName == entry.PluginName {
+				out = &staged[i]
+				return nil
+			}
+		}
+		staged = append(staged, entry)
+		encoded, err := json.Marshal(staged)
+		if err != nil {
+			return fmt.Errorf("encode staged plugins: %w", err)
+		}
+		if err := tx.Model(&taskRunRow{}).Where("id = ?", run.ID).Updates(map[string]any{
+			"plugin_environment_pending": string(encoded),
+			"plugin_environment_status":  string(coretask.PluginEnvironmentPending),
+		}).Error; err != nil {
+			return err
+		}
+		out, added = &entry, true
+		return nil
+	})
+	if err != nil {
+		return nil, false, err
+	}
+	return out, added, nil
+}
+
+// decodeEnvironmentEntries reads a stored entry list, or nil when there is none
+// or it no longer parses.
+func decodeEnvironmentEntries(raw string) []coreplugin.EnvironmentEntry {
+	if raw == "" {
+		return nil
+	}
+	var out []coreplugin.EnvironmentEntry
+	if err := json.Unmarshal([]byte(raw), &out); err != nil {
+		return nil
+	}
+	return out
 }
 
 // decodeFailureCause reads a stored cause, or nil when there is none or it no

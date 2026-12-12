@@ -57,6 +57,11 @@ type EnvironmentEntry struct {
 	Source     ReleaseSource  `json:"source"`
 	Installer  EntryInstaller `json:"installer"`
 	Scope      EntryScope     `json:"scope"`
+	// AddedBy and AddedInTaskRunID say who an autonomous entry acted for and
+	// which run staged it: the Task's initiating principal and that run. Empty
+	// on a baseline entry, which the Agent revision and Space explain.
+	AddedBy          string `json:"added_by,omitempty"`
+	AddedInTaskRunID string `json:"added_in_task_run_id,omitempty"`
 }
 
 // EntryInstaller says how an entry entered the revision.
@@ -111,4 +116,64 @@ type CreateEnvironmentInput struct {
 	SourceTaskRunID   string
 	BaseEnvironmentID *string
 	Entries           []EnvironmentEntry
+}
+
+// TaskAdditions are the entries a revision carries for its Task alone: what
+// agents added, as opposed to the baseline a run re-resolves from its Agent and
+// Space every time.
+func (e *PluginEnvironment) TaskAdditions() []EnvironmentEntry {
+	if e == nil {
+		return nil
+	}
+	var out []EnvironmentEntry
+	for _, entry := range e.Entries {
+		if entry.Scope == EntryScopeTask {
+			out = append(out, entry)
+		}
+	}
+	return out
+}
+
+// NextEnvironmentEntries is what the revision a run commits records: the
+// baseline it loaded, then the Task additions it carried from its base, then
+// the ones it staged. Nil means the run staged nothing, so it commits no
+// revision and the Task keeps its head.
+//
+// A loaded pin matching a carried addition exactly is that addition; every
+// other loaded pin is baseline. A staged entry naming a plugin already present
+// is dropped: the run that staged it was told the plugin was already loaded.
+func NextEnvironmentEntries(loaded []Pin, base *PluginEnvironment, staged []EnvironmentEntry) []EnvironmentEntry {
+	if len(staged) == 0 {
+		return nil
+	}
+	carried := map[Pin]EnvironmentEntry{}
+	for _, entry := range base.TaskAdditions() {
+		carried[entry.Pin()] = entry
+	}
+	var baseline, additions []EnvironmentEntry
+	named := map[string]bool{}
+	for _, pin := range loaded {
+		named[pin.PluginName] = true
+		if entry, ok := carried[pin]; ok {
+			additions = append(additions, entry)
+			continue
+		}
+		baseline = append(baseline, EnvironmentEntry{
+			PluginName: pin.PluginName, Version: pin.Version, Digest: pin.Digest,
+			Installer: EntryInstallerBaseline, Scope: EntryScopeSpace,
+		})
+	}
+	var added bool
+	for _, entry := range staged {
+		if named[entry.PluginName] {
+			continue
+		}
+		named[entry.PluginName] = true
+		additions = append(additions, entry)
+		added = true
+	}
+	if !added {
+		return nil
+	}
+	return append(baseline, additions...)
 }

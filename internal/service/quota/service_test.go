@@ -165,6 +165,10 @@ func (m *mockSpaceStore) SetSpacePluginCuration(_ context.Context, _ string, _ c
 	return nil
 }
 
+func (m *mockSpaceStore) SetSpacePluginAcquisition(_ context.Context, _ string, _ coreplugin.Acquisition) error {
+	return nil
+}
+
 func (m *mockSpaceStore) SetSpaceQuotaTier(_ context.Context, _, _ string) error {
 	return nil
 }

@@ -46,3 +46,25 @@ func getWorkerJSON(ctx context.Context, cfg WorkerAPIClientConfig, path string, 
 	}
 	return json.NewDecoder(resp.Body).Decode(dst)
 }
+
+// AddTaskPlugin asks to add a plugin from the run's space's activation ceiling
+// to the run's Task. The run keeps what it loaded; the Task's next run gets it.
+func AddTaskPlugin(ctx context.Context, cfg WorkerAPIClientConfig, taskRunID, name string) (*pluginwire.AddTaskPluginResponse, error) {
+	body, err := json.Marshal(pluginwire.AddTaskPluginRequest{PluginName: name})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := workerDo(ctx, cfg, http.MethodPost, fmt.Sprintf(pluginwire.WorkerTaskPluginsPath, url.PathEscape(taskRunID)), body)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return nil, httpclient.DecodeError(resp, "")
+	}
+	var out pluginwire.AddTaskPluginResponse
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
