@@ -382,14 +382,18 @@ background-jobs drawer is gui's `Drawer` from the end edge. Each moves focus
 inside when it opens, keeps Tab inside, closes on Escape, and returns focus to
 what opened it; a confirmation opened over a dialog answers Escape alone.
 `Overlays.test.jsx` checks each kind. Every menu is gui's: the user menu, the
-project and chat row menus, and the Launchpad are `Menu`, and the tab strip's
-right-click menu is `ContextMenu`, which opens at the pointer and also from the
-context-menu key. Deleting a chat from its row menu asks first, as clearing a
+project and chat row menus, the Launchpad, and the composer's model picker
+(which `/model` also opens) are `Menu`, and the tab strip's right-click menu is
+`ContextMenu`, which opens at the pointer and also from the context-menu key.
+The composer's context gauge opens its counts in gui's `Popover`, a non-modal
+panel that takes focus and closes on Escape, Tab, or a click outside. The
+slash-command list is the composer's own combobox options: focus stays in the
+text box, whose arrow keys and Enter drive it. Deleting a chat from its row menu asks first, as clearing a
 project's chats and deleting a project do. Each moves with the arrow keys, closes on Escape or
 Tab, and returns focus to what opened it. Page, dialog, and banner actions are
 gui's `Button` and `IconButton`. A raw `<button>` remains only in specialized
 controls: tab strips and segmented toggles, tree and list rows, the status bar
-and the panel and tab chrome, the composer and its model picker, the
+and the panel and tab chrome, the composer, the
 approval choices, and the file view's toolbar. Icons are gui's icon set; the
 tab strip shows a line icon per tab kind. A maximized pane floats over the grid
 behind a scrim, but it is a layout of the workbench, not a dialog.

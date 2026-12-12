@@ -1,11 +1,12 @@
-/* Menu. Import after theme.css. A surface places a particular menu with the
-   Menu's className; this file owns how every menu looks. */
+/* Menu and Popover. Import after theme.css. A surface places a particular
+   panel with its className; this file owns how every menu and popover looks. */
 
 .bm-menu-anchor {
   position: relative;
 }
 
-.bm-menu {
+.bm-menu,
+.bm-popover {
   position: absolute;
   left: 0;
   z-index: 20;
@@ -21,6 +22,16 @@
 
 .bm-menu:focus {
   outline: none;
+}
+
+/* Details to read, so padded as text rather than as a column of items. */
+.bm-popover {
+  padding: var(--space-3) var(--space-4);
+}
+
+.bm-popover:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 .bm-menu--below {

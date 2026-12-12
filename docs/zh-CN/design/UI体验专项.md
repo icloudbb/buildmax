@@ -2,7 +2,7 @@
 
 > **翻译说明：** 本文是[英文原文](../../design/ui-experience-program.md)的简体中文派生翻译。若中英文存在语义冲突，以英文原文为准。
 
-> **受众：** Portal、Desktop 与 `@buildmax/gui` 贡献者 · **状态：** 活动计划 —— 部分完成
+> **受众：** Portal、Desktop 与 `@buildmax/gui` 贡献者 · **状态：** 已实现 —— 2026-12-12 结项
 >
 > **开启：** 2026-10-05
 
@@ -184,7 +184,10 @@ gui；否则留在本地。
 Desktop 改用 gui 的 `Button`、`BaseModal`、`Drawer` 与图标，并删除自己的浮层 CSS。*已交付：*
 Desktop 的每个对话框和抽屉都来自 gui，因此都会困住焦点并在关闭后把焦点还给触发它的元素；页面、
 对话框和横幅中的操作使用 gui 的 `Button`；Portal、Desktop 与 gui 使用来自 gui 的同一套图标。
-原生按钮只保留在 tab 条、树形行和状态栏等专门控件中。Desktop 在阶段 4 采用菜单、字段和 toast。
+原生按钮只保留在 tab 条、树形行和状态栏等专门控件中。Desktop 的菜单于 2026-12-12 改用 gui 的
+`Menu` 和新增的 `ContextMenu`；同一天，输入框的模型选择器改用 `Menu`，上下文用量改用新增的非模态
+`Popover`：菜单用于做选择，弹出层用于阅读详情。输入框的斜杠命令列表仍属于输入框本身：它是组合框的
+候选项，焦点始终留在负责筛选的文本框中，与 `ChatComposer` 的幽灵建议同类，而不是会夺取焦点的浮层。
 这只涉及展示层。Desktop 的数据层仍然使用 Wails 绑定；共享数据接口仍是
 [客户端界面收敛提案](../proposals/client-surface-convergence.md)中的开放问题。
 
@@ -263,7 +266,7 @@ Space，而其工作在另一个 Space 中等待。现在该读取是一个跨�
 | 2. 视觉语言决定 | 2026-10-07 已决定：打磨当前的中性风格（[D1](#d1-先审计再重新设计)），落地页展示需要本人处理的工作（[D6](#d6-落地页展示需要本人处理的工作)）。本记录与页面体系记录已更新 | 决定，不是任务 |
 | 3. Portal 改造 | 先解决 Blocker 与 Major 问题，与 Desktop 交替进行（任务 22–36），再处理其余问题 | needs-me 落地页、外壳导航、工作命名、系统管理标签、Workflow 编写、Files 和 Artifacts 的可查找性与定时任务表单（已上线） |
 | 4. Desktop 改造 | Desktop 同样处理；问题涉及 `App.jsx` 的地方顺带拆分 | 窄窗口、首次启动、定时任务表单、diff 与终端 tab 以及 needs-me 主页（已上线） |
-| 5. 中文与复审 | 完整的 `zh-CN` 目录（已交付）；用两种语言重跑阶段 0 的流程，并与基线对比：提交 `718a6ab3` 中的 [Portal](https://github.com/icloudbb/buildmax/blob/718a6ab3969d35bdba7f66013d8ccfefe7549af8/docs/zh-CN/contribute/exploratory-runs/2026-10-06-portal-ui-journey-audit.md) 与 [Desktop](https://github.com/icloudbb/buildmax/blob/718a6ab3969d35bdba7f66013d8ccfefe7549af8/docs/zh-CN/contribute/exploratory-runs/2026-10-06-desktop-ui-journey-audit.md) 报告 | 2026-12-03 已运行（[Portal](https://github.com/icloudbb/buildmax/blob/f801f7344e246a098999427623f4a124b20165e5/docs/zh-CN/contribute/exploratory-runs/2026-12-03-portal-ui-reaudit.md)、[Desktop](https://github.com/icloudbb/buildmax/blob/afa16c0a1f0e7a3ffbfa8d0109fcb4f2ab7069e6/docs/zh-CN/contribute/exploratory-runs/2026-12-03-desktop-ui-reaudit.md)）：基线 8 个 Major 中 7 个已解决，第 8 个即 Desktop 的 D3 已于 2026-12-05 修复；Portal 新增的 N1 已于 2026-12-10 作出决定，并由跨 Space 落地页修复；Portal 报告中的 Minor 与 Cosmetic 问题（N2–N9）已于 2026-12-11 修复，Desktop 报告中的问题（D7、N1–N3）已于 2026-12-12 修复 |
+| 5. 中文与复审 | 完整的 `zh-CN` 目录（已交付）；用两种语言重跑阶段 0 的流程，并与基线对比：提交 `718a6ab3` 中的 [Portal](https://github.com/icloudbb/buildmax/blob/718a6ab3969d35bdba7f66013d8ccfefe7549af8/docs/zh-CN/contribute/exploratory-runs/2026-10-06-portal-ui-journey-audit.md) 与 [Desktop](https://github.com/icloudbb/buildmax/blob/718a6ab3969d35bdba7f66013d8ccfefe7549af8/docs/zh-CN/contribute/exploratory-runs/2026-10-06-desktop-ui-journey-audit.md) 报告 | 2026-12-03 已运行（[Portal](https://github.com/icloudbb/buildmax/blob/f801f7344e246a098999427623f4a124b20165e5/docs/zh-CN/contribute/exploratory-runs/2026-12-03-portal-ui-reaudit.md)、[Desktop](https://github.com/icloudbb/buildmax/blob/afa16c0a1f0e7a3ffbfa8d0109fcb4f2ab7069e6/docs/zh-CN/contribute/exploratory-runs/2026-12-03-desktop-ui-reaudit.md)）：基线 8 个 Major 中 7 个已解决，第 8 个即 Desktop 的 D3 已于 2026-12-05 修复；Portal 新增的 N1 已于 2026-12-10 作出决定，并由跨 Space 落地页修复；Portal 报告中的 Minor 与 Cosmetic 问题（N2–N9）已于 2026-12-11 修复，Desktop 报告中的问题（D7、N1–N3）已于 2026-12-12 修复；2026-12-12 对 v0.2.0-alpha.27 的确认复审未发现 Blocker，新发现一个 Major，即 Desktop 对话的 Delete 不经确认就删除记录，已随 Desktop 菜单改用 gui 一起修复（[#976](https://github.com/icloudbb/buildmax/pull/976)），其 Minor 与 Cosmetic 问题已在 [#977](https://github.com/icloudbb/buildmax/pull/977) 中修复；随后对照完成标准检查时发现输入框的模型选择器与上下文用量仍是手写弹层，已于当天改用 gui |
 
 阶段 0 与 token、护栏、i18n 任务彼此独立，可以并行。基础组件与 Desktop 收敛工作
 依赖 token 完整性。改造任务在审计结果出来之后才拆分，因为任务内容就是审计的产出。
@@ -300,6 +303,10 @@ P22（单个 1.3 MB 脚本未压缩传输）没有阻碍任何流程，按照[�
 - Portal、Desktop 与 gui 中每条用户可见文案都来自目录。`zh-CN` 没有缺失的键。
   黄金路径 e2e 流程在两种语言下都通过。
 - 用户手册、Portal 与 Desktop 架构文档以及当前状态文档描述的都是已交付的结果。
+
+*2026-12-12 已达成。* 确认复审新发现了一个 Major（Desktop 对话的 Delete），因此复审条件并未
+按字面成立。维护者接受在该问题及该次复审的其他所有问题修复后结项，不再进行第三次完整复审：
+修复方式是与相邻操作一致的确认，回归与视觉测试覆盖了它。
 
 ## 开放问题
 

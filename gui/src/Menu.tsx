@@ -33,6 +33,9 @@ export interface MenuProps {
   className?: string
   /** Extra class on the element that anchors the panel. */
   anchorClassName?: string
+  /** Whether the menu is open, for a menu something else can open as well. */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
   children: ReactNode
 }
 
@@ -103,11 +106,45 @@ function useMenuPanel(close: () => void) {
 }
 
 /**
- * A menu button. Escape, Tab, and choosing an item return focus to the
- * trigger; a click outside closes the menu.
+ * Calls `onDismiss` for a pointer press outside `ref` while `active`, as every
+ * menu and popover closes on a click elsewhere.
  */
-export function Menu({ trigger, label, placement = "below", className, anchorClassName, children }: MenuProps) {
-  const [open, setOpen] = useState(false)
+export function useOutsidePress(active: boolean, ref: RefObject<HTMLElement | null>, onDismiss: () => void) {
+  const dismiss = useRef(onDismiss)
+  useLayoutEffect(() => {
+    dismiss.current = onDismiss
+  })
+  useEffect(() => {
+    if (!active) return
+    function handlePointerDown(e: PointerEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) dismiss.current()
+    }
+    document.addEventListener("pointerdown", handlePointerDown)
+    return () => document.removeEventListener("pointerdown", handlePointerDown)
+  }, [active, ref])
+}
+
+/**
+ * A menu button. Escape, Tab, and choosing an item return focus to the
+ * trigger; a click outside closes the menu. It keeps its own open state unless
+ * given `open`, as when a command can open it too.
+ */
+export function Menu({
+  trigger,
+  label,
+  placement = "below",
+  className,
+  anchorClassName,
+  open: openProp,
+  onOpenChange,
+  children,
+}: MenuProps) {
+  const [ownOpen, setOwnOpen] = useState(false)
+  const open = openProp ?? ownOpen
+  const setOpen = (next: boolean) => {
+    if (openProp === undefined) setOwnOpen(next)
+    onOpenChange?.(next)
+  }
   const [initialFocus, setInitialFocus] = useState<"first" | "last">("first")
   const anchorRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -125,14 +162,7 @@ export function Menu({ trigger, label, placement = "below", className, anchorCla
     ;(target ?? menuRef.current)?.focus()
   }, [open, initialFocus, items, menuRef])
 
-  useEffect(() => {
-    if (!open) return
-    function handlePointerDown(e: PointerEvent) {
-      if (anchorRef.current && !anchorRef.current.contains(e.target as Node)) setOpen(false)
-    }
-    document.addEventListener("pointerdown", handlePointerDown)
-    return () => document.removeEventListener("pointerdown", handlePointerDown)
-  }, [open])
+  useOutsidePress(open, anchorRef, () => setOpen(false))
 
   function openAt(focus: "first" | "last") {
     setInitialFocus(focus)
@@ -218,14 +248,7 @@ export function ContextMenu({ at, onClose, label, children }: ContextMenuProps) 
     ;(items()[0] ?? menuRef.current)?.focus()
   }, [x, y, items, menuRef])
 
-  useEffect(() => {
-    if (!open) return
-    function handlePointerDown(e: PointerEvent) {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) onClose()
-    }
-    document.addEventListener("pointerdown", handlePointerDown)
-    return () => document.removeEventListener("pointerdown", handlePointerDown)
-  }, [open, onClose, menuRef])
+  useOutsidePress(open, menuRef, onClose)
 
   if (!at) return null
   const point = position ?? at

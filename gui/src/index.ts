@@ -34,6 +34,7 @@ export {
   type MenuItemProps,
   type MenuItemRadioProps,
 } from "./Menu"
+export { Popover, type PopoverProps, type PopoverTriggerProps } from "./Popover"
 export { ToastProvider, useToast, type ToastProviderProps } from "./Toast"
 export { Spinner, Skeleton, type SpinnerProps, type SkeletonProps } from "./Spinner"
 export { StatusLabel, statusLabel, statusTone, useStatusLabel, type StatusLabelProps, type StatusTone } from "./status"

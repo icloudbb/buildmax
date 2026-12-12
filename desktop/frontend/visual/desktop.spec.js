@@ -276,6 +276,27 @@ const views = [
     },
   },
   {
+    // The composer's two panels: the model picker is a gui Menu (a choice), the
+    // context gauge a gui Popover (details to read).
+    name: 'menu-model',
+    bridge: { ...chatted, GetSlashModels: { current: 'Fast', models: [{ name: 'Fast' }, { name: 'Deep', provider_model: 'anthropic/deep-1' }] } },
+    open: async (page) => {
+      await page.getByRole('region', { name: 'Recent chats' }).getByRole('button', { name: /Tighten the retry policy/ }).click()
+      await page.getByTitle('Fast').click()
+      await expect(page.getByRole('menuitemradio', { name: 'Deep' })).toBeVisible()
+      await expect(page.getByRole('menuitemradio', { name: 'Fast' })).toHaveAttribute('aria-checked', 'true')
+    },
+  },
+  {
+    name: 'popover-context',
+    bridge: { ...chatted, GetRunStatus: { context_tokens: 45000, context_window: 100000 } },
+    open: async (page) => {
+      await page.getByRole('region', { name: 'Recent chats' }).getByRole('button', { name: /Tighten the retry policy/ }).click()
+      await page.getByRole('button', { name: 'Context: 45% used' }).click()
+      await expect(page.getByRole('dialog', { name: 'Context window' })).toBeFocused()
+    },
+  },
+  {
     name: 'home-waiting',
     bridge: waiting,
     open: async (page) => {

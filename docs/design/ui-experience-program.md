@@ -2,7 +2,7 @@
 
 > **简体中文：** [阅读中文镜像](../zh-CN/design/UI体验专项.md)
 >
-> **Audience:** Portal, Desktop, and `@buildmax/gui` contributors · **Status:** active plan — partial
+> **Audience:** Portal, Desktop, and `@buildmax/gui` contributors · **Status:** implemented — closed 2026-12-12
 >
 > **Opened:** 2026-10-05
 
@@ -217,7 +217,12 @@ drawer is gui's, so each traps focus and returns it to its trigger; page,
 dialog, and banner actions are gui's `Button`; and Portal, Desktop, and gui draw
 one icon set from gui. Raw buttons remain only in specialized controls such as
 tab strips, tree rows, and the status bar. Desktop's menus moved to gui's
-`Menu` and a new `ContextMenu` on 2026-12-12. Desktop's data layer stays on Wails
+`Menu` and a new `ContextMenu` on 2026-12-12, and the composer's model picker to
+`Menu` and its context gauge to a new non-modal `Popover` the same day: a menu
+is for a choice, a popover for details to read. The composer's slash-command
+list stays the composer's own: it is a combobox's options, with focus kept in
+the text box that filters it, as `ChatComposer`'s ghost suggestion is, not an
+overlay that takes focus. Desktop's data layer stays on Wails
 bindings; the shared data interface remains the open question of the
 [client surface convergence proposal](../proposals/client-surface-convergence.md).
 
@@ -313,7 +318,7 @@ it as a global page, and Desktop's Home shows the same answer.
 | 2. Visual-language decision | Decided 2026-10-07: refine the current neutral style ([D1](#d1-audit-before-redesign)), and the landing page shows the work that needs the person ([D6](#d6-the-landing-page-shows-the-work-that-needs-the-person)). This record and the page-system record are updated | Decision, not a task |
 | 3. Portal rework | Blocker and Major findings resolved first, alternating with Desktop (tasks 22–36), then the rest | the needs-me landing, shell navigation, work naming, Administration labels, Workflow authoring, Files and Artifacts findability, and the schedule form (shipped) |
 | 4. Desktop rework | Same for Desktop; `App.jsx` decomposed where the findings touch it | narrow windows, first launch, the schedule form, the diff and terminal tabs, and the needs-me Home (shipped) |
-| 5. Chinese and re-audit | Complete `zh-CN` catalogs (shipped); the phase 0 journeys re-run in both locales and compared with the baseline: the [Portal](https://github.com/icloudbb/buildmax/blob/718a6ab3969d35bdba7f66013d8ccfefe7549af8/docs/contribute/exploratory-runs/2026-10-06-portal-ui-journey-audit.md) and [Desktop](https://github.com/icloudbb/buildmax/blob/718a6ab3969d35bdba7f66013d8ccfefe7549af8/docs/contribute/exploratory-runs/2026-10-06-desktop-ui-journey-audit.md) reports at commit `718a6ab3` | Ran 2026-12-03 ([Portal](https://github.com/icloudbb/buildmax/blob/f801f7344e246a098999427623f4a124b20165e5/docs/contribute/exploratory-runs/2026-12-03-portal-ui-reaudit.md), [Desktop](https://github.com/icloudbb/buildmax/blob/afa16c0a1f0e7a3ffbfa8d0109fcb4f2ab7069e6/docs/contribute/exploratory-runs/2026-12-03-desktop-ui-reaudit.md)): seven of eight baseline Majors resolved, and the eighth, Desktop D3, fixed on 2026-12-05; Portal N1, new, decided on 2026-12-10 and fixed by the cross-Space landing page; the Portal report's Minor and Cosmetic findings (N2–N9) fixed on 2026-12-11, and the Desktop report's (D7, N1–N3) on 2026-12-12 |
+| 5. Chinese and re-audit | Complete `zh-CN` catalogs (shipped); the phase 0 journeys re-run in both locales and compared with the baseline: the [Portal](https://github.com/icloudbb/buildmax/blob/718a6ab3969d35bdba7f66013d8ccfefe7549af8/docs/contribute/exploratory-runs/2026-10-06-portal-ui-journey-audit.md) and [Desktop](https://github.com/icloudbb/buildmax/blob/718a6ab3969d35bdba7f66013d8ccfefe7549af8/docs/contribute/exploratory-runs/2026-10-06-desktop-ui-journey-audit.md) reports at commit `718a6ab3` | Ran 2026-12-03 ([Portal](https://github.com/icloudbb/buildmax/blob/f801f7344e246a098999427623f4a124b20165e5/docs/contribute/exploratory-runs/2026-12-03-portal-ui-reaudit.md), [Desktop](https://github.com/icloudbb/buildmax/blob/afa16c0a1f0e7a3ffbfa8d0109fcb4f2ab7069e6/docs/contribute/exploratory-runs/2026-12-03-desktop-ui-reaudit.md)): seven of eight baseline Majors resolved, and the eighth, Desktop D3, fixed on 2026-12-05; Portal N1, new, decided on 2026-12-10 and fixed by the cross-Space landing page; the Portal report's Minor and Cosmetic findings (N2–N9) fixed on 2026-12-11, and the Desktop report's (D7, N1–N3) on 2026-12-12; a confirmation re-audit of v0.2.0-alpha.27 on 2026-12-12 found no Blocker and one new Major, Desktop's chat Delete removing a transcript without asking, fixed with Desktop's menus moving to gui ([#976](https://github.com/icloudbb/buildmax/pull/976)), and its Minor and Cosmetic findings were fixed in [#977](https://github.com/icloudbb/buildmax/pull/977); checking the Done-when conditions afterwards found the composer's model picker and context gauge still hand-rolled, moved to gui the same day |
 
 Phase 0 and the token, guardrail, and i18n tasks are independent and can run in
 parallel. Primitive and Desktop convergence work depends on token integrity.
@@ -363,6 +368,12 @@ shipped in that record as they land.
   locales.
 - The user manual, the Portal and Desktop architecture documents, and the
   current-state document describe the shipped result.
+
+*Met 2026-12-12.* The confirmation re-audit found one new Major (Desktop's chat
+Delete), so the re-audit condition did not hold as written. The maintainer
+accepted closing the program once it and every other finding of that re-audit
+were fixed, without a third full re-audit: the fix is a confirmation like its
+neighbours', and the regression and visual suites cover it.
 
 ## Open Questions
 
