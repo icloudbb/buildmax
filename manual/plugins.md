@@ -85,12 +85,23 @@ use open catalog mode. In either mode, an Agent loads only the plugins its
 definition names; naming none loads none. The release version belongs to the
 Space activation, not to each Agent.
 
-The Agent definition API accepts plugin catalog names. The Portal Agent modal
-does not expose that field yet. To inspect the Space side from a terminal:
+An Agent names its plugins in its Portal settings or through the Agent
+definition API. To read the Space side from a terminal — what it activated,
+what its runs may use, and what one release would add:
 
 ```bash
 buildmax plugin activations --space <space-id>
+buildmax plugin search pdf tables --space <space-id>
+buildmax plugin inspect <name> --space <space-id>
 ```
+
+`search` and `inspect` read the Space's activation ceiling: in a curated Space
+its enabled activations, and in an open one also every catalog plugin an Agent
+naming it would activate, at the release that would be pinned. Every search
+term must appear in a plugin's name, description, or skill and subagent names,
+and at most 20 results are shown. Neither command changes anything. An Agent
+running in that Space can run the same two commands through Bash without
+`--space`; they then read the run's own Space.
 
 When a worker claims a run, the server resolves and records exact release pins.
 The worker downloads only those packages with its run credential and

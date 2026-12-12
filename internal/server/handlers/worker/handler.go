@@ -154,6 +154,12 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	// here, and to the run's own pins besides.
 	mux.Handle("GET /api/worker/task-runs/{task_run_id}/plugins/{plugin_name}/{version}/download",
 		h.runScopedWorkerMiddleware(http.HandlerFunc(h.downloadPluginPackage)))
+	// The run's own space's activation ceiling, read-only, so an Agent can find
+	// a capability its selection lacks.
+	mux.Handle("GET /api/worker/task-runs/{task_run_id}/available-plugins",
+		h.runScopedWorkerMiddleware(http.HandlerFunc(h.searchAvailablePlugins)))
+	mux.Handle("GET /api/worker/task-runs/{task_run_id}/available-plugins/{plugin_name}",
+		h.runScopedWorkerMiddleware(http.HandlerFunc(h.getAvailablePlugin)))
 }
 
 func (h *Handler) announcer() *runterminal.Announcer {

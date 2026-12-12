@@ -131,3 +131,62 @@ type UpdateActivationRequest struct {
 type SetCurationRequest struct {
 	Curation coreplugin.Curation `json:"curation"`
 }
+
+// Available-plugin paths: a space's activation ceiling, read-only. A member
+// reads it on the space route; a run reads its own space's on the worker route,
+// through the run bridge. See docs/design/plugin-space-distribution.md §16.
+const (
+	// SpaceAvailablePath searches what the space's runs may use; the query
+	// goes in QuerySearch.
+	SpaceAvailablePath = "/api/spaces/%s/available-plugins"
+	// SpaceAvailablePluginPath is one plugin of it, with its capability report.
+	SpaceAvailablePluginPath = "/api/spaces/%s/available-plugins/%s"
+	// WorkerAvailablePath and WorkerAvailablePluginPath are the same reads for
+	// the space of the run the path names.
+	WorkerAvailablePath       = "/api/worker/task-runs/%s/available-plugins"
+	WorkerAvailablePluginPath = "/api/worker/task-runs/%s/available-plugins/%s"
+)
+
+// QuerySearch carries the search terms of an available-plugin search.
+const QuerySearch = "q"
+
+// AvailablePlugin is one plugin a space's runs may use and the exact release
+// they would get, with what that release contributes.
+//
+// It carries the catalog-safe capability report and nothing a run has no use
+// for — not the object key or the publisher — because a run reads it too.
+type AvailablePlugin struct {
+	Name        string `json:"name"`
+	DisplayName string `json:"display_name,omitempty"`
+	Description string `json:"description,omitempty"`
+	Version     string `json:"version"`
+	Digest      string `json:"digest"`
+	// Activated is false only in an open space, for a plugin no agent has
+	// named yet: naming it activates this release.
+	Activated  bool                  `json:"activated"`
+	Inspection coreplugin.Inspection `json:"inspection"`
+}
+
+// NewAvailablePlugin is the one conversion both routes use.
+func NewAvailablePlugin(p coreplugin.Plugin, r coreplugin.Release, activated bool) AvailablePlugin {
+	return AvailablePlugin{
+		Name:        p.Name,
+		DisplayName: p.DisplayName,
+		Description: p.Description,
+		Version:     r.Version,
+		Digest:      r.Digest,
+		Activated:   activated,
+		Inspection:  r.Inspection,
+	}
+}
+
+// AvailablePluginsResponse is one bounded page of a search.
+type AvailablePluginsResponse struct {
+	Curation coreplugin.Curation `json:"curation"`
+	Plugins  []AvailablePlugin   `json:"plugins"`
+	// Matches counts every match, of which Plugins holds the first few;
+	// Available counts the whole ceiling, so a miss can say whether the query
+	// or the space came up empty.
+	Matches   int `json:"matches"`
+	Available int `json:"available"`
+}

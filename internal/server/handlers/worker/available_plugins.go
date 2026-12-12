@@ -1,0 +1,87 @@
+package worker
+
+import (
+	"errors"
+	"net/http"
+
+	"github.com/icloudbb/buildmax/internal/core/apierr"
+	"github.com/icloudbb/buildmax/internal/infra/pluginwire"
+	"github.com/icloudbb/buildmax/internal/server/httputil"
+	pluginsvc "github.com/icloudbb/buildmax/internal/service/plugin"
+)
+
+// A run may read its own space's activation ceiling — what that space lets its
+// runs use, and what each release contributes — so an Agent that lacks a
+// capability can find one before anything is installed. The space comes from
+// the run, never the request, and the read changes nothing: it is the same
+// ceiling a member reads on the space route, not the deployment catalog, which
+// stays user-scoped. See docs/design/plugin-space-distribution.md §16.
+
+func (h *Handler) searchAvailablePlugins(w http.ResponseWriter, r *http.Request) {
+	spaceID, ok := h.runSpace(w, r, "search_available_plugins")
+	if !ok {
+		return
+	}
+	result, err := h.cfg.Plugins.Search(r.Context(), spaceID, r.URL.Query().Get(pluginwire.QuerySearch))
+	if err != nil {
+		httputil.WriteInternalError(w, err, "worker handler error", "handler", "search_available_plugins", "task_run_id", r.PathValue("task_run_id"))
+		return
+	}
+	out := pluginwire.AvailablePluginsResponse{
+		Curation:  result.Curation,
+		Plugins:   make([]pluginwire.AvailablePlugin, 0, len(result.Plugins)),
+		Matches:   result.Matches,
+		Available: result.Available,
+	}
+	for _, p := range result.Plugins {
+		out.Plugins = append(out.Plugins, pluginwire.NewAvailablePlugin(p.Plugin, p.Release, p.Activated))
+	}
+	httputil.WriteJSON(w, http.StatusOK, out)
+}
+
+func (h *Handler) getAvailablePlugin(w http.ResponseWriter, r *http.Request) {
+	name, ok := httputil.PathValue(w, r, "plugin_name")
+	if !ok {
+		return
+	}
+	spaceID, ok := h.runSpace(w, r, "get_available_plugin")
+	if !ok {
+		return
+	}
+	got, err := h.cfg.Plugins.AvailableNamed(r.Context(), spaceID, name)
+	switch {
+	case err == nil:
+		httputil.WriteJSON(w, http.StatusOK, pluginwire.NewAvailablePlugin(got.Plugin, got.Release, got.Activated))
+	case errors.Is(err, apierr.ErrNotFound):
+		httputil.WriteJSONError(w, http.StatusNotFound, "no plugin named "+name+" is in the catalog")
+	case errors.Is(err, pluginsvc.ErrNotActivated),
+		errors.Is(err, pluginsvc.ErrActivationSuspended),
+		errors.Is(err, pluginsvc.ErrExecutableContent),
+		errors.Is(err, pluginsvc.ErrNoActivatableRelease):
+		httputil.WriteJSONError(w, http.StatusUnprocessableEntity, err.Error())
+	default:
+		httputil.WriteInternalError(w, err, "worker handler error", "handler", "get_available_plugin", "task_run_id", r.PathValue("task_run_id"))
+	}
+}
+
+// runSpace resolves the space of the executing run the path names.
+func (h *Handler) runSpace(w http.ResponseWriter, r *http.Request, handler string) (string, bool) {
+	if h.cfg.Plugins == nil || h.cfg.Plugins.Activations == nil || h.cfg.Plugins.Spaces == nil || h.cfg.TaskRuns == nil {
+		httputil.WriteJSONError(w, http.StatusServiceUnavailable, "plugin activation is not configured")
+		return "", false
+	}
+	taskRunID := r.PathValue("task_run_id")
+	run, task, err := h.cfg.TaskRuns.GetTaskRunWithTask(r.Context(), taskRunID)
+	if err != nil {
+		httputil.WriteInternalError(w, err, "worker handler error", "handler", handler, "task_run_id", taskRunID)
+		return "", false
+	}
+	if run == nil || task == nil {
+		httputil.WriteJSONError(w, http.StatusNotFound, "run not found")
+		return "", false
+	}
+	if !requireRunning(w, run.Status) {
+		return "", false
+	}
+	return task.SpaceID, true
+}

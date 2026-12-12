@@ -879,7 +879,13 @@ They are not a conversation channel
 [design](design/scheduled-agent-execution.md)). Space plugin activation supports skill/subagent content but rejects
 releases containing hooks or MCP servers
 ([activation service](../internal/service/plugin/activation.go)). Foreground
-Conversations do not load Space plugins.
+Conversations do not load Space plugins. `buildmax plugin search` and `buildmax
+plugin inspect` read a Space's activation ceiling — the plugins its runs may use,
+the release each would get, and what that release adds — for a member with
+`--space`, and for a worker run's own Space through the run bridge; neither
+changes anything ([ceiling](../internal/service/plugin/available.go)). An Agent
+cannot yet install a plugin for its Task
+([design §16](design/plugin-space-distribution.md#16-task-scoped-autonomous-acquisition)).
 
 ## Qualification And Operating Evidence
 

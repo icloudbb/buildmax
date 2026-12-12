@@ -315,8 +315,9 @@ durable object is a **Plugin environment revision**: an immutable ordered set of
 `plugin_id`, version, package digest, package reference, source, installer,
 declared scope, and resolved permission revision.
 
-An Agent may use typed `PluginSearch`, `PluginInspect`, and `PluginInstall`
-capabilities. It may not make a durable installation by writing into
+An Agent searches, inspects, and installs Plugins through the `buildmax plugin`
+commands, as [agent-bridge-cli.md](./agent-bridge-cli.md) decides for every
+Server resource; search and inspection have shipped. It may not make a durable installation by writing into
 `buildmax-home/plugins/` with Bash. A catalog package is referenced without
 uploading its bytes again. A private or Agent-produced package is normalized,
 inspected, digest-verified, and stored once in the Plugin Package Store before
@@ -982,8 +983,9 @@ when a later persistent cache profile exists.
 - Attempt partial checkpoint capture for failure, cancellation, and graceful
   interruption without changing their terminal statuses.
 - Surface checkpoint failure without hiding result or Artifact success.
-- Add typed Plugin search, inspection, and Task-scoped installation; a committed
-  installation creates a new TaskRun boundary before the new capability loads.
+- Add Task-scoped Plugin installation to the `buildmax plugin` commands, beside
+  the search and inspection that have shipped; a committed installation creates
+  a new TaskRun boundary before the new capability loads.
 
 ### Phase 4 — Kubernetes And Product Evidence
 

@@ -111,8 +111,9 @@ func (h *Handler) recordPluginPins(r *http.Request, run *coretask.Run, pins []co
 // downloadPluginPackage serves one package to the run that was pinned to it.
 //
 // The route is run-scoped and so is what it will serve: only the releases this
-// run's own pins name. The user-facing catalog routes stay user-scoped — a run
-// token is not a user, and letting it browse would make it one.
+// run's own pins name. The deployment catalog routes stay user-scoped — a run
+// token is not a user, and letting it browse would make it one; what a run may
+// read is its own space's activation ceiling (available_plugins.go).
 func (h *Handler) downloadPluginPackage(w http.ResponseWriter, r *http.Request) {
 	taskRunID := r.PathValue("task_run_id")
 	name, ok := httputil.PathValue(w, r, "plugin_name")
