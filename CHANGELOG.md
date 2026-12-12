@@ -14,6 +14,49 @@ Unreleased entries live one per file under
 touch the same line. `./make changelog` prints what they currently say, and
 release preparation folds them into a dated section here.
 
+## [0.2.0-alpha.27] - 2026-12-12
+
+### Changed
+
+- Portal now opens on **Waiting on you**, a page listing the work waiting on
+  you in every Space you belong to, each item naming its Space, instead of a
+  section at the top of the current Space's Issues. Portal and Desktop read it
+  from the new `GET /api/needs-me`, which replaces
+  `GET /api/spaces/{space_id}/needs-me`.
+
+### Fixed
+
+- Desktop polish from the UI re-audit:
+  - Chat tool cards show their whole argument instead of clipping it. The
+    shared chat thread now sizes a bubble against the thread, which also gives
+    Portal's chat bubbles their full width.
+  - A failed run's report on an Issue leads to its explanation in Portal, with
+    the raw error folded away.
+  - The schedule form no longer says a filled working directory defaults to
+    home.
+  - New Project keeps the chosen folder's name visible.
+  - Tool-card arguments and the current chat's time in the sidebar now meet AA
+    contrast.
+
+- Portal polish from the UI re-audit: a role change's "Saved" message stays
+  under its row on a phone, schedules show their next and last run on the
+  schedule's own clock, a Workflow run names its steps "Step 1", "Step 2" as
+  the editor does, Space settings names the quota tier, page headers keep
+  their spacing when actions wrap, a one-step Workflow canvas no longer zooms
+  past its frame, Run details lists the run ID last, and Files uses line
+  icons.
+
+### Security
+
+- Go 1.26.12 and `golang.org/x/net` v0.64.0, closing five `net/http` and
+  `mime/multipart` vulnerabilities in the standard library (GO-2026-7037,
+  GO-2026-7039, GO-2026-7049, GO-2026-7051, GO-2026-7052), two of which also
+  affect `golang.org/x/net`.
+
+- `go.opentelemetry.io/otel` v1.47.0, closing a W3C baggage parsing memory
+  amplification (GO-2026-6975) in a package BuildMax imports through the
+  Anthropic SDK but does not call.
+
 ## [0.2.0-alpha.26] - 2026-12-05
 
 ### Added
@@ -4193,7 +4236,8 @@ its Portal image exists. This version replaces it.
 - Linux, macOS, and Windows archives with checksums and third-party notices.
 - Multi-architecture Linux container image published to GHCR.
 
-[Unreleased]: https://github.com/icloudbb/buildmax/compare/v0.2.0-alpha.26...HEAD
+[Unreleased]: https://github.com/icloudbb/buildmax/compare/v0.2.0-alpha.27...HEAD
+[0.2.0-alpha.27]: https://github.com/icloudbb/buildmax/compare/v0.2.0-alpha.26...v0.2.0-alpha.27
 [0.2.0-alpha.26]: https://github.com/icloudbb/buildmax/compare/v0.2.0-alpha.25...v0.2.0-alpha.26
 [0.2.0-alpha.25]: https://github.com/icloudbb/buildmax/compare/v0.2.0-alpha.24...v0.2.0-alpha.25
 [0.2.0-alpha.24]: https://github.com/icloudbb/buildmax/compare/v0.2.0-alpha.23...v0.2.0-alpha.24
