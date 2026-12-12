@@ -10,6 +10,7 @@ import (
 	"time"
 
 	coreissue "github.com/icloudbb/buildmax/internal/core/issue"
+	coretask "github.com/icloudbb/buildmax/internal/core/task"
 	"github.com/icloudbb/buildmax/internal/infra/httpclient"
 	"github.com/icloudbb/buildmax/internal/interface/auth"
 	"github.com/icloudbb/buildmax/internal/interface/client"
@@ -52,6 +53,11 @@ type IssueCommentPayload struct {
 	Mine      bool   `json:"mine"`
 	Body      string `json:"body"`
 	CreatedAt string `json:"created_at"`
+	// RunFailed marks an Agent's report of a run that failed. Its body is the
+	// server's error, which Portal's Task page explains along with the fix, so
+	// the view leads with that and opens Portal at PortalPath.
+	RunFailed  bool   `json:"run_failed"`
+	PortalPath string `json:"portal_path,omitempty"`
 }
 
 // IssueDetailPayload is one Issue with the context a person needs to act on it:
@@ -160,14 +166,34 @@ func (a *App) GetIssueDetail(spaceID, spaceName, issueID string) (*IssueDetailPa
 		out.Children = append(out.Children, issueItemPayload(spaceID, spaceName, child))
 	}
 	for _, comment := range comments {
-		out.Comments = append(out.Comments, IssueCommentPayload{
+		payload := IssueCommentPayload{
 			AuthorKind: comment.AuthorKind,
 			Mine:       comment.AuthorKind == coreissue.CommentAuthorUser && comment.AuthorID == userID,
 			Body:       comment.Body,
 			CreatedAt:  comment.CreatedAt.UTC().Format(time.RFC3339),
-		})
+		}
+		if taskID, ok := failedRunTask(ctx, c, token, spaceID, comment); ok {
+			payload.RunFailed = true
+			payload.PortalPath = portalPath(spaceID, "tasks", taskID)
+		}
+		out.Comments = append(out.Comments, payload)
 	}
 	return out, nil
+}
+
+// failedRunTask reports the task of the run an Agent comment reports on, when
+// that run failed. Only the run's status says so; the comment's text is not
+// read. A run that cannot be read leaves the comment as written: the thread
+// still shows, and the comment still says what happened.
+func failedRunTask(ctx context.Context, c *client.Client, token, spaceID string, comment coreissue.Comment) (string, bool) {
+	if comment.AuthorKind != coreissue.CommentAuthorAgent || comment.SourceTaskRunID == nil || *comment.SourceTaskRunID == "" {
+		return "", false
+	}
+	run, err := c.GetTaskRun(ctx, token, spaceID, *comment.SourceTaskRunID)
+	if err != nil || run.Status != string(coretask.RunStatusFailed) || run.TaskID == "" {
+		return "", false
+	}
+	return run.TaskID, true
 }
 
 // SetIssueStatus moves an Issue, carrying the version the view read. A newer

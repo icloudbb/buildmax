@@ -247,7 +247,10 @@ Issues you own can also be worked locally, where your files and tools are.
   and discussion. **Start chat** switches to the project you pick and opens a
   new chat there with the issue already in the message box, so you can edit it
   before sending. From the same view you can move the issue's status and post a
-  comment. The Issues entry does not appear when Desktop is not signed in.
+  comment. An Agent's report of a failed run says that the run failed and
+  offers **Open run in Portal**, where its page explains why and how to fix
+  it; the server's error text stays under **Error details**. The Issues entry
+  does not appear when Desktop is not signed in.
 
 Either way, returning the work is up to you: a comment says what was done, and
 a status change says whether it is finished. Planning and assigning work stays

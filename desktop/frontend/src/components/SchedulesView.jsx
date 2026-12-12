@@ -485,7 +485,7 @@ export function SchedulesView({ app, defaultWorkingDir = '' }) {
         <InfoModal title={editingID ? t('schedules.form.editTitle') : t('schedules.form.newTitle')} onClose={closeForm}>
           <form className="page-schedules__form" onSubmit={submit}>
             <label className="page-schedules__field">
-              <span>{t('schedules.form.workingDir')} <em>{t('schedules.form.workingDirHint')}</em></span>
+              <span>{t('schedules.form.workingDir')} <em>{t('schedules.form.optional')}</em></span>
               <div className="page-schedules__dir-row">
                 <input
                   type="text"

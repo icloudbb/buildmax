@@ -60,6 +60,25 @@ describe('IssuesView', () => {
     await waitFor(() => expect(app.GetIssueDetail).toHaveBeenCalledTimes(2));
   });
 
+  it("leads a failed run's report with Portal, keeping the raw error folded", async () => {
+    const failed = {
+      ...detailOf(newer),
+      comments: [{
+        author_kind: 'agent', mine: false, created_at: '2026-09-21T00:00:00Z',
+        body: 'Run failed.\n\nsecret grant unavailable: secret is disabled (409)',
+        run_failed: true, portal_path: '#/spaces/s_b/tasks/t_1',
+      }],
+    };
+    const app = makeApp({ GetIssueDetail: vi.fn(() => Promise.resolve(failed)), OpenInPortal: vi.fn(() => Promise.resolve()) });
+    renderView(app);
+    await openNewer();
+    expect(screen.getByText(/run failed\. Its page in Portal says why/)).toBeTruthy();
+    const error = screen.getByText(/secret is disabled/);
+    expect(error.closest('details').open).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Open run in Portal' }));
+    expect(app.OpenInPortal).toHaveBeenCalledWith('#/spaces/s_b/tasks/t_1');
+  });
+
   it('posts a comment as the person and re-reads the thread', async () => {
     const app = makeApp();
     renderView(app);

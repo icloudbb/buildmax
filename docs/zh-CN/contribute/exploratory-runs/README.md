@@ -30,4 +30,3 @@
 
 | 报告 | 界面 | 摘要 |
 |---|---|---|
-| [2026-12-03-desktop-ui-reaudit.md](2026-12-03-desktop-ui-reaudit.md) | Desktop | UI 专项阶段 5 复审：基线 4 个 Major 中 3 个已解决；应用启动后 Start chat 仍不会打开对话（D3）；新增 1 个 Minor、2 个 Cosmetic。 |

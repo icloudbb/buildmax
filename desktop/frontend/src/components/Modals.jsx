@@ -56,7 +56,7 @@ export function CreateProjectModal({ app, onCreate, onClose }) {
           {/* A folder picker, not an action: it shows the chosen path in place. */}
           <button type="button" className="folder-picker" onClick={handleBrowse}>
             {folderPath
-              ? <span className="folder-picker__path" title={folderPath}>{folderPath}</span>
+              ? <span className="folder-picker__path" title={folderPath}><bdi>{folderPath}</bdi></span>
               : <span className="folder-picker__placeholder">{t('home.create.chooseFolder')}</span>}
           </button>
         </Field>

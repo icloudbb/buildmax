@@ -196,12 +196,13 @@
   color: var(--color-link);
 }
 
+/* Quieter than the reply through its color alone: dimming it further would
+   take its argument below AA contrast. */
 .page-chat__tool-call {
   margin-top: 0.45rem;
   font-size: 0.82rem;
   font-family: var(--font-mono);
   color: var(--color-text-subtle);
-  opacity: 0.85;
 }
 
 .page-chat__tool-call summary {

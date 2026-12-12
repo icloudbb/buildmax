@@ -75,6 +75,38 @@ const changed = {
   },
 }
 
+// The worked machine's first chat after an Agent read and edited two files:
+// the tool cards of the 2026-12-03 re-audit, whose short paths were clipped.
+const toolCall = (id, name, args) => ({ id, name, arguments: JSON.stringify(args) })
+const chatted = {
+  ...changed,
+  GetSession: {
+    id: 'ses_1',
+    title: 'Tighten the retry policy',
+    created_at: '2026-03-04T13:00:00Z',
+    messages: [
+      { role: 'user', content: 'Edit src/main.go so main also prints "goodbye" on a second line, and delete the TODO line from NOTES.txt.' },
+      { role: 'assistant', content: '', tool_calls: [
+        toolCall('c1', 'Read', { file_path: 'src/main.go' }),
+        toolCall('c2', 'Read', { file_path: 'NOTES.txt' }),
+      ] },
+      { role: 'tool', tool_call_id: 'c1', content: 'package main' },
+      { role: 'tool', tool_call_id: 'c2', content: 'TODO: add a farewell' },
+      { role: 'assistant', content: '', tool_calls: [
+        toolCall('c3', 'Edit', { file_path: 'src/main.go', old_string: 'hello', new_string: 'goodbye' }),
+        toolCall('c4', 'Edit', { file_path: 'NOTES.txt', old_string: 'TODO: add a farewell\n', new_string: '' }),
+      ] },
+      { role: 'tool', tool_call_id: 'c3', content: 'Edited src/main.go' },
+      { role: 'tool', tool_call_id: 'c4', content: 'Edited NOTES.txt' },
+      { role: 'assistant', content: 'main now prints "goodbye" too, and the TODO line is gone.' },
+    ],
+  },
+  GetSessionForkTree: null,
+  GetSlashInfo: null,
+  // An opened session asks for any background job result waiting for it.
+  DeliverNextJobEvent: null,
+}
+
 // Signed in to a server, with work across two Spaces waiting on the person.
 const waiting = {
   ...worked,
@@ -163,6 +195,19 @@ const views = [
     },
   },
   {
+    name: 'chat-tools',
+    bridge: chatted,
+    open: async (page) => {
+      await page.getByRole('region', { name: 'Recent chats' }).getByRole('button', { name: /Tighten the retry policy/ }).click()
+      await expect(page.getByText('the TODO line is gone')).toBeVisible()
+      // Each card shows its whole argument: none is cut while the thread has room.
+      const args = page.locator('.page-chat__tool-call-args')
+      await expect(args).toHaveCount(4)
+      const clipped = await args.evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent))
+      expect(clipped).toEqual([])
+    },
+  },
+  {
     name: 'home-waiting',
     bridge: waiting,
     open: async (page) => {
@@ -176,6 +221,18 @@ const views = [
     open: async (page) => {
       await page.locator('.page-home__header').getByRole('button', { name: 'New Project' }).click()
       await expect(page.getByRole('dialog', { name: 'New Project' }).getByRole('heading', { name: 'New Project' })).toBeVisible()
+    },
+  },
+  {
+    // A folder deeper than the field is wide: the path gives up its start,
+    // never the folder's own name at its end.
+    name: 'new-project-folder',
+    bridge: { ...fresh, OpenFolderDialog: '/home/ada/src/clients/northwind/platform/services/billing/workers/greeter' },
+    open: async (page) => {
+      await page.locator('.page-home__header').getByRole('button', { name: 'New Project' }).click()
+      const dialog = page.getByRole('dialog', { name: 'New Project' })
+      await dialog.locator('.folder-picker').click()
+      await expect(dialog.getByLabel('Name')).toHaveValue('greeter')
     },
   },
   {
