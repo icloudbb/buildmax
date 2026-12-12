@@ -8,7 +8,7 @@
 
 import { useState } from 'react';
 import {
-  ChatIcon, CloseIcon, DiffIcon, FileIcon, GlobeIcon, MaximizeIcon, PlusIcon, RestoreIcon, SplitDownIcon, SplitRightIcon,
+  ChatIcon, CloseIcon, ContextMenu, MenuItem, MenuSeparator, DiffIcon, FileIcon, GlobeIcon, MaximizeIcon, PlusIcon, RestoreIcon, SplitDownIcon, SplitRightIcon,
   TerminalIcon,
 } from '@buildmax/gui';
 import { useT } from '../i18n';
@@ -136,7 +136,10 @@ export function TabBar({
           } : undefined}
           onContextMenu={(e) => {
             e.preventDefault();
-            setMenu({ key: tab.key, x: e.clientX, y: e.clientY });
+            // The context-menu key reports no pointer position; open under the tab.
+            const fromKey = e.clientX === 0 && e.clientY === 0;
+            const rect = e.currentTarget.getBoundingClientRect();
+            setMenu({ key: tab.key, x: fromKey ? rect.left : e.clientX, y: fromKey ? rect.bottom : e.clientY });
           }}
         >
           {renaming === tab.key ? (
@@ -249,29 +252,27 @@ export function TabBar({
           )}
         </div>
       )}
-      {menuTab && (
-        <>
-          {/* A pointer click-catcher for dismissing the menu, not a control. */}
-          <div className="context-menu__backdrop" role="presentation" onClick={closeMenu} onContextMenu={(e) => { e.preventDefault(); closeMenu(); }} />
-          <div className="context-menu context-menu--tab" style={{ position: 'fixed', top: menu.y, left: menu.x }} role="menu">
+      <ContextMenu at={menuTab ? menu : null} onClose={closeMenu} label={t('chat.tabs.menu')}>
+        {menuTab && (
+          <>
             {canRename && (
-              <button type="button" className="context-menu__item" onClick={() => { const target = menuTab; closeMenu(); startRename(target); }}>{t('shell.rename')}</button>
+              <MenuItem onSelect={() => startRename(menuTab)}>{t('shell.rename')}</MenuItem>
             )}
             {menuTab.closable !== false && (
-              <button type="button" className="context-menu__item" onClick={() => { closeMenu(); onClose(menuTab.key); }}>{t('shell.close')}</button>
+              <MenuItem onSelect={() => onClose(menuTab.key)}>{t('shell.close')}</MenuItem>
             )}
-            <button type="button" className="context-menu__item" disabled={!othersClosable} onClick={() => { closeMenu(); onCloseOthers?.(menuTab.key); }}>{t('chat.tabs.closeOthers')}</button>
-            <button type="button" className="context-menu__item" disabled={!rightClosable} onClick={() => { closeMenu(); onCloseRight?.(menuTab.key); }}>{t('chat.tabs.closeRight')}</button>
+            <MenuItem disabled={!othersClosable} onSelect={() => onCloseOthers?.(menuTab.key)}>{t('chat.tabs.closeOthers')}</MenuItem>
+            <MenuItem disabled={!rightClosable} onSelect={() => onCloseRight?.(menuTab.key)}>{t('chat.tabs.closeRight')}</MenuItem>
             {canCopyPath && (
               <>
-                <div className="context-menu__divider" />
-                <button type="button" className="context-menu__item" onClick={() => { closeMenu(); onCopyPath?.(menuTab.key, false); }}>{t('chat.tabs.copyRelative')}</button>
-                <button type="button" className="context-menu__item" onClick={() => { closeMenu(); onCopyPath?.(menuTab.key, true); }}>{t('chat.tabs.copyAbsolute')}</button>
+                <MenuSeparator />
+                <MenuItem onSelect={() => onCopyPath?.(menuTab.key, false)}>{t('chat.tabs.copyRelative')}</MenuItem>
+                <MenuItem onSelect={() => onCopyPath?.(menuTab.key, true)}>{t('chat.tabs.copyAbsolute')}</MenuItem>
               </>
             )}
-          </div>
-        </>
-      )}
+          </>
+        )}
+      </ContextMenu>
     </div>
   );
 }

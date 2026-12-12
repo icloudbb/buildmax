@@ -148,157 +148,54 @@
   cursor: default;
 }
 
-/* Launchpad: a status-bar button whose popover opens upward, above the bar. */
+/* Launchpad: placement only. gui's Menu draws the panel above the status bar,
+   aligned to the button's end, and its items keep long names on one line. */
 .launchpad {
-  position: relative;
   display: inline-flex;
   flex: 0 0 auto;
 }
 
-.launchpad-popover {
-  position: absolute;
+/* The anchor is only the button's width, so the panel sizes to its items. */
+.launchpad-menu {
   right: 0;
-  bottom: 26px;
-  z-index: 50;
-  min-width: 200px;
-  max-width: 320px;
-  max-height: 320px;
-  overflow-y: auto;
-  padding: 4px;
-  background: var(--color-bg-elevated);
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  box-shadow: var(--shadow-popover);
-  color: var(--color-text);
+  left: auto;
+  width: max-content;
+  max-width: 20rem;
 }
 
-.launchpad-popover__title {
-  padding: 4px 8px;
-  font-size: 0.7rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--color-text-muted);
+.launchpad-menu__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .launchpad-empty {
-  padding: 6px 8px;
+  font-size: 0.85rem;
   color: var(--color-text-muted);
 }
 
-.launchpad-item {
+.launchpad-manage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.launchpad-manage__row {
   display: flex;
   align-items: center;
-  gap: 2px;
-  border-radius: 4px;
+  gap: var(--space-2);
 }
 
-.launchpad-item:hover {
-  background: var(--color-border);
-}
-
-.launchpad-item__launch {
+.launchpad-manage__name {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  text-align: left;
-  background: none;
-  border: none;
-  padding: 6px 8px;
-  color: inherit;
-  font-size: 0.8rem;
-  cursor: pointer;
-}
-
-.launchpad-item__remove {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  background: none;
-  border: none;
-  padding: 0 8px;
-  color: var(--color-text-muted);
-  cursor: pointer;
-}
-
-.launchpad-item__remove .bm-icon {
-  width: 12px;
-  height: 12px;
-}
-
-.launchpad-item__remove:hover {
-  color: var(--color-text);
-}
-
-.launchpad-actions {
-  margin-top: 4px;
-  border-top: 1px solid var(--color-border);
-}
-
-.launchpad-add {
-  display: block;
-  width: 100%;
-  padding: 6px 8px;
-  background: none;
-  border: none;
-  color: var(--color-accent);
-  font-size: 0.8rem;
-  text-align: left;
-  cursor: pointer;
-}
-
-.launchpad-add[disabled] {
-  opacity: 0.6;
-  cursor: default;
-}
-
-.launchpad-urlform {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 6px 8px;
-}
-
-.launchpad-urlform__input {
-  width: 100%;
-  padding: 4px 6px;
-  background: var(--color-bg);
-  border: 1px solid var(--color-border);
-  border-radius: 4px;
-  color: inherit;
-  font-size: 0.8rem;
-}
-
-.launchpad-urlform__row {
-  display: flex;
-  gap: 6px;
-}
-
-.launchpad-urlform__save,
-.launchpad-urlform__cancel {
-  padding: 4px 10px;
-  border: 1px solid var(--color-border);
-  border-radius: 4px;
-  font-size: 0.75rem;
-  cursor: pointer;
-}
-
-.launchpad-urlform__save {
-  background: var(--color-accent);
-  border-color: var(--color-accent);
-  color: var(--color-accent-text);
-}
-
-.launchpad-urlform__save[disabled] {
-  opacity: 0.6;
-  cursor: default;
-}
-
-.launchpad-urlform__cancel {
-  background: none;
-  color: inherit;
 }
 
 .workspace-grid__row {
@@ -553,35 +450,6 @@
 
 .workspace-tabs__tab--drop-after {
   box-shadow: inset -2px 0 0 var(--color-accent);
-}
-
-/* Tab context menu. It reuses .context-menu (see sidebar.css) for its frame; the
-   backdrop catches the next click anywhere to dismiss it, and it is positioned
-   at the pointer via an inline fixed top/left. */
-.context-menu__backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 300;
-}
-
-.context-menu--tab {
-  z-index: 301;
-}
-
-.context-menu__divider {
-  height: 1px;
-  margin: 0.25rem 0.5rem;
-  background: var(--color-border);
-}
-
-.context-menu__item:disabled {
-  color: var(--color-text-subtle);
-  opacity: 0.5;
-  cursor: default;
-}
-
-.context-menu__item:disabled:hover {
-  background: none;
 }
 
 /* Inline rename input, sized to sit in place of a tab's title (chat/terminal). */

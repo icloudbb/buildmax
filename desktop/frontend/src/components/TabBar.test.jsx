@@ -97,6 +97,18 @@ describe('TabBar', () => {
   describe('context menu', () => {
     const openMenu = (name) => fireEvent.contextMenu(screen.getByRole('tab', { name }).closest('.workspace-tabs__tab'));
 
+    it('is a named menu of menu items, moved by arrow keys and closed by Escape', () => {
+      render(<TabBar tabs={tabs} activeKey="chat:s1" onSelect={() => {}} onClose={() => {}} onCloseOthers={() => {}} />);
+      openMenu(/Terminal 1/);
+      const menu = screen.getByRole('menu', { name: 'Tab actions' });
+      const items = screen.getAllByRole('menuitem');
+      expect(document.activeElement).toBe(items[0]);
+      fireEvent.keyDown(menu, { key: 'ArrowDown' });
+      expect(document.activeElement).toBe(items[1]);
+      fireEvent.keyDown(menu, { key: 'Escape' });
+      expect(screen.queryByRole('menu')).toBeNull();
+    });
+
     it('offers bulk closes and reports them for the right tab', () => {
       const onCloseOthers = vi.fn();
       const onCloseRight = vi.fn();

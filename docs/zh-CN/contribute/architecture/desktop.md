@@ -100,7 +100,7 @@ Project 的中央界面是由 tab 组成的网格。每个 tab 渲染一种类�
 
 浏览器 tab 显示某个 Session 中 Agent 浏览器页面的只读实时视图，由 `desktop/browser/frame` 屏幕流渲染。
 
-状态栏是全局的：在 Home 和 Project 中都包含侧边栏开关（同一个按钮负责隐藏和显示侧边栏）、Launchpad 和主题切换，打开 Project 时还会增加新建终端和网格/tab 切换控件。Launchpad 是一组快速启动条目（应用、可执行文件、文档或 URL，可带参数），由 `internal/infra/locallaunchpadstore` 保存在 `<BUILDMAX_HOME>/launchpad.json` 中。条目是全局的，而不是按 Project 划分。`LaunchEntry` 把目标交给操作系统（macOS 上用 `open`，Windows 上用 `start`，Linux 上用 `xdg-open` 或直接执行目标），且不等待其结束，因此固定的网站在默认浏览器中打开，而不是在 tab 中。
+状态栏是全局的：在 Home 和 Project 中都包含侧边栏开关（同一个按钮负责隐藏和显示侧边栏）、Launchpad 和主题切换，打开 Project 时还会增加新建终端和网格/tab 切换控件。Launchpad 是一组快速启动条目（应用、可执行文件、文档或 URL，可带参数），由 `internal/infra/locallaunchpadstore` 保存在 `<BUILDMAX_HOME>/launchpad.json` 中。条目是全局的，而不是按 Project 划分。`LaunchEntry` 把目标交给操作系统（macOS 上用 `open`，Windows 上用 `start`，Linux 上用 `xdg-open` 或直接执行目标），且不等待其结束，因此固定的网站在默认浏览器中打开，而不是在 tab 中。Launchpad 按钮打开一个列出条目和添加操作的菜单；按网址添加网站和移除条目需要表单，因此各自打开一个对话框。
 
 界面文案来自 `desktop/frontend/src/i18n/`：每个区域一个文件，英文与简体中文放在一起，
 使用与 Portal 相同的 `@buildmax/gui` `LocaleProvider` 与翻译函数。`main.jsx` 用该
@@ -108,14 +108,15 @@ provider 包裹整个应用，因此 `App` 自身也能翻译其横幅与状态�
 与主题一样保存在 webview 的本地存储中。`catalog.test.js` 会在某个键缺少中文或占位符
 不一致时失败。未包裹 provider 渲染的组件（例如组件测试中）显示英文。
 
-对话框、抽屉、操作按钮和图标都来自 `@buildmax/gui`。每个对话框都是 gui 的 `BaseModal`：
+对话框、抽屉、菜单、操作按钮和图标都来自 `@buildmax/gui`。每个对话框都是 gui 的 `BaseModal`：
 `components/Modals.jsx` 包含新建 Project、`InfoModal`（大尺寸、可滚动的形式，供斜杠命令的列表、
 History 选择器和定时任务对话框使用，操作栏固定在底部）以及用于破坏性确认的 `ConfirmModal`。后台作业抽屉是从末端边缘
 滑入的 gui `Drawer`。它们打开时把焦点移入，Tab 不会离开，Escape 关闭，并把焦点还给打开它的元素；
-在对话框之上打开的确认框会独自响应 Escape。`Overlays.test.jsx` 逐类检查这些行为。页面、对话框和
+在对话框之上打开的确认框会独自响应 Escape。`Overlays.test.jsx` 逐类检查这些行为。所有菜单都来自 gui：用户菜单、项目与对话行菜单以及
+Launchpad 使用 `Menu`，tab 条的右键菜单使用 `ContextMenu`，它在指针处打开，用上下文菜单键打开时
+则出现在 tab 下方。它们都可用方向键移动，Escape 或 Tab 关闭，并把焦点还给打开它的元素。页面、对话框和
 横幅中的操作使用 gui 的 `Button` 与 `IconButton`。原生 `<button>` 只保留在专门控件中：tab 条与分段
-切换、树和列表行、状态栏以及面板和 tab 的边框控件、输入框及其模型选择器、上下文菜单与 Launchpad
-弹出层（直到 Desktop 采用 gui 的 `Menu`）、审批选项，以及文件视图的工具栏。图标来自 gui 的图标集；
+切换、树和列表行、状态栏以及面板和 tab 的边框控件、输入框及其模型选择器、审批选项，以及文件视图的工具栏。图标来自 gui 的图标集；
 tab 条为每种 tab 显示一个线条图标。最大化的窗格在遮罩之上浮于网格前方，但它是工作台的一种布局，
 不是对话框。
 
@@ -150,7 +151,7 @@ Issue，显示单个 Issue 的描述、子 Issue 和最近讨论，可以改变�
 ## 修改检查清单
 
 - 将 Wails 绑定保留在 `internal/interface/desktop`；不要在前端或命令包中组装另一套 Agent 运行时。
-- 共享展示保留在 `gui`，Desktop 专属状态保留在 `desktop/frontend`。对话框、抽屉、操作按钮和图标取自 `gui`；Desktop CSS 可以安排它们的位置和尺寸，但不重新定义其样式。
+- 共享展示保留在 `gui`，Desktop 专属状态保留在 `desktop/frontend`。对话框、抽屉、菜单、操作按钮和图标取自 `gui`；Desktop CSS 可以安排它们的位置和尺寸，但不重新定义其样式。
 - 颜色取自 `gui/src/theme.css` 的 token；Desktop CSS 不包含颜色字面量，也不引用未定义的自定义属性，由 `./make check desktop` 强制执行。`desktop/frontend/src/lib/terminalTheme.js` 中的 xterm 配色是唯一例外。
 - 修改持久化 Desktop 状态时保留 JSON 字段名和 Project 文件格式。
 - Go 桥接变更用 `./make test` 测试；前端变更用 `./make check desktop`；原生打包边界用 `./make build`。

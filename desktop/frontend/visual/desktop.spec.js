@@ -208,6 +208,51 @@ const views = [
     },
   },
   {
+    // The shared menus Desktop draws from gui: a button menu with a
+    // destructive item, the user menu, a right-click menu, and a menu at the
+    // bottom of the window.
+    name: 'menu-project',
+    bridge: worked,
+    open: async (page) => {
+      const row = page.locator('.sidebar__row', { hasText: 'analytical-engine' }).first()
+      await row.hover()
+      await row.getByRole('button', { name: 'Project options' }).click()
+      await expect(page.getByRole('menu', { name: 'Project options' })).toBeVisible()
+    },
+  },
+  {
+    name: 'menu-user',
+    bridge: worked,
+    open: async (page) => {
+      await page.locator('.sidebar__user-trigger').click()
+      await expect(page.getByRole('menuitemradio', { name: 'English' })).toBeVisible()
+    },
+  },
+  {
+    name: 'menu-tab',
+    bridge: chatted,
+    open: async (page) => {
+      await page.getByRole('region', { name: 'Recent chats' }).getByRole('button', { name: /Tighten the retry policy/ }).click()
+      await page.getByRole('tab', { name: /Tighten the retry policy/ }).click({ button: 'right' })
+      await expect(page.getByRole('menu', { name: 'Tab actions' })).toBeVisible()
+    },
+  },
+  {
+    name: 'menu-launchpad',
+    bridge: {
+      ...chatted,
+      ListLaunchpadEntries: [
+        { id: 'lp_1', name: 'Grafana', target: 'https://grafana.example.com' },
+        { id: 'lp_2', name: 'Terminal', target: '/Applications/Utilities/Terminal.app' },
+      ],
+    },
+    open: async (page) => {
+      await page.getByRole('region', { name: 'Recent chats' }).getByRole('button', { name: /Tighten the retry policy/ }).click()
+      await page.getByRole('button', { name: 'Launchpad' }).click()
+      await expect(page.getByRole('menuitem', { name: 'Grafana' })).toBeVisible()
+    },
+  },
+  {
     name: 'home-waiting',
     bridge: waiting,
     open: async (page) => {
