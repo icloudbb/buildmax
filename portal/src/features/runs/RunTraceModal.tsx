@@ -25,6 +25,7 @@ import { describeBoundary, describeMCP, formatDuration, runElapsed } from "./sum
 import { explainRunFailure } from "./failure"
 import { FailureFixLink, failureFixLink, RunFailureNotice } from "./RunFailureNotice"
 import { useCanManageSpace, useSecretName } from "./useSecretName"
+import { CopyableId } from "../../components/CopyableId"
 
 interface RunTraceModalProps {
   open: boolean
@@ -722,7 +723,6 @@ export function RunTraceModal({ open, spaceId, token, taskRunId, onClose }: RunT
       className="modal--large"
     >
       <div className="modal__body">
-        <p className="modal__hint">{taskRunId ?? ""}</p>
         {loading ? (
           <Spinner />
         ) : (
@@ -751,6 +751,13 @@ export function RunTraceModal({ open, spaceId, token, taskRunId, onClose }: RunT
             <SpendSection calls={calls} error={callsError} trace={trace} />
           </>
         )}
+        {/* Diagnostics, last: the run's id is for a report or a log search,
+            not the line a reader opens with. */}
+        {taskRunId ? (
+          <p className="modal__hint">
+            <CopyableId label={t("runs.runId")} id={taskRunId} />
+          </p>
+        ) : null}
       </div>
       <div className="modal__actions">
         <Button variant="secondary" onClick={onClose}>

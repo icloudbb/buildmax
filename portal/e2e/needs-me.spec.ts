@@ -232,7 +232,7 @@ test("the work waiting on a person in another Space is listed, and each item ope
   await page.goto("/")
   await requestLink.click()
   await expect(page).toHaveURL(new RegExp(`${spacePath}/workflow-runs/${seeded.workflowRunId}$`))
-  await expect(page.getByRole("region", { name: "Request from step approve" })).toBeVisible()
+  await expect(page.getByRole("region", { name: "Request from step 1" })).toBeVisible()
   if (seeded.askingTaskId) {
     await page.goto("/")
     await awaitingLink.click()

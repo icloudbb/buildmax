@@ -147,6 +147,14 @@ test("raising a member to Admin asks first, and every role change says what it s
   await select.selectOption("admin")
   await expect(row.getByRole("status")).toHaveText(`Saved. ${name} is now admin.`)
   await expect(select).toHaveValue("admin")
+  // At a phone's width the message is the row's next line, not a column
+  // beside the card that only scrolling sideways reveals.
+  await page.setViewportSize({ width: 390, height: 844 })
+  const rowBox = await row.boundingBox()
+  const savedBox = await row.getByRole("status").boundingBox()
+  expect(savedBox!.x + savedBox!.width).toBeLessThanOrEqual(rowBox!.x + rowBox!.width)
+  expect(savedBox!.y).toBeGreaterThan(rowBox!.y)
+  await page.setViewportSize({ width: 1280, height: 900 })
   expect((await roster()).find((m) => m.user_email === email)?.role).toBe("admin")
 
   // Lowering a role takes nothing the owner cannot give back, so it asks

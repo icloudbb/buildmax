@@ -394,6 +394,9 @@ export function WorkflowVisualEditor({ state, agents, disabled }: WorkflowVisual
                   nodesConnectable={!disabled}
                   elementsSelectable
                   fitView
+                  // Fitting zooms out to show a large plan, never in: a lone
+                  // step at the default cap (2x) outgrows the canvas.
+                  fitViewOptions={{ maxZoom: 1 }}
                   minZoom={0.2}
                 >
                   <MeasureRebuiltNodes nodes={nodes} />

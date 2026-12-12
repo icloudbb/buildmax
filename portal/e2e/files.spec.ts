@@ -27,6 +27,9 @@ test("an uploaded file is listed and readable in Files", async ({ page }) => {
   // The root folder is selected on load, which is where an upload lands.
   const entry = page.getByRole("button", { name })
   await expect(entry).toBeVisible()
+  // Line icons from the shared set, not emoji that render per platform font.
+  await expect(entry.locator("svg")).toHaveCount(1)
+  await expect(entry).not.toContainText("📄")
 
   await entry.click()
   const viewer = page.getByLabel("File content")

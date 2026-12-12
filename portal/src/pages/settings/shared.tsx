@@ -6,6 +6,7 @@ import { useSpace } from "../../contexts/SpaceContext"
 import { describeQuotaPressure, getUsage } from "../../features/usage"
 import { formatAmount } from "../../features/runs/spend"
 import { formatSize } from "../../features/artifacts"
+import { quotaTierLabel } from "../../features/admin/labels"
 import {
   acceptInvitation,
   getMyInvitations,
@@ -462,7 +463,7 @@ export function SpaceOverviewSection({
         </div>
         <div>
           <dt>{t("settings.overview.tier")}</dt>
-          <dd>{loadingUsage ? loading : usage?.tier ?? unavailable}</dd>
+          <dd>{loadingUsage ? loading : usage?.tier ? quotaTierLabel(usage.tier, t) : unavailable}</dd>
         </div>
         <div>
           <dt>{t("settings.overview.runs")}</dt>

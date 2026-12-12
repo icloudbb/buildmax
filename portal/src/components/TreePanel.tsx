@@ -1,3 +1,4 @@
+import { ChevronDownIcon, ChevronRightIcon } from "@buildmax/gui"
 import type { ExploreNode } from "../lib/types"
 import { isFolder } from "../lib/explore"
 
@@ -44,9 +45,11 @@ export function TreePanel({
         aria-current={isSelected ? "true" : undefined}
       >
         {folderChildren.length > 0 ? (
-          <span className="explore-tree__icon" aria-hidden>
-            {isExpanded ? "▼" : "▶"}
-          </span>
+          isExpanded ? (
+            <ChevronDownIcon className="explore-tree__icon" aria-hidden />
+          ) : (
+            <ChevronRightIcon className="explore-tree__icon" aria-hidden />
+          )
         ) : (
           <span className="explore-tree__icon explore-tree__icon--empty" aria-hidden />
         )}

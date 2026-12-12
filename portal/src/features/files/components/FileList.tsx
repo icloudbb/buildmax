@@ -1,3 +1,4 @@
+import { FileIcon, FolderIcon } from "@buildmax/gui"
 import { cn } from "../../../lib/cn"
 import type { ExploreNode } from "../../../lib/types"
 import { useT } from "../../../i18n"
@@ -44,7 +45,7 @@ export function FileList({
                   className="page-explore__link"
                   onClick={() => onSelectFolder(node.id)}
                 >
-                  <span className="page-explore__icon page-explore__icon--folder" aria-hidden>📁</span>
+                  <FolderIcon className="page-explore__icon" aria-hidden />
                   <span className="page-explore__artifact-title">{node.name}</span>
                 </button>
               ) : (
@@ -56,7 +57,7 @@ export function FileList({
                   )}
                   onClick={() => onSelectFile(node)}
                 >
-                  <span className="page-explore__icon page-explore__icon--file" aria-hidden>📄</span>
+                  <FileIcon className="page-explore__icon" aria-hidden />
                   <span className="page-explore__artifact-title">{node.name}</span>
                 </button>
               )}

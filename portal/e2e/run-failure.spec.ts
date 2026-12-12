@@ -106,6 +106,8 @@ test("a run refused for a disabled Secret grant names it, leads with the fix, an
   await expect(runDetails).toContainText(TITLE)
   await expect(runDetails).toContainText("This run has no trace.")
   await expect(runDetails.getByRole("link", { name: FIX })).toBeVisible()
+  // The run's id closes the details as labelled diagnostics; it does not open them.
+  await expect(runDetails.locator(".modal__body > :last-child")).toContainText("Run ID")
   expect(notFound, "Run details made a request that 404s").toEqual([])
 
   // The same explanation in Chinese.

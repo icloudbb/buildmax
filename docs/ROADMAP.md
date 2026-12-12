@@ -377,18 +377,19 @@ Artifacts findability, and Desktop's narrow windows, first launch, diff and
 terminal tabs, schedule form, and a Home across Spaces that shows what waits on
 the person followed by 2026-12-03. The CLI/TUI is out of scope.
 
-**Next:** triage the
-[Portal](contribute/exploratory-runs/2026-12-03-portal-ui-reaudit.md) and
+**Next:** finish the
 [Desktop](contribute/exploratory-runs/2026-12-03-desktop-ui-reaudit.md)
-re-audit of 2026-12-03, which ran after the last rework tasks shipped. It
+re-audit of 2026-12-03; the Portal half has no open finding. The re-audit ran
+after the last rework tasks shipped. It
 resolved seven of the eight baseline Majors. The eighth, Desktop's Start chat
 opening no chat the first time after the app starts (D3), was fixed on
 2026-12-05. The one new Major, a member of several Spaces landing in Portal
 where nothing waits while their work waits in another Space (N1), was decided
 on 2026-12-10: Portal now lands on the work waiting on the person across every
 Space they belong to, read once from the account-scoped `GET /api/needs-me`
-that Desktop's Home shares. What remains is the re-audit's Minor and Polish
-findings (N2–N9).
+that Desktop's Home shares. Portal's Minor and Cosmetic findings (N2–N9) were
+fixed on 2026-12-11. What remains is Desktop's: its new Minor and two Cosmetic
+findings, and D7.
 
 **Done when:** every Blocker and Major audit finding is resolved or accepted
 with a reason and a re-audit finds none new, the token, contrast, and

@@ -44,7 +44,10 @@ test("the space overview reports the deployment's quota tier and what it counted
   // Compared against what the deployment answered rather than a hard-coded
   // tier. The claim is that Portal reports this server, and pinning the value
   // here would instead assert what the smoke's server.yaml happens to say.
-  await expect(summaryValue(page, "Quota tier")).toHaveText(usage.tier)
+  // Named as Administration names it, not by its configuration key.
+  const tierNames: Record<string, string> = { free_trial: "Free trial", pro: "Pro" }
+  expect(tierNames[usage.tier], `no display name for tier ${usage.tier}`).toBeDefined()
+  await expect(summaryValue(page, "Quota tier")).toHaveText(tierNames[usage.tier])
   await expect(summaryValue(page, "Your role")).toHaveText("owner")
 
   // The limit half is the part that has to have crossed the wire. Rendered

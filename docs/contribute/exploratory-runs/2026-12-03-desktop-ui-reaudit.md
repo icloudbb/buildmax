@@ -9,7 +9,7 @@ phase 0 journeys after every phase 4 rework task merged, and compares the result
 with the
 [2026-10-06 Desktop baseline](https://github.com/icloudbb/buildmax/blob/718a6ab3969d35bdba7f66013d8ccfefe7549af8/docs/contribute/exploratory-runs/2026-10-06-desktop-ui-journey-audit.md)
 (finding IDs D1–D20 refer to it). The Portal half is
-[2026-12-03-portal-ui-reaudit.md](2026-12-03-portal-ui-reaudit.md).
+[2026-12-03-portal-ui-reaudit.md](https://github.com/icloudbb/buildmax/blob/f801f7344e246a098999427623f4a124b20165e5/docs/contribute/exploratory-runs/2026-12-03-portal-ui-reaudit.md), at commit `f801f734`; its findings are all fixed.
 
 **The operator was an Agent with repository knowledge, not a new person.** It
 judged each step by what is on screen and used the code only to explain a

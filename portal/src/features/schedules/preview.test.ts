@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { translate, type MessageKey } from "../../i18n"
-import { describeFieldError, formatRunInZone } from "./preview"
+import { describeFieldError, formatRunInZone, formatScheduleTime } from "./preview"
 
 const en = (key: MessageKey) => translate("en", key)
 
@@ -21,5 +21,17 @@ describe("formatRunInZone", () => {
   it("shows a run on the schedule's clock, not the browser's", () => {
     // 01:00 UTC is 09:00 in Shanghai.
     expect(formatRunInZone("2000-01-03T01:00:00Z", "Asia/Shanghai", "en-US")).toContain("09:00")
+  })
+})
+
+describe("formatScheduleTime", () => {
+  it("shows a stored fire time on the schedule's clock, as the form previews it", () => {
+    const at = "2000-01-03T01:00:00Z"
+    expect(formatScheduleTime(at, "Asia/Shanghai", "en-US")).toBe(formatRunInZone(at, "Asia/Shanghai", "en-US"))
+  })
+
+  it("reads a missing time as a dash, and an unknown zone as the browser's clock", () => {
+    expect(formatScheduleTime(null, "Asia/Shanghai", "en-US")).toBe("—")
+    expect(formatScheduleTime("2000-01-03T01:00:00Z", "Not/AZone", "en-US")).toContain("2000")
   })
 })
