@@ -286,20 +286,25 @@
   color: var(--color-text-subtle);
 }
 
-/* Actions sit over the row's end and replace its meta on hover or focus. */
+/* Actions sit over the row's end and replace its meta on hover or focus.
+   Collapsed rather than display: none, so a dialog opened from the row's menu
+   can still return focus to the menu's button when it closes. */
 .sidebar__row-actions {
   flex-shrink: 0;
-  display: none;
+  display: flex;
   align-items: center;
   gap: 2px;
-  padding-right: 4px;
+  width: 0;
+  overflow: hidden;
   position: relative;
 }
 
 .sidebar__row:hover .sidebar__row-actions,
 .sidebar__row:focus-within .sidebar__row-actions,
 .sidebar__row-actions:has([aria-expanded="true"]) {
-  display: flex;
+  width: auto;
+  padding-right: 4px;
+  overflow: visible;
 }
 
 /* Placement only: gui's Menu draws the panel, aligned to the row's end. */

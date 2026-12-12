@@ -38,6 +38,8 @@ export const homeMessages = {
     'home.deleteProject.messageUnknown': 'This project still has some session(s). Delete the project and its sessions? Files in the project folder are not touched.',
     'home.clearSessions.title': 'Clear all sessions',
     'home.clearSessions.message': 'Clear all sessions for {name}? This does not delete files in the project folder.',
+    'home.deleteSession.title': 'Delete chat',
+    'home.deleteSession.message': 'Delete “{title}”? Its conversation cannot be recovered. Files in the project folder are not touched.',
   },
   'zh-CN': {
     'home.title': '继续你的工作',
@@ -76,5 +78,7 @@ export const homeMessages = {
     'home.deleteProject.messageUnknown': '此项目仍有会话。要删除项目及其会话吗？项目文件夹中的文件不受影响。',
     'home.clearSessions.title': '清空所有会话',
     'home.clearSessions.message': '要清空 {name} 的所有会话吗？项目文件夹中的文件不会被删除。',
+    'home.deleteSession.title': '删除对话',
+    'home.deleteSession.message': '要删除“{title}”吗？对话内容无法恢复。项目文件夹中的文件不受影响。',
   },
 };

@@ -221,6 +221,29 @@ const views = [
     },
   },
   {
+    // Deleting a chat cannot be undone, so it asks first. Cancel returns focus
+    // to the row's menu button, which stays focusable while the dialog is open.
+    name: 'delete-chat',
+    bridge: worked,
+    open: async (page) => {
+      await page.locator('.sidebar__row', { hasText: 'analytical-engine' }).first().locator('.sidebar__row-main').click()
+      const row = page.locator('.sidebar__row--nested', { hasText: 'Explain the scheduler lease' })
+      await row.hover()
+      const options = row.getByRole('button', { name: 'Session options' })
+      await options.click()
+      await page.getByRole('menuitem', { name: 'Delete' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Delete chat' })
+      await expect(dialog).toContainText('Explain the scheduler lease')
+      await dialog.getByRole('button', { name: 'Cancel' }).click()
+      await expect(dialog).toBeHidden()
+      await expect(options).toBeFocused()
+      await expect(row).toBeVisible()
+      await options.click()
+      await page.getByRole('menuitem', { name: 'Delete' }).click()
+      await expect(page.getByRole('dialog', { name: 'Delete chat' })).toBeVisible()
+    },
+  },
+  {
     name: 'menu-user',
     bridge: worked,
     open: async (page) => {

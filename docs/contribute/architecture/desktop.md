@@ -381,8 +381,9 @@ inside when it opens, keeps Tab inside, closes on Escape, and returns focus to
 what opened it; a confirmation opened over a dialog answers Escape alone.
 `Overlays.test.jsx` checks each kind. Every menu is gui's: the user menu, the
 project and chat row menus, and the Launchpad are `Menu`, and the tab strip's
-right-click menu is `ContextMenu`, which opens at the pointer, or under the tab
-from the context-menu key. Each moves with the arrow keys, closes on Escape or
+right-click menu is `ContextMenu`, which opens at the pointer and also from the
+context-menu key. Deleting a chat from its row menu asks first, as clearing a
+project's chats and deleting a project do. Each moves with the arrow keys, closes on Escape or
 Tab, and returns focus to what opened it. Page, dialog, and banner actions are
 gui's `Button` and `IconButton`. A raw `<button>` remains only in specialized
 controls: tab strips and segmented toggles, tree and list rows, the status bar
