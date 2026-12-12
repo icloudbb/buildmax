@@ -1,4 +1,4 @@
-FROM golang:1.26-alpine3.23 AS build
+FROM golang:1.26-alpine3.24 AS build
 WORKDIR /src
 # The server is a packaging of internal/testsupport/mockllm, so the build needs
 # the module rather than one file. Only the package it imports is copied, which
