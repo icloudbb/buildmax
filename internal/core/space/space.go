@@ -27,6 +27,9 @@ type Space struct {
 	// PluginCuration is who fills this space's plugin activation list; empty
 	// reads as plugin.CurationOpen. See core/plugin/activation.go.
 	PluginCuration coreplugin.Curation `json:"plugin_curation,omitempty"`
+	// PluginAcquisition is whether a running agent may add a plugin to its
+	// own Task; empty reads as plugin.AcquisitionOff.
+	PluginAcquisition coreplugin.Acquisition `json:"plugin_acquisition,omitempty"`
 	// AgentInstructions are shared guidance appended to every background agent
 	// run in this space. Revision changes whenever the text changes so a TaskRun
 	// can record exactly which space-level instructions it received.
@@ -118,6 +121,10 @@ type Store interface {
 	// SetSpacePluginCuration records who fills the space's plugin activation
 	// list, or returns ErrNotFound. The value is validated above this layer.
 	SetSpacePluginCuration(ctx context.Context, spaceID string, mode coreplugin.Curation) error
+	// SetSpacePluginAcquisition records whether the space's runs may add a
+	// plugin to their own Task, or returns ErrNotFound. Validated above this
+	// layer, like the curation mode.
+	SetSpacePluginAcquisition(ctx context.Context, spaceID string, mode coreplugin.Acquisition) error
 	// SetSpaceQuotaTier records the quota tier the space runs under, or returns
 	// ErrNotFound. The tier is validated above this layer, in
 	// internal/service/quota, which is the only caller.

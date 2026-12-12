@@ -27,7 +27,7 @@ function activations(
   curation: ApiPluginCuration,
   list: ApiPluginActivation[],
 ): ApiPluginActivationsResponse {
-  return { curation, activations: list }
+  return { curation, acquisition: "off", activations: list }
 }
 
 function plugin(name: string, over: Partial<ApiPlugin> = {}): ApiPlugin {

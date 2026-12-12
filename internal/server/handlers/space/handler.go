@@ -179,6 +179,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/spaces/{space_id}/plugin-activations", h.activatePluginHandler)
 	mux.HandleFunc("PATCH /api/spaces/{space_id}/plugin-activations/{plugin_name}", h.patchPluginActivationHandler)
 	mux.HandleFunc("PUT /api/spaces/{space_id}/plugin-curation", h.setPluginCurationHandler)
+	mux.HandleFunc("PUT /api/spaces/{space_id}/plugin-acquisition", h.setPluginAcquisitionHandler)
 	mux.HandleFunc("GET /api/spaces/{space_id}/available-plugins", h.searchAvailablePluginsHandler)
 	mux.HandleFunc("GET /api/spaces/{space_id}/available-plugins/{plugin_name}", h.getAvailablePluginHandler)
 

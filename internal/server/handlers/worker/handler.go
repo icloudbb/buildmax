@@ -160,6 +160,9 @@ func (h *Handler) Register(mux *http.ServeMux) {
 		h.runScopedWorkerMiddleware(http.HandlerFunc(h.searchAvailablePlugins)))
 	mux.Handle("GET /api/worker/task-runs/{task_run_id}/available-plugins/{plugin_name}",
 		h.runScopedWorkerMiddleware(http.HandlerFunc(h.getAvailablePlugin)))
+	// Adding one of those to the run's own Task, when the space allows it.
+	mux.Handle("POST /api/worker/task-runs/{task_run_id}/task-plugins",
+		h.runScopedWorkerMiddleware(http.HandlerFunc(h.addTaskPlugin)))
 }
 
 func (h *Handler) announcer() *runterminal.Announcer {

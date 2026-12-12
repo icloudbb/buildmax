@@ -355,6 +355,17 @@
           "task"
         ]
       },
+      "AddTaskPluginResponse": {
+        "type": "object",
+        "required": ["outcome", "name", "version", "digest", "activated"],
+        "properties": {
+          "outcome": {"type": "string", "enum": ["staged", "already_staged", "already_loaded"]},
+          "name": {"type": "string"},
+          "version": {"type": "string"},
+          "digest": {"type": "string"},
+          "activated": {"type": "boolean", "description": "The add activated the plugin in an open space"}
+        }
+      },
       "AvailablePlugin": {
         "type": "object",
         "description": "A plugin the space's runs may use and the exact release they would get. activated is false only in an open space, for a plugin no agent has named yet: naming it activates this release.",
@@ -1213,6 +1224,28 @@
           "200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AvailablePlugin"}}}},
           "404": {"description": "No such plugin in the catalog", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
           "422": {"description": "Outside the space's activation ceiling: not activated in a curated space, suspended, or with no release an open space could be pinned to", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        },
+        "tags": ["worker"]
+      }
+    },
+    "/api/worker/task-runs/{task_run_id}/task-plugins": {
+      "post": {
+        "summary": "Add a plugin from this run's space's activation ceiling to the run's Task, for the Task's next run",
+        "security": [{"runTokenAuth": []}],
+        "parameters": [
+          {"name": "task_run_id", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"type": "object", "required": ["plugin_name"], "properties": {"plugin_name": {"type": "string"}}}}}
+        },
+        "responses": {
+          "200": {"description": "Staged, already staged, or already loaded", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AddTaskPluginResponse"}}}},
+          "400": {"description": "No plugin named", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+          "403": {"description": "The space does not let a running agent add plugins", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+          "404": {"description": "No such plugin in the catalog", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+          "409": {"description": "The run is not executing", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+          "422": {"description": "Outside the space's activation ceiling", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         },
         "tags": ["worker"]
       }

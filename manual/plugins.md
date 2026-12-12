@@ -103,6 +103,31 @@ and at most 20 results are shown. Neither command changes anything. An Agent
 running in that Space can run the same two commands through Bash without
 `--space`; they then read the run's own Space.
 
+### Let an Agent add a plugin to its Task
+
+A running Agent may find that its plugins lack a capability the Task needs. If
+a Space admin turns on **Allow agents to add plugins** on the Space Plugins page,
+an Agent in a background run can add one from the Space's activation ceiling to
+its own Task:
+
+```bash
+buildmax plugin add pdf-tools
+```
+
+The run that adds it keeps the plugins it started with: its tools and skills
+were fixed when it began. If that run succeeds, the Task's next run — a
+Continue — loads the plugin at the release the add recorded. In a curated Space
+only an activated plugin can be added; in an open Space adding one activates it,
+recorded against the Task's owner and the run. A plugin added this way belongs
+to that Task only and does not change the Agent; add it to the Agent's plugins
+to make it permanent.
+
+The setting is off by default. Turning it off stops new additions; plugins a
+Task already added keep loading while the Space still makes them available. If
+an admin suspends one, the Task's next run fails and names it. Retrying a run
+repeats it without what that run added. `plugin add` works only inside a worker
+run, and only catalog releases can be added.
+
 When a worker claims a run, the server resolves and records exact release pins.
 The worker downloads only those packages with its run credential and
 materializes them before the Agent runtime starts, so changing an activation

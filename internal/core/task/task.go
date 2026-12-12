@@ -501,6 +501,10 @@ type Run struct {
 	PluginEnvironmentResultID *string `json:"plugin_environment_result_id,omitempty"`
 	PluginEnvironmentStatus   string  `json:"plugin_environment_status,omitempty"`
 	PluginEnvironmentError    *string `json:"plugin_environment_error,omitempty"`
+	// PluginEnvironmentPending is what this run staged for its Task: committed
+	// with its successful result into PluginEnvironmentResultID, or dropped if
+	// the run produced none.
+	PluginEnvironmentPending []coreplugin.EnvironmentEntry `json:"plugin_environment_pending,omitempty"`
 }
 
 // RunTerminalInfo describes a task run that reached a terminal state.

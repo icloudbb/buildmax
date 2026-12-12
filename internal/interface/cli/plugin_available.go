@@ -259,7 +259,7 @@ func unavailablePluginError(name, where string, err error) error {
 			return fmt.Errorf("plugin %q is not available to %s: %s; run `buildmax plugin search` to see what it can use", name, where, httpErr.Message)
 		}
 	}
-	return fmt.Errorf("inspect plugin %q: %w", name, err)
+	return fmt.Errorf("plugin %q: %w", name, err)
 }
 
 func listOrNone(items []string) string {

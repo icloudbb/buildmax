@@ -4697,6 +4697,7 @@
                   "type": "object",
                   "properties": {
                     "curation": {"type": "string"},
+                    "acquisition": {"type": "string", "enum": ["off", "allowed"]},
                     "activations": {"type": "array", "items": {"$ref": "#/components/schemas/PluginActivation"}}
                   }
                 }
@@ -4821,6 +4822,31 @@
           },
           "400": {
             "description": "Unknown curation mode",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          }
+        }
+      }
+    },
+    "/api/spaces/{space_id}/plugin-acquisition": {
+      "parameters": [{"name": "space_id", "in": "path", "required": true, "schema": {"type": "string"}}],
+      "put": {
+        "summary": "Choose whether the space's runs may add a plugin to their own Task",
+        "security": [{"bearerAuth": []}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {"schema": {"type": "object", "properties": {"acquisition": {"type": "string", "enum": ["off", "allowed"]}}}}
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {"schema": {"type": "object", "properties": {"acquisition": {"type": "string", "enum": ["off", "allowed"]}}}}
+            }
+          },
+          "422": {
+            "description": "Unknown acquisition policy",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
           }
         }

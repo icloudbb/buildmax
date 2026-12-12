@@ -40,9 +40,11 @@
 - status: `partially_implemented` — D1 ships activation, Agent selection,
   claim-time server resolution, pinned worker materialization, and Portal
   activation management and Agent plugin pickers. Of §16 Task-scoped autonomous
-  acquisition, only the read-only search and inspection commands have shipped.
-  The rest of §16, and D2 executable content, remain unimplemented and are
-  ordered as R5 items 2 and 3. D3 is tracked
+  acquisition, the search and inspection commands, the Space acquisition policy,
+  and catalog-release staging that the Task's next Continue loads have shipped.
+  The immediate capability handoff (§16.1 step 4), private or Agent-produced
+  packages, and D2 executable content remain unimplemented and are ordered as
+  R5 items 2 and 3. D3 is tracked
   by [space-secrets.md](space-secrets.md): Phase 1 environment delivery is
   complete; file delivery and later phases are R5 items 1 and 4.
 - follows: [plugin-marketplace.md](./plugin-marketplace.md)
@@ -818,6 +820,14 @@ read only that ceiling; the deployment catalog stays user-scoped. Locally they
 take `--space` and the signed-in user's membership. Neither activates anything,
 even in open mode.
 
+Adding is `buildmax plugin add <name>`, run inside a worker run; it has no
+local form. It reaches a run-scoped worker route that takes the Space and the
+Task from the run, checks the Space's acquisition policy, resolves the name
+against the activation ceiling, and stages the resulting release on the run.
+The Agent is told that this run keeps its plugins and that the Task's next run
+loads the addition if this one succeeds. Adding a plugin the run already loaded,
+or one it already staged, changes nothing and says so.
+
 The **activation ceiling** is the set a Space's runs may use and the exact
 release each would get. In curated mode it is the enabled activations at their
 pins. In open mode it also holds every catalog Plugin no activation names yet
@@ -827,7 +837,13 @@ suspended activation is outside it, because a run naming one fails.
 
 The Space activation remains the ceiling, and a separate Space policy decides
 whether a running Agent may request autonomous acquisition at all; ordinary
-Task execution authority does not imply Plugin-management authority. In
+Task execution authority does not imply Plugin-management authority. The policy
+is `space.plugin_acquisition`, `off` by default or `allowed`, set by a Space
+admin on the Space Plugins page or `PUT /api/spaces/{space_id}/plugin-acquisition`
+and audited. It gates asking: turning it off refuses new additions, but a
+Task's existing additions keep loading while they stay in the ceiling, because
+breaking every Task that depends on one is not what an admin closing the door
+means. In
 curated mode an allowed request may choose only an activated release. In open
 mode it may cause the same pinned auto-activation an authorized Agent edit
 causes today, attributed to the TaskRun and initiating principal. Operator
@@ -836,8 +852,10 @@ still apply; installing a package never grants a Secret.
 
 The durable result is an immutable **Plugin environment revision**. It records
 the Agent revision's baseline selection plus Task-scoped additions as exact
-package references, versions, digests, installer provenance, and resolved
-permission revisions. The expanded directory under the run's
+package references, versions, digests, and installer provenance: an addition
+names the Task's initiating principal it acted for and the run that staged it.
+A resolved permission revision joins each entry once Plugins have a permission
+model to resolve; today a release grants nothing beyond what it contains. The expanded directory under the run's
 `buildmax-home/plugins/` is a disposable projection of that record:
 
 ```text
@@ -867,12 +885,20 @@ the repeated run's base environment. An immediate capability handoff may create
 a successor TaskRun after session and workspace state are committed, but it may
 not hot-load the current process. §16.1 specifies that transition.
 
+What a Continue loads is re-derived, not replayed. Its baseline is re-resolved
+from the Agent's current selection and the Space's current activations, so a
+suspension or a moved pin still applies. Each Task-scoped addition from the
+environment head loads at the exact release it was staged at, after the
+baseline, provided its plugin is still inside the activation ceiling; if it is
+not, the run fails and names the plugin rather than running with less than the
+Task was given. A baseline plugin of the same name wins over an addition.
+
 ### 16.1 The Immediate Capability Handoff Transition
 
-The install request — a `buildmax plugin` subcommand reached through the run
-bridge, which task 84 names — never mutates the running process. It stages the
-requested release into a **pending Plugin environment revision** for the Task and returns
-that outcome to the Agent; the current TaskRun keeps its assembled tool set,
+The install request — `buildmax plugin add`, reached through the run bridge —
+never mutates the running process. It stages the requested release as a
+**pending addition** on the TaskRun (`task_run.plugin_environment_pending`) and
+returns that outcome to the Agent; the current TaskRun keeps its assembled tool set,
 prompt layers, MCP servers, hooks, sandbox rules, and Secret requirements
 unchanged. The Agent may finish the objective with its existing capability, or
 end the turn to pick up the staged capability in a successor run.
@@ -887,9 +913,10 @@ Server, not the worker:
    checkpoint. This reuses the result-checkpoint protocol in
    [task-workspace-checkpoints.md](./task-workspace-checkpoints.md) §5.5 without
    change.
-3. **Commit the environment.** In the same transaction that accepts the terminal
-   report and advances `task.workspace_head_checkpoint_id`, the Server freezes
-   the pending revision into an immutable Plugin environment revision, records it
+3. **Commit the environment.** In the same transaction that commits the
+   successful result checkpoint and advances `task.workspace_head_checkpoint_id`,
+   the Server freezes the run's loaded pins and pending additions into an
+   immutable Plugin environment revision, records it
    as the TaskRun's `plugin_environment_result_id` with status `committed`, and
    advances `task.plugin_environment_head_id` to it. Workspace head and
    environment head advance together or not at all.
@@ -901,9 +928,12 @@ Server, not the worker:
    objective. Product UI may present the two runs as one continuous execution;
    the record keeps the boundary and its reason.
 
+Steps 1–3 are how every successful run that staged an addition ends today, so
+the next user Continue loads it; step 4 is not built yet.
+
 Failure is fail-open and never silent. If the checkpoint or the environment
-commit fails, neither head advances, no successor is spawned, and the pending
-revision is left unreferenced for garbage collection; the completed work stands
+commit fails, neither head advances, no successor is spawned, and the run's
+pending additions are never committed; the completed work stands
 and the user may Continue from the last durable head under existing rules. If
 the successor's materialization fails, that successor fails closed like any
 restore — it does not fall back to the prior capability set.

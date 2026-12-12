@@ -30,3 +30,12 @@ type ActivationStore interface {
 	MovePluginActivationPin(ctx context.Context, in coreplugin.MovePinInput) (*coreplugin.Activation, error)
 	SetPluginActivationEnabled(ctx context.Context, spaceID, pluginName string, enabled bool, actorID string) (*coreplugin.Activation, error)
 }
+
+// EnvironmentStore is the persistence capability behind Task-scoped
+// acquisition: what a run stages for its Task, and the revisions a later run
+// is based on. Committing a revision is not here — it happens in the
+// transaction that advances the Task's workspace head.
+type EnvironmentStore interface {
+	StageTaskRunPluginEntry(ctx context.Context, taskRunID string, entry coreplugin.EnvironmentEntry) (*coreplugin.EnvironmentEntry, bool, error)
+	GetPluginEnvironment(ctx context.Context, publicID string) (*coreplugin.PluginEnvironment, error)
+}

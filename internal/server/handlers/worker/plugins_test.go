@@ -10,6 +10,7 @@ import (
 
 	agentdef "github.com/icloudbb/buildmax/internal/core/agentdef"
 	coreplugin "github.com/icloudbb/buildmax/internal/core/plugin"
+	corespace "github.com/icloudbb/buildmax/internal/core/space"
 	coretask "github.com/icloudbb/buildmax/internal/core/task"
 	"github.com/icloudbb/buildmax/internal/infra/pluginwire"
 	"github.com/icloudbb/buildmax/internal/infra/workerclient"
@@ -30,6 +31,7 @@ type pinFixture struct {
 	agents      *mock.MockAgentStore
 	catalog     *mock.MockPluginStore
 	packages    *mock.MockPluginPackageStorage
+	svc         *pluginsvc.Service
 }
 
 // newPinFixture wires the real worker routes over in-memory stores, with one
@@ -52,19 +54,21 @@ func newPinFixture(t *testing.T, agentPlugins []string) *pinFixture {
 	catalog := mock.NewMockPluginStore()
 	packages := mock.NewMockPluginPackageStorage()
 	activations := mock.NewMockPluginActivationStore()
+	svc := &pluginsvc.Service{
+		Catalog: catalog, Activations: activations, Packages: packages,
+		Spaces:    &mock.MockSpaceStore{Spaces: []corespace.Space{{ID: pluginTestSpace, Name: "Space", PluginCuration: coreplugin.CurationCurated}}},
+		KeyPrefix: "bm", Audit: audit.NewRecorder(&mock.MockAuditStore{}),
+	}
 	h := New(Config{
 		JWTSecret:   workerTestSecret,
 		TaskRuns:    runs,
 		Agents:      agents,
 		Activations: activations,
-		Plugins: &pluginsvc.Service{
-			Catalog: catalog, Activations: activations, Packages: packages,
-			KeyPrefix: "bm", Audit: audit.NewRecorder(&mock.MockAuditStore{}),
-		},
+		Plugins:     svc,
 	})
 	mux := http.NewServeMux()
 	h.Register(mux)
-	return &pinFixture{mux: mux, runs: runs, activations: activations, agents: agents, catalog: catalog, packages: packages}
+	return &pinFixture{mux: mux, runs: runs, activations: activations, agents: agents, catalog: catalog, packages: packages, svc: svc}
 }
 
 func (f *pinFixture) activate(t *testing.T, name, version, digest string, enabled bool) {
@@ -299,4 +303,55 @@ func (f *pinFixture) download(t *testing.T, name, version string) *httptest.Resp
 	rec := httptest.NewRecorder()
 	f.mux.ServeHTTP(rec, req)
 	return rec
+}
+
+// A Continue re-resolves its Agent's baseline and loads what earlier runs of
+// the Task added at the release they were staged at — until the space takes
+// the plugin out of its ceiling, which fails the run with the reason.
+func TestClaimLoadsTheTasksAdditionsAfterTheBaseline(t *testing.T) {
+	f := newPinFixture(t, []string{"code-review"})
+	ctx := context.Background()
+	for _, name := range []string{"code-review", "docs"} {
+		if _, err := f.catalog.CreatePlugin(ctx, coreplugin.CreateInput{Name: name, CreatedBy: "u_1"}); err != nil {
+			t.Fatalf("CreatePlugin: %v", err)
+		}
+		for _, v := range []string{"1.0.0", "2.0.0"} {
+			if _, err := f.catalog.CreatePluginRelease(ctx, coreplugin.CreateReleaseInput{
+				PluginName: name, Version: v, Digest: "sha256:" + name + v, ObjectKey: "bm/" + name + v, PublishedBy: "u_1",
+			}); err != nil {
+				t.Fatalf("CreatePluginRelease: %v", err)
+			}
+		}
+	}
+	f.activate(t, "code-review", "2.0.0", "sha256:code-review2.0.0", true)
+	f.activate(t, "docs", "2.0.0", "sha256:docs2.0.0", true)
+	envs := mock.NewMockPluginEnvironmentStore()
+	envs.Environments["env_1"] = &coreplugin.PluginEnvironment{ID: "env_1", Entries: []coreplugin.EnvironmentEntry{
+		{PluginName: "code-review", Version: "1.0.0", Digest: "sha256:code-review1.0.0", Installer: coreplugin.EntryInstallerBaseline, Scope: coreplugin.EntryScopeSpace},
+		{PluginName: "docs", Version: "1.0.0", Digest: "sha256:docs1.0.0", Installer: coreplugin.EntryInstallerAutonomous, Scope: coreplugin.EntryScopeTask},
+	}}
+	f.svc.Environments = envs
+	base := "env_1"
+	f.runs.Runs[0].PluginEnvironmentBaseID = &base
+
+	got := f.claim(t)
+	if got.PluginError != "" {
+		t.Fatalf("unexpected refusal: %s", got.PluginError)
+	}
+	var loaded []string
+	for _, p := range got.Plugins {
+		loaded = append(loaded, p.Name+"@"+p.Version)
+	}
+	if strings.Join(loaded, " ") != "code-review@2.0.0 docs@1.0.0" {
+		t.Fatalf("plugins = %v; the baseline follows its pin, the addition stays where it was staged", loaded)
+	}
+
+	f.runs.Runs[0].PluginPins = nil
+	if _, err := f.activations.SetPluginActivationEnabled(ctx, pluginTestSpace, "docs", false, "u_1"); err != nil {
+		t.Fatalf("suspend: %v", err)
+	}
+	refused := f.claim(t)
+	if !strings.Contains(refused.PluginError, "docs") || len(refused.Plugins) != 0 {
+		t.Fatalf("refusal = %q, plugins = %+v; a suspended addition must fail the run by name", refused.PluginError, refused.Plugins)
+	}
 }

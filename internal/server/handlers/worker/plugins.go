@@ -14,6 +14,7 @@ import (
 	"github.com/icloudbb/buildmax/internal/infra/pluginwire"
 	"github.com/icloudbb/buildmax/internal/infra/workerclient"
 	"github.com/icloudbb/buildmax/internal/server/httputil"
+	pluginsvc "github.com/icloudbb/buildmax/internal/service/plugin"
 )
 
 // Plugin resolution happens here, in the route where a worker claims its run,
@@ -46,6 +47,39 @@ func (h *Handler) resolvePluginPins(r *http.Request, run *coretask.Run, task *co
 	if len(run.PluginPins) > 0 {
 		return run.PluginPins, "", nil
 	}
+	baseline, refusal, cause := h.resolveAgentPluginPins(r, task, agent)
+	if refusal != "" {
+		return nil, refusal, cause
+	}
+	return h.withTaskAdditions(r, run, task, baseline)
+}
+
+// withTaskAdditions appends the plugins earlier runs of this Task added for it
+// to the baseline the run re-resolved: the baseline follows the Agent and the
+// Space, an addition stays at the release it was staged at. See
+// docs/design/plugin-space-distribution.md §16.
+func (h *Handler) withTaskAdditions(r *http.Request, run *coretask.Run, task *coretask.Task, baseline []coreplugin.Pin) ([]coreplugin.Pin, string, *coretask.FailureCause) {
+	if run.PluginEnvironmentBaseID == nil {
+		return baseline, "", nil
+	}
+	if h.cfg.Plugins == nil {
+		return nil, "this deployment cannot resolve the plugins this Task added", nil
+	}
+	added, err := h.cfg.Plugins.TaskAdditionPins(r.Context(), task.SpaceID, run.PluginEnvironmentBaseID, baseline)
+	if errors.Is(err, pluginsvc.ErrAdditionUnavailable) {
+		return nil, err.Error() + "; Continue cannot load it until a space admin makes it available again", nil
+	}
+	if err != nil {
+		componentLog().Error("worker handler: task plugin additions unreadable",
+			"task_id", task.ID, "task_run_id", run.ID, "err", err)
+		return nil, "could not read the plugins this Task added", nil
+	}
+	return append(baseline, added...), "", nil
+}
+
+// resolveAgentPluginPins resolves the plugins the run's Agent names against the
+// space's activations: the baseline every run of the Agent shares.
+func (h *Handler) resolveAgentPluginPins(r *http.Request, task *coretask.Task, agent *agentdef.Agent) ([]coreplugin.Pin, string, *coretask.FailureCause) {
 	if agent == nil || len(agent.Plugins) == 0 {
 		return nil, "", nil
 	}

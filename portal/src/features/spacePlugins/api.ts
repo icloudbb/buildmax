@@ -1,6 +1,7 @@
 import { getApiBase, requestJson } from "../../lib/api/client"
 import { authHeaders, jsonHeaders } from "../../lib/api/common"
 import type {
+  ApiPluginAcquisition,
   ApiPluginActivation,
   ApiPluginActivationsResponse,
   ApiPluginCuration,
@@ -85,6 +86,25 @@ export function setCuration(
       method: "PUT",
       headers: { ...authHeaders(token), ...jsonHeaders },
       body: JSON.stringify({ curation }),
+    },
+  )
+}
+
+/**
+ * Whether the space's running agents may add a plugin from the activation
+ * ceiling to their own Task. Running a Task does not by itself grant that.
+ */
+export function setAcquisition(
+  token: string,
+  spaceId: string,
+  acquisition: ApiPluginAcquisition,
+): Promise<{ acquisition: ApiPluginAcquisition }> {
+  return requestJson<{ acquisition: ApiPluginAcquisition }>(
+    `${getApiBase()}/api/spaces/${encodeURIComponent(spaceId)}/plugin-acquisition`,
+    {
+      method: "PUT",
+      headers: { ...authHeaders(token), ...jsonHeaders },
+      body: JSON.stringify({ acquisition }),
     },
   )
 }

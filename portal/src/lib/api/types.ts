@@ -1212,6 +1212,9 @@ export interface ApiPluginInspection {
 /** Who fills a space's plugin activation list. */
 export type ApiPluginCuration = "open" | "curated"
 
+/** Whether a space's running agents may add a plugin to their own Task. */
+export type ApiPluginAcquisition = "off" | "allowed"
+
 /** How an activation came to exist. */
 export type ApiPluginActivationOrigin = "curated" | "automatic"
 
@@ -1244,6 +1247,7 @@ export interface ApiPluginActivation {
  */
 export interface ApiPluginActivationsResponse {
   curation: ApiPluginCuration
+  acquisition: ApiPluginAcquisition
   activations: ApiPluginActivation[]
 }
 

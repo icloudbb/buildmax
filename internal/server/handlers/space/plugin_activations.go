@@ -36,7 +36,8 @@ func writePluginActivationError(w http.ResponseWriter, err error) bool {
 		errors.Is(err, pluginsvc.ErrNoActivatableRelease),
 		errors.Is(err, pluginsvc.ErrNotActivated),
 		errors.Is(err, pluginsvc.ErrActivationSuspended),
-		errors.Is(err, pluginsvc.ErrInvalidCuration):
+		errors.Is(err, pluginsvc.ErrInvalidCuration),
+		errors.Is(err, pluginsvc.ErrInvalidAcquisition):
 		httputil.WriteJSONError(w, http.StatusUnprocessableEntity, err.Error())
 		return true
 	case errors.Is(err, coreplugin.ErrAlreadyActivated):
@@ -78,6 +79,7 @@ func (h *Handler) listPluginActivationsHandler(w http.ResponseWriter, r *http.Re
 	}
 	httputil.WriteJSON(w, http.StatusOK, pluginwire.ActivationsResponse{
 		Curation:    coreplugin.NormalizeCuration(string(space.PluginCuration)),
+		Acquisition: coreplugin.NormalizeAcquisition(string(space.PluginAcquisition)),
 		Activations: activations,
 	})
 }
@@ -198,4 +200,32 @@ func (h *Handler) setPluginCurationHandler(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, pluginwire.SetCurationRequest{Curation: req.Curation})
+}
+
+// setPluginAcquisitionHandler decides whether the space's runs may add a plugin
+// to their own Task. It is plugin-management authority, so it takes the same
+// action as curating the list.
+func (h *Handler) setPluginAcquisitionHandler(w http.ResponseWriter, r *http.Request) {
+	userID, spaceID, ok := h.guard().UserAndPathSpace(w, r, h.cfg.Spaces, "spaces not configured")
+	if !ok {
+		return
+	}
+	if _, ok := h.guard().SpaceAction(w, r, userID, spaceID, corespace.ActionManageAgents); !ok {
+		return
+	}
+	if !h.requirePluginService(w) {
+		return
+	}
+	var req pluginwire.SetAcquisitionRequest
+	if !httputil.DecodeJSONBody(w, r, &req) {
+		return
+	}
+	if err := h.cfg.Plugins.SetAcquisition(r.Context(), spaceID, req.Acquisition, userID); err != nil {
+		if writePluginActivationError(w, err) {
+			return
+		}
+		httputil.WriteInternalError(w, err, "handler error", "handler", "set_plugin_acquisition", "user_id", userID, "space_id", spaceID)
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, pluginwire.SetAcquisitionRequest{Acquisition: req.Acquisition})
 }

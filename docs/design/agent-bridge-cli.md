@@ -268,6 +268,7 @@ must reproduce.
 | `agent trigger` | yes | not available (single-run edge) |
 | `workflow run` / `list` / `status` | yes | not available |
 | `plugin search` / `inspect` | the `--space` activation ceiling, as a member | the run's Space's activation ceiling |
+| `plugin add` | not available | stages a ceiling plugin for the run's Task, when the Space allows it |
 
 `task create` and a per-run `run status` were planned here and remain deferred
 follow-ups; neither command exists.
@@ -332,7 +333,8 @@ The command surface changes the *mechanism* of Agent Server access, not the
   [surface-positioning.md §5.5](./surface-positioning.md#55-local-issue-work).
 - Any new worker route. This record adds none; it only carries the existing run
   token to a subprocess. The read-only activation-ceiling routes behind `plugin
-  search` and `plugin inspect` were added later, by
+  search` and `plugin inspect`, and the Task-scoped staging route behind `plugin
+  add`, were added later, by
   [plugin-space-distribution.md §16](./plugin-space-distribution.md#16-task-scoped-autonomous-acquisition).
 
 ## 11. Implementation Phases

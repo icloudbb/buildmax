@@ -165,6 +165,16 @@ func (m *MockSpaceStore) SetSpacePluginCuration(_ context.Context, spaceID strin
 	return apierr.ErrNotFound
 }
 
+func (m *MockSpaceStore) SetSpacePluginAcquisition(_ context.Context, spaceID string, mode coreplugin.Acquisition) error {
+	for i := range m.Spaces {
+		if m.Spaces[i].ID == spaceID {
+			m.Spaces[i].PluginAcquisition = mode
+			return nil
+		}
+	}
+	return apierr.ErrNotFound
+}
+
 func (m *MockSpaceStore) SetSpaceQuotaTier(_ context.Context, spaceID, tierName string) error {
 	for i := range m.Spaces {
 		if m.Spaces[i].ID == spaceID {

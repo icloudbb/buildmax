@@ -489,7 +489,7 @@ schedule 上（`pause_reason`），但 Portal 尚未展示。它们不是
 [`internal/server/scheduler`](../../internal/server/scheduler)、
 [设计记录](design/定时Agent执行.md)）。Space 插件激活支持 skill/subagent 内容，
 但拒绝包含 hook 或 MCP 服务的发布版本
-（[激活服务](../../internal/service/plugin/activation.go)）。前台 Conversation 不加载 Space 插件。`buildmax plugin search` 和 `buildmax plugin inspect` 读取一个 Space 的激活上限——它的运行可以使用的插件、每个插件会得到的发布版本，以及该版本带来什么——成员通过 `--space` 读取，worker 运行则经由 run bridge 读取自己所在的 Space；两者都不会改变任何东西（[上限计算](../../internal/service/plugin/available.go)）。Agent 目前还不能为自己的 Task 安装插件（[设计 §16](design/Space插件分发.md)）。
+（[激活服务](../../internal/service/plugin/activation.go)）。前台 Conversation 不加载 Space 插件。`buildmax plugin search` 和 `buildmax plugin inspect` 读取一个 Space 的激活上限——它的运行可以使用的插件、每个插件会得到的发布版本，以及该版本带来什么——成员通过 `--space` 读取，worker 运行则经由 run bridge 读取自己所在的 Space；两者都不会改变任何东西（[上限计算](../../internal/service/plugin/available.go)）。当 Space 管理员允许时（Space 的 `plugin_acquisition`，默认关闭），worker 运行中的 Agent 可以用 `buildmax plugin add <name>` 把该上限中的插件加入自己的 Task。正在运行的进程保持原有插件；新增项暂存在本次运行上，随其成功结果检查点提交，并在插件仍处于上限内时由该 Task 的下一次 Continue 按暂存的发布版本加载。Retry 重复原尝试，不包含它。运行目前还不会自行交接给后继运行，并且只能添加目录中的发布版本（[获取](../../internal/service/plugin/acquisition.go)，[设计 §16](design/Space插件分发.md)）。
 
 ## 资格验证与运行证据
 

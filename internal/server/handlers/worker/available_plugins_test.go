@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	coreplugin "github.com/icloudbb/buildmax/internal/core/plugin"
@@ -106,5 +107,69 @@ func TestAFinishedRunCannotReadTheCeiling(t *testing.T) {
 	rec := getAsRun(t, mux, "/api/worker/task-runs/"+pluginTestRun+"/available-plugins")
 	if rec.Code == http.StatusOK {
 		t.Fatalf("a finished run read the ceiling: %s", rec.Body)
+	}
+}
+
+func postAsRun(t *testing.T, mux *http.ServeMux, path, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+	req.Header.Set("Authorization", "Bearer "+runTokenFor(t, pluginTestRun, "tk_1"))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	return rec
+}
+
+func TestARunAddsAPluginToItsTaskOnlyWhenItsSpaceAllows(t *testing.T) {
+	mux, svc := newCeilingFixture(t, coretask.RunStatusRunning)
+	envs := mock.NewMockPluginEnvironmentStore()
+	svc.Environments = envs
+	path := "/api/worker/task-runs/" + pluginTestRun + "/task-plugins"
+
+	if rec := postAsRun(t, mux, path, `{"plugin_name":"code-review"}`); rec.Code != http.StatusForbidden ||
+		!strings.Contains(rec.Body.String(), "space admin") {
+		t.Fatalf("acquisition off = %d %s, want 403 that says who can allow it", rec.Code, rec.Body.String())
+	}
+	if len(envs.Staged) != 0 {
+		t.Fatalf("a refused add staged %v", envs.Staged)
+	}
+
+	if err := svc.Spaces.SetSpacePluginAcquisition(context.Background(), pluginTestSpace, coreplugin.AcquisitionAllowed); err != nil {
+		t.Fatalf("allow: %v", err)
+	}
+	for body, want := range map[string]int{
+		`{"plugin_name":"other-only"}`:  http.StatusUnprocessableEntity,
+		`{"plugin_name":"unactivated"}`: http.StatusUnprocessableEntity,
+		`{"plugin_name":"missing"}`:     http.StatusNotFound,
+		`{}`:                            http.StatusBadRequest,
+	} {
+		if rec := postAsRun(t, mux, path, body); rec.Code != want {
+			t.Errorf("%s = %d %s, want %d", body, rec.Code, rec.Body.String(), want)
+		}
+	}
+
+	rec := postAsRun(t, mux, path, `{"plugin_name":"code-review"}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("add = %d %s", rec.Code, rec.Body.String())
+	}
+	var got pluginwire.AddTaskPluginResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if got.Outcome != "staged" || got.Version != "1.0.0" {
+		t.Fatalf("response = %+v", got)
+	}
+	staged := envs.Staged[pluginTestRun]
+	if len(staged) != 1 || staged[0].AddedBy != "u_1" {
+		t.Fatalf("staged = %+v, want code-review attributed to the Task's principal", staged)
+	}
+}
+
+func TestOnlyAnExecutingRunAddsAPlugin(t *testing.T) {
+	mux, svc := newCeilingFixture(t, coretask.RunStatusSucceeded)
+	svc.Environments = mock.NewMockPluginEnvironmentStore()
+	rec := postAsRun(t, mux, "/api/worker/task-runs/"+pluginTestRun+"/task-plugins", `{"plugin_name":"code-review"}`)
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("finished run = %d, want 409", rec.Code)
 	}
 }

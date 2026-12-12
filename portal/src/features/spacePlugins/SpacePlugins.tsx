@@ -4,6 +4,7 @@ import { useStableT, useT, type MessageKey } from "../../i18n"
 import type {
   ApiAgent,
   ApiPlugin,
+  ApiPluginAcquisition,
   ApiPluginActivation,
   ApiPluginCuration,
   ApiPluginRelease,
@@ -15,10 +16,11 @@ import {
   activatePlugin,
   listActivations,
   movePin,
+  setAcquisition,
   setActivationEnabled,
   setCuration,
 } from "./api"
-import { buildPluginRow, curationCopy, originCopy, type PluginRow } from "./model"
+import { acquisitionCopy, buildPluginRow, curationCopy, originCopy, type PluginRow } from "./model"
 import { Alert } from "../../components/state/Alert"
 import { classifyError, deriveResourceState, type RequestError } from "../../state/resourceState"
 
@@ -45,6 +47,7 @@ export function SpacePlugins({
   // deployment genuinely publishes nothing. See deriveResourceState.
   const [rowsData, setRowsData] = useState<PluginRow[] | null>(null)
   const [curation, setCurationState] = useState<ApiPluginCuration>("open")
+  const [acquisition, setAcquisitionState] = useState<ApiPluginAcquisition>("off")
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<RequestError | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
@@ -74,6 +77,7 @@ export function SpacePlugins({
         catalog.plugins.map((p: ApiPlugin) => p.name),
       )
       setCurationState(activations.curation)
+      setAcquisitionState(activations.acquisition)
       setRowsData(
         catalog.plugins
           .filter((entry: ApiPlugin) => !entry.archived_at)
@@ -160,6 +164,16 @@ export function SpacePlugins({
         }
       />
 
+      <AcquisitionControl
+        acquisition={acquisition}
+        canManage={canManage}
+        busy={busy === "acquisition"}
+        error={actionError?.key === "acquisition" ? actionError.message : null}
+        onChange={(next) =>
+          run("acquisition", () => setAcquisition(token as string, spaceId as string, next))
+        }
+      />
+
       {rowsState.kind === "loading" ? (
         <Skeleton />
       ) : rowsState.kind === "error" || rowsState.kind === "forbidden" || rowsState.kind === "notFound" ? null : rows.length === 0 ? (
@@ -239,6 +253,52 @@ function CurationControl({
           onClick={() => onChange(other)}
         >
           {other === "curated" ? t("settings.plugins.curate") : t("settings.plugins.openCatalog")}
+        </Button>
+      ) : null}
+    </div>
+  )
+}
+
+/**
+ * AcquisitionControl is whether a running agent may add a plugin to its own
+ * Task. It sits beside the curation mode because it is the same kind of
+ * decision: the ceiling stays what curation says; this only lets a run reach
+ * into it for its Task.
+ */
+export function AcquisitionControl({
+  acquisition,
+  canManage,
+  busy,
+  error,
+  onChange,
+}: {
+  acquisition: ApiPluginAcquisition
+  canManage: boolean
+  busy: boolean
+  error: string | null
+  onChange: (next: ApiPluginAcquisition) => void
+}) {
+  const t = useT()
+  const allowed = acquisition === "allowed"
+  return (
+    <div className="tp-mode">
+      <div className="tp-mode__text">
+        <span className="tp-mode__label">
+          <span className="tp-mode__badge">
+            {allowed ? t("settings.plugins.allowed") : t("settings.plugins.off")}
+          </span>
+          {t("settings.plugins.agentAdds")}
+        </span>
+        <p className="tp-mode__copy">{acquisitionCopy(acquisition, t)}</p>
+        {error ? (
+          <p className="tp__error" role="alert">
+            {error}
+          </p>
+        ) : null}
+      </div>
+      {canManage ? (
+        <Button variant="secondary" busy={busy} onClick={() => onChange(allowed ? "off" : "allowed")}>
+          {allowed ? t("settings.plugins.disallowAdds") : t("settings.plugins.allowAdds")}
         </Button>
       ) : null}
     </div>

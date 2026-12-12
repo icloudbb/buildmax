@@ -4,6 +4,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/icloudbb/buildmax/internal/core/apierr"
 	coreplugin "github.com/icloudbb/buildmax/internal/core/plugin"
 	coretask "github.com/icloudbb/buildmax/internal/core/task"
 )
@@ -152,4 +153,147 @@ func TestPluginEnvironmentChainsBaseAndResolvesRunPointer(t *testing.T) {
 	if resolved == nil || resolved.ID != base.ID {
 		t.Errorf("resolved base = %v, want %q", resolved, base.ID)
 	}
+}
+
+func runningRun(t *testing.T, s *Store, runPublicID string) {
+	t.Helper()
+	if err := s.db.WithContext(t.Context()).Model(&taskRunRow{}).Where("public_id = ?", runPublicID).
+		Update("status", string(coretask.RunStatusRunning)).Error; err != nil {
+		t.Fatalf("start run %s: %v", runPublicID, err)
+	}
+}
+
+func stagedEntry(name, version string, c byte) coreplugin.EnvironmentEntry {
+	return coreplugin.EnvironmentEntry{
+		PluginName: name, Version: version, Digest: "sha256:" + hex64(c),
+		Installer: coreplugin.EntryInstallerAutonomous, Scope: coreplugin.EntryScopeTask,
+		AddedBy: "u_1", AddedInTaskRunID: "run",
+	}
+}
+
+func checkpointFor(spaceID, taskID, runID string, base *string, kind coretask.CheckpointKind, c byte) coretask.FinalizeCheckpointInput {
+	return coretask.FinalizeCheckpointInput{
+		SpaceID: spaceID, TaskID: taskID, SourceTaskRunID: runID, BaseCheckpointID: base,
+		Kind: kind, PayloadFormat: coretask.PayloadFormatTarZstV1,
+		PayloadSHA256: hex64(c), StorageKey: "k/" + string(c), SizeBytes: 10, UncompressedBytes: 20, EntryCount: 3,
+	}
+}
+
+// What a run stages reaches the Task only with its successful result: in the
+// transaction that advances the workspace head, as a revision recording the
+// baseline it loaded and the addition. A Continue is based on that revision; a
+// Retry on the repeated run's base; a partial commits nothing.
+func TestStagedPluginsCommitWithTheSuccessfulCheckpoint(t *testing.T) {
+	s, spaceID, taskID, run1 := seedTaskForCheckpoint(t)
+	ctx := t.Context()
+
+	if _, _, err := s.StageTaskRunPluginEntry(ctx, run1, stagedEntry("docs", "1.0.0", 'd')); !errors.Is(err, apierr.ErrNotFound) {
+		t.Fatalf("staging on a run that is not executing = %v, want ErrNotFound", err)
+	}
+	seed, err := s.FinalizeWorkspaceCheckpoint(ctx, checkpointFor(spaceID, taskID, run1, nil, coretask.CheckpointKindSeed, 'a'))
+	if err != nil {
+		t.Fatalf("finalize seed: %v", err)
+	}
+	finishRun(t, s, ctx, run1)
+
+	run2, err := s.CreateTaskRun(ctx, coretask.CreateRunInput{TaskID: taskID, Input: "continue", CreatedBy: newTestUser(t, s, "env2")})
+	if err != nil {
+		t.Fatalf("CreateTaskRun: %v", err)
+	}
+	run2 = reread(t, s, run2.ID)
+	if run2.WorkspaceBaseCheckpointID == nil || *run2.WorkspaceBaseCheckpointID != seed.ID || run2.PluginEnvironmentBaseID != nil {
+		t.Fatalf("run2 bases = workspace %v environment %v", run2.WorkspaceBaseCheckpointID, run2.PluginEnvironmentBaseID)
+	}
+	runningRun(t, s, run2.ID)
+	baseline := coreplugin.Pin{PluginName: "search", Version: "1.2.0", Digest: "sha256:" + hex64('b')}
+	if err := s.RecordTaskRunPluginPins(ctx, run2.ID, []coreplugin.Pin{baseline}); err != nil {
+		t.Fatalf("RecordTaskRunPluginPins: %v", err)
+	}
+	if _, added, err := s.StageTaskRunPluginEntry(ctx, run2.ID, stagedEntry("docs", "1.0.0", 'd')); err != nil || !added {
+		t.Fatalf("stage = added %t, %v", added, err)
+	}
+	if got, added, err := s.StageTaskRunPluginEntry(ctx, run2.ID, stagedEntry("docs", "2.0.0", 'e')); err != nil || added || got.Version != "1.0.0" {
+		t.Fatalf("restage = %+v added %t, %v; want the first staging", got, added, err)
+	}
+	staged, err := s.GetTaskRun(ctx, run2.ID)
+	if err != nil || len(staged.PluginEnvironmentPending) != 1 || staged.PluginEnvironmentStatus != string(coretask.PluginEnvironmentPending) {
+		t.Fatalf("staged run = %+v, %v", staged, err)
+	}
+
+	if _, err := s.FinalizeWorkspaceCheckpoint(ctx, checkpointFor(spaceID, taskID, run2.ID, &seed.ID, coretask.CheckpointKindSuccessful, 'c')); err != nil {
+		t.Fatalf("finalize successful: %v", err)
+	}
+	committed, err := s.GetTaskRun(ctx, run2.ID)
+	if err != nil {
+		t.Fatalf("GetTaskRun: %v", err)
+	}
+	if committed.PluginEnvironmentResultID == nil || committed.PluginEnvironmentStatus != string(coretask.PluginEnvironmentCommitted) {
+		t.Fatalf("run2 environment = %v %q, want a committed result", committed.PluginEnvironmentResultID, committed.PluginEnvironmentStatus)
+	}
+	env, err := s.GetPluginEnvironment(ctx, *committed.PluginEnvironmentResultID)
+	if err != nil {
+		t.Fatalf("GetPluginEnvironment: %v", err)
+	}
+	if len(env.Entries) != 2 || env.Entries[0].Installer != coreplugin.EntryInstallerBaseline ||
+		env.Entries[1].PluginName != "docs" || env.Entries[1].AddedBy != "u_1" {
+		t.Fatalf("revision entries = %+v, want the baseline then docs with its provenance", env.Entries)
+	}
+	if head := environmentHead(t, s, taskID); head != env.ID {
+		t.Fatalf("task environment head = %q, want %q", head, env.ID)
+	}
+
+	// Continue starts from the head.
+	finishRun(t, s, ctx, run2.ID)
+	run3, err := s.CreateTaskRun(ctx, coretask.CreateRunInput{TaskID: taskID, Input: "again", CreatedBy: newTestUser(t, s, "env3")})
+	if err != nil {
+		t.Fatalf("CreateTaskRun: %v", err)
+	}
+	run3 = reread(t, s, run3.ID)
+	if run3.PluginEnvironmentBaseID == nil || *run3.PluginEnvironmentBaseID != env.ID {
+		t.Fatalf("continue environment base = %v, want %q", run3.PluginEnvironmentBaseID, env.ID)
+	}
+
+	// A partial commits nothing.
+	runningRun(t, s, run3.ID)
+	if _, _, err := s.StageTaskRunPluginEntry(ctx, run3.ID, stagedEntry("charts", "1.0.0", 'f')); err != nil {
+		t.Fatalf("stage on run3: %v", err)
+	}
+	head := committed.WorkspaceResultCheckpointID
+	if _, err := s.FinalizeWorkspaceCheckpoint(ctx, checkpointFor(spaceID, taskID, run3.ID, head, coretask.CheckpointKindPartial, '9')); err != nil {
+		t.Fatalf("finalize partial: %v", err)
+	}
+	if head := environmentHead(t, s, taskID); head != env.ID {
+		t.Fatalf("a partial moved the environment head to %q", head)
+	}
+
+	// Retry repeats run2's attempt: run2's own base, without its addition.
+	finishRun(t, s, ctx, run3.ID)
+	retry, err := s.CreateTaskRun(ctx, coretask.CreateRunInput{TaskID: taskID, Input: "retry", RetryOfTaskRunID: &run2.ID, CreatedBy: newTestUser(t, s, "env4")})
+	if err != nil {
+		t.Fatalf("retry: %v", err)
+	}
+	retry = reread(t, s, retry.ID)
+	if retry.PluginEnvironmentBaseID != nil {
+		t.Fatalf("retry environment base = %v, want run2's base (none)", *retry.PluginEnvironmentBaseID)
+	}
+}
+
+func environmentHead(t *testing.T, s *Store, taskID string) string {
+	t.Helper()
+	var head string
+	s.db.WithContext(t.Context()).Raw(
+		"SELECT e.public_id FROM task t JOIN plugin_environment e ON e.id = t.plugin_environment_head_id WHERE t.public_id = ?", taskID,
+	).Scan(&head)
+	return head
+}
+
+// reread reads a run back: a create returns the row before its references
+// resolve to public handles.
+func reread(t *testing.T, s *Store, runID string) *coretask.Run {
+	t.Helper()
+	run, err := s.GetTaskRun(t.Context(), runID)
+	if err != nil || run == nil {
+		t.Fatalf("GetTaskRun %s: %v", runID, err)
+	}
+	return run
 }

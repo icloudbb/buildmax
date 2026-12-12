@@ -883,9 +883,16 @@ Conversations do not load Space plugins. `buildmax plugin search` and `buildmax
 plugin inspect` read a Space's activation ceiling — the plugins its runs may use,
 the release each would get, and what that release adds — for a member with
 `--space`, and for a worker run's own Space through the run bridge; neither
-changes anything ([ceiling](../internal/service/plugin/available.go)). An Agent
-cannot yet install a plugin for its Task
-([design §16](design/plugin-space-distribution.md#16-task-scoped-autonomous-acquisition)).
+changes anything ([ceiling](../internal/service/plugin/available.go)). When a
+Space admin allows it (the Space's `plugin_acquisition`, off by default), an
+Agent in a worker run can `buildmax plugin add <name>` a plugin from that
+ceiling to its own Task. The running process keeps its plugins; the addition is
+staged on the run, committed with its successful result checkpoint, and loaded
+by the Task's next Continue at the staged release while the plugin stays in the
+ceiling. Retry repeats the attempt without it. The run does not yet hand off to
+a successor by itself, and only catalog releases can be added
+([acquisition](../internal/service/plugin/acquisition.go),
+[design §16](design/plugin-space-distribution.md#16-task-scoped-autonomous-acquisition)).
 
 ## Qualification And Operating Evidence
 

@@ -35,6 +35,7 @@ func newPluginCommand() *cobra.Command {
 	cmd.AddCommand(newPluginActivationsCommand())
 	cmd.AddCommand(newPluginSearchCommand())
 	cmd.AddCommand(newPluginInspectCommand())
+	cmd.AddCommand(newPluginAddCommand())
 	return cmd
 }
 
