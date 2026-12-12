@@ -286,20 +286,31 @@
   color: var(--color-text-subtle);
 }
 
-/* Actions sit over the row's end and replace its meta on hover or focus. */
+/* Actions sit over the row's end and replace its meta on hover or focus.
+   Collapsed rather than display: none, so a dialog opened from the row's menu
+   can still return focus to the menu's button when it closes. */
 .sidebar__row-actions {
   flex-shrink: 0;
-  display: none;
+  display: flex;
   align-items: center;
   gap: 2px;
-  padding-right: 4px;
+  width: 0;
+  overflow: hidden;
   position: relative;
 }
 
 .sidebar__row:hover .sidebar__row-actions,
 .sidebar__row:focus-within .sidebar__row-actions,
-.sidebar__row-actions--open {
-  display: flex;
+.sidebar__row-actions:has([aria-expanded="true"]) {
+  width: auto;
+  padding-right: 4px;
+  overflow: visible;
+}
+
+/* Placement only: gui's Menu draws the panel, aligned to the row's end. */
+.sidebar__row-menu {
+  right: 0;
+  left: auto;
 }
 
 /* The current row's tint is darker than the sidebar, so its meta steps up a
@@ -391,47 +402,6 @@
   margin-bottom: 2px;
 }
 
-/* Context menu */
-
-.context-menu {
-  position: absolute;
-  top: calc(100% + 2px);
-  right: 0;
-  z-index: 200;
-  background: var(--color-bg);
-  border: 1px solid var(--color-border);
-  border-radius: 7px;
-  box-shadow: var(--shadow-popover);
-  min-width: 9rem;
-  padding: 0.25rem;
-}
-
-.context-menu__item {
-  display: block;
-  width: 100%;
-  padding: 0.4rem 0.75rem;
-  border: none;
-  border-radius: 5px;
-  background: none;
-  text-align: left;
-  font: inherit;
-  font-size: 0.88rem;
-  color: var(--color-text);
-  cursor: pointer;
-}
-
-.context-menu__item:hover {
-  background: var(--color-bg-hover);
-}
-
-.context-menu__item--danger {
-  color: var(--color-danger);
-}
-
-.context-menu__item--danger:hover {
-  background: color-mix(in srgb, var(--color-danger) 8%, transparent);
-}
-
 /* Footer */
 
 .sidebar__footer {
@@ -463,8 +433,9 @@
   background: var(--color-bg-hover);
 }
 
-.sidebar__user-trigger:focus {
-  outline: none;
+.sidebar__user-trigger:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
 }
 
 .sidebar__user-name {
@@ -477,58 +448,29 @@
   min-width: 0;
 }
 
+/* Placement only: gui's Menu draws the panel. It spans the footer and opens
+   above the trigger, which sits at the bottom of the window. */
+.sidebar__user-menu-anchor {
+  width: 100%;
+}
+
 .sidebar__user-menu {
-  position: absolute;
-  bottom: 100%;
-  left: 0.5rem;
-  right: 0.5rem;
-  margin-bottom: 0.25rem;
-  padding: 0.35rem 0;
-  background: var(--color-bg-elevated);
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  box-shadow: var(--shadow-popover);
-  display: flex;
-  flex-direction: column;
-  z-index: 10;
+  right: 0;
 }
 
 .sidebar__user-menu-email {
+  display: block;
   font-size: 0.8rem;
   color: var(--color-text-muted);
-  padding: 0.5rem 1rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .sidebar__user-menu-server {
+  display: block;
+  margin-top: 0.25rem;
   font-size: 0.75rem;
   color: var(--color-text-muted);
-  padding: 0 1rem 0.5rem;
   overflow-wrap: anywhere;
-}
-
-.sidebar__user-menu-divider {
-  height: 1px;
-  margin: 0.25rem 0.5rem;
-  background: var(--color-border);
-}
-
-.sidebar__user-menu-item {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  padding: 0.5rem 1rem;
-  border: none;
-  background: none;
-  font: inherit;
-  font-size: 0.85rem;
-  color: var(--color-text);
-  text-align: left;
-  cursor: pointer;
-}
-
-.sidebar__user-menu-item:hover {
-  background: var(--color-bg-muted);
 }

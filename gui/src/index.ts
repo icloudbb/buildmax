@@ -27,6 +27,8 @@ export {
   MenuGroup,
   MenuSeparator,
   MenuSection,
+  ContextMenu,
+  type ContextMenuProps,
   type MenuProps,
   type MenuTriggerProps,
   type MenuItemProps,

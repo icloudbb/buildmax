@@ -28,6 +28,12 @@
   margin-top: var(--space-1);
 }
 
+/* Opened at a point, so it sits over everything on the page below a dialog. */
+.bm-menu--context {
+  position: fixed;
+  z-index: 300;
+}
+
 .bm-menu--above {
   bottom: 100%;
   margin-bottom: var(--space-1);
@@ -58,6 +64,11 @@
 .bm-menu__item:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: -2px;
+}
+
+.bm-menu__item--danger,
+.bm-menu__item--danger .bm-menu__icon {
+  color: var(--color-danger);
 }
 
 .bm-menu__item:disabled {

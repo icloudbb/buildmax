@@ -359,7 +359,9 @@ executable, document, or URL, with optional arguments -- stored in
 are global rather than per project. `LaunchEntry` hands the target to the
 operating system (`open` on macOS, `start` on Windows, `xdg-open` or the target
 itself on Linux) and does not wait for it, so a pinned website opens in the
-default browser, not in a tab.
+default browser, not in a tab. The Launchpad button opens a menu of the entries
+and the add actions; adding a website by address and removing entries need a
+form, so each opens a dialog.
 
 Interface text comes from `desktop/frontend/src/i18n/`, one file per area with
 English and Simplified Chinese together, through the same `@buildmax/gui`
@@ -370,18 +372,22 @@ theme. `catalog.test.js` fails when a key lacks Chinese or its placeholders
 differ. Components rendered without the provider, as in component tests, render
 English.
 
-Dialogs, the drawer, actions, and icons come from `@buildmax/gui`. Every dialog
+Dialogs, the drawer, menus, actions, and icons come from `@buildmax/gui`. Every dialog
 is gui's `BaseModal`: `components/Modals.jsx` holds New Project, `InfoModal` (the
 large, scrolling form the slash-command lists, the History picker, and the
 schedule dialogs use, with its action row stuck to the bottom), and `ConfirmModal` for a destructive confirmation. The
 background-jobs drawer is gui's `Drawer` from the end edge. Each moves focus
 inside when it opens, keeps Tab inside, closes on Escape, and returns focus to
 what opened it; a confirmation opened over a dialog answers Escape alone.
-`Overlays.test.jsx` checks each kind. Page, dialog, and banner actions are
+`Overlays.test.jsx` checks each kind. Every menu is gui's: the user menu, the
+project and chat row menus, and the Launchpad are `Menu`, and the tab strip's
+right-click menu is `ContextMenu`, which opens at the pointer and also from the
+context-menu key. Deleting a chat from its row menu asks first, as clearing a
+project's chats and deleting a project do. Each moves with the arrow keys, closes on Escape or
+Tab, and returns focus to what opened it. Page, dialog, and banner actions are
 gui's `Button` and `IconButton`. A raw `<button>` remains only in specialized
 controls: tab strips and segmented toggles, tree and list rows, the status bar
-and the panel and tab chrome, the composer and its model picker, the context
-menus and the Launchpad popover (until Desktop adopts gui's `Menu`), the
+and the panel and tab chrome, the composer and its model picker, the
 approval choices, and the file view's toolbar. Icons are gui's icon set; the
 tab strip shows a line icon per tab kind. A maximized pane floats over the grid
 behind a scrim, but it is a layout of the workbench, not a dialog.
@@ -447,7 +453,7 @@ the frontend build and invokes the Wails version pinned by `go.mod`.
 - Keep Wails bindings in `internal/interface/desktop`; do not assemble another
   agent runtime in the frontend or command package.
 - Keep shared presentation in `gui` and Desktop-specific state in
-  `desktop/frontend`. Take dialogs, drawers, action buttons, and icons from
+  `desktop/frontend`. Take dialogs, drawers, menus, action buttons, and icons from
   `gui`; Desktop CSS may place and size them but does not restyle them.
 - Take colors from the `gui/src/theme.css` tokens; Desktop CSS holds no color
   literal and no undefined custom property, which `./make check desktop`

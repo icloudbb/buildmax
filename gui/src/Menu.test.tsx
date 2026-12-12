@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { useState } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { Menu, MenuGroup, MenuItem, MenuItemRadio, MenuSection, MenuSeparator } from "./Menu"
+import { ContextMenu, Menu, MenuGroup, MenuItem, MenuItemRadio, MenuSection, MenuSeparator } from "./Menu"
 
 afterEach(cleanup)
 
@@ -150,6 +151,89 @@ describe("Menu", () => {
     render(<Harness />)
     fireEvent.click(trigger())
     fireEvent.click(trigger())
+    expect(screen.queryByRole("menu")).toBeNull()
+  })
+})
+
+function ContextHarness({ onClose = () => {}, onRename = () => {} }: { onClose?: () => void; onRename?: () => void }) {
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null)
+  return (
+    <div>
+      <button
+        type="button"
+        onContextMenu={(e) => {
+          e.preventDefault()
+          setAt({ x: e.clientX, y: e.clientY })
+        }}
+      >
+        main.go
+      </button>
+      <ContextMenu
+        at={at}
+        label="Tab actions"
+        onClose={() => {
+          onClose()
+          setAt(null)
+        }}
+      >
+        <MenuItem onSelect={onRename}>Rename</MenuItem>
+        <MenuItem onSelect={() => {}} tone="danger">
+          Close
+        </MenuItem>
+      </ContextMenu>
+    </div>
+  )
+}
+
+describe("ContextMenu", () => {
+  function openOnTab() {
+    const tab = screen.getByRole("button", { name: "main.go" })
+    tab.focus()
+    fireEvent.contextMenu(tab, { clientX: 40, clientY: 30 })
+    return tab
+  }
+
+  it("opens at the pointer, named by its label, with the first item focused", () => {
+    render(<ContextHarness />)
+    openOnTab()
+    const menu = screen.getByRole("menu", { name: "Tab actions" })
+    expect(menu.style.left).toBe("40px")
+    expect(menu.style.top).toBe("30px")
+    expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Rename" }))
+  })
+
+  it("moves with the arrow keys and marks a destructive item", () => {
+    render(<ContextHarness />)
+    openOnTab()
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "ArrowDown" })
+    const close = screen.getByRole("menuitem", { name: "Close" })
+    expect(document.activeElement).toBe(close)
+    expect(close.className).toContain("bm-menu__item--danger")
+  })
+
+  it("closes on Escape and returns focus to what had it", () => {
+    const onClose = vi.fn()
+    render(<ContextHarness onClose={onClose} />)
+    const tab = openOnTab()
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" })
+    expect(onClose).toHaveBeenCalledOnce()
+    expect(screen.queryByRole("menu")).toBeNull()
+    expect(document.activeElement).toBe(tab)
+  })
+
+  it("runs the chosen item and closes", () => {
+    const onRename = vi.fn()
+    render(<ContextHarness onRename={onRename} />)
+    openOnTab()
+    fireEvent.click(screen.getByRole("menuitem", { name: "Rename" }))
+    expect(onRename).toHaveBeenCalledOnce()
+    expect(screen.queryByRole("menu")).toBeNull()
+  })
+
+  it("closes on a pointer press outside", () => {
+    render(<ContextHarness />)
+    openOnTab()
+    fireEvent.pointerDown(document.body)
     expect(screen.queryByRole("menu")).toBeNull()
   })
 })

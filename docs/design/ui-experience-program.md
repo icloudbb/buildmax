@@ -216,8 +216,8 @@ own overlay CSS. This is presentation only. *Shipped:* every Desktop dialog and
 drawer is gui's, so each traps focus and returns it to its trigger; page,
 dialog, and banner actions are gui's `Button`; and Portal, Desktop, and gui draw
 one icon set from gui. Raw buttons remain only in specialized controls such as
-tab strips, tree rows, and the status bar. Desktop adopts the menus, fields, and
-toasts in phase 4. Desktop's data layer stays on Wails
+tab strips, tree rows, and the status bar. Desktop's menus moved to gui's
+`Menu` and a new `ContextMenu` on 2026-12-12. Desktop's data layer stays on Wails
 bindings; the shared data interface remains the open question of the
 [client surface convergence proposal](../proposals/client-surface-convergence.md).
 

@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Avatar, HomeIcon, IssueIcon, LOCALE_NAMES, LOCALES, PlusIcon, ScheduleIcon, SearchIcon, useLocale } from '@buildmax/gui';
+import {
+  Avatar, HomeIcon, IssueIcon, LOCALE_NAMES, LOCALES, Menu, MenuGroup, MenuItem, MenuItemRadio, MenuSection, MenuSeparator,
+  PlusIcon, ScheduleIcon, SearchIcon, useLocale,
+} from '@buildmax/gui';
 import { ProjectItem } from './ProjectItem';
 import { Explorer } from './Explorer';
 import { SidebarSectionHeader } from './SidebarSection';
@@ -55,12 +58,10 @@ export function Sidebar({
   const [projectSectionOpen, setProjectSectionOpen] = useState(true);
   const [searchOpen, setSearchOpen] = useState(false);
   const [showAllProjects, setShowAllProjects] = useState(false);
-  const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [sectionHeight, setSectionHeight] = useState(() =>
     clampSectionHeight(readStored(LS_PROJECT_SECTION_HEIGHT, PROJECT_SECTION_DEFAULT_HEIGHT)),
   );
   const asideRef = useRef(null);
-  const userMenuRef = useRef(null);
   // Tracked so the section splitter can announce its upper bound.
   const [asideHeight, setAsideHeight] = useState(0);
 
@@ -78,15 +79,6 @@ export function Sidebar({
   // section, so it reopens a collapsed one.
   const explorerMode = explorer.mode;
   useEffect(() => { setProjectSectionOpen(true); }, [explorerMode]);
-
-  useEffect(() => {
-    if (!userMenuOpen) return undefined;
-    function handleClickOutside(e) {
-      if (userMenuRef.current && !userMenuRef.current.contains(e.target)) setUserMenuOpen(false);
-    }
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [userMenuOpen]);
 
   const startSectionResize = useCallback((e) => {
     e.preventDefault();
@@ -303,62 +295,43 @@ export function Sidebar({
         </>
       )}
 
-      <div className="sidebar__footer" ref={userMenuRef}>
-        <button
-          type="button"
-          className="sidebar__user-trigger"
-          onClick={() => setUserMenuOpen((v) => !v)}
-          aria-expanded={userMenuOpen}
-          aria-haspopup="menu"
-        >
-          <Avatar
-            label={(authStatus.name?.trim() || authStatus.email || 'Local').slice(0, 1).toUpperCase()}
-            size="sm"
-          />
-          <span className="sidebar__user-name">{userName}</span>
-          <span className="bm-visually-hidden">{t('shell.userMenu')}</span>
-        </button>
-        {userMenuOpen && (
-          <div className="sidebar__user-menu" role="menu">
-            <div className="sidebar__user-menu-email">
-              {localMode ? t('shell.localModels') : authStatus.email}
-            </div>
-            {!localMode && authStatus.server_url && (
-              <div className="sidebar__user-menu-server">{t('shell.promptsGoTo', { server: authStatus.server_url })}</div>
-            )}
-            <div className="sidebar__user-menu-divider" />
-            <div className="sidebar__user-menu-server">{t('shell.language')}</div>
-            {LOCALES.map((option) => (
-              <button
-                key={option}
-                type="button"
-                className="sidebar__user-menu-item"
-                role="menuitemradio"
-                aria-checked={locale === option}
-                lang={option}
-                onClick={() => {
-                  setUserMenuOpen(false);
-                  setLocale(option);
-                }}
-              >
-                {locale === option ? '✓ ' : ''}{LOCALE_NAMES[option]}
-              </button>
-            ))}
-            <div className="sidebar__user-menu-divider" />
-            <button
-              type="button"
-              className="sidebar__user-menu-item"
-              role="menuitem"
-              onClick={() => {
-                setUserMenuOpen(false);
-                if (localMode) onSignIn();
-                else onSignOut();
-              }}
-            >
-              {localMode ? t('shell.signIn') : t('shell.signOut')}
+      <div className="sidebar__footer">
+        <Menu
+          className="sidebar__user-menu"
+          anchorClassName="sidebar__user-menu-anchor"
+          placement="above"
+          trigger={(props) => (
+            <button {...props} type="button" className="sidebar__user-trigger">
+              <Avatar
+                label={(authStatus.name?.trim() || authStatus.email || 'Local').slice(0, 1).toUpperCase()}
+                size="sm"
+              />
+              <span className="sidebar__user-name">{userName}</span>
+              <span className="bm-visually-hidden">{t('shell.userMenu')}</span>
             </button>
-          </div>
-        )}
+          )}
+        >
+          <MenuSection>
+            <span className="sidebar__user-menu-email">
+              {localMode ? t('shell.localModels') : authStatus.email}
+            </span>
+            {!localMode && authStatus.server_url && (
+              <span className="sidebar__user-menu-server">{t('shell.promptsGoTo', { server: authStatus.server_url })}</span>
+            )}
+          </MenuSection>
+          <MenuSeparator />
+          <MenuGroup label={t('shell.language')}>
+            {LOCALES.map((option) => (
+              <MenuItemRadio key={option} checked={locale === option} lang={option} onSelect={() => setLocale(option)}>
+                {LOCALE_NAMES[option]}
+              </MenuItemRadio>
+            ))}
+          </MenuGroup>
+          <MenuSeparator />
+          <MenuItem onSelect={localMode ? onSignIn : onSignOut}>
+            {localMode ? t('shell.signIn') : t('shell.signOut')}
+          </MenuItem>
+        </Menu>
       </div>
     </aside>
   );

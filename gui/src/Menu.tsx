@@ -45,59 +45,19 @@ const MenuContext = createContext<MenuContextValue | null>(null)
 const ITEM_SELECTOR = '[role="menuitem"]:not(:disabled), [role="menuitemradio"]:not(:disabled), [role="menuitemcheckbox"]:not(:disabled)'
 
 /**
- * A menu button: arrow keys move between items, Home and End jump to the ends,
- * Escape closes and returns focus to the trigger, and Tab or a click outside
- * closes it. Choosing an item returns focus to the trigger before the item's
- * action runs, so an action that moves focus elsewhere still wins.
+ * The panel both menus share: arrow keys move between items, Home and End jump
+ * to the ends, Escape and Tab close it, and choosing an item closes it before
+ * the item's action runs, so an action that moves focus elsewhere still wins.
  */
-export function Menu({ trigger, label, placement = "below", className, anchorClassName, children }: MenuProps) {
-  const [open, setOpen] = useState(false)
-  const [initialFocus, setInitialFocus] = useState<"first" | "last">("first")
-  const anchorRef = useRef<HTMLDivElement>(null)
-  const triggerRef = useRef<HTMLButtonElement>(null)
+function useMenuPanel(close: () => void) {
   const menuRef = useRef<HTMLDivElement>(null)
-  const triggerId = useId()
-  const menuId = useId()
 
   const items = useCallback(
     () => Array.from(menuRef.current?.querySelectorAll<HTMLElement>(ITEM_SELECTOR) ?? []),
     [],
   )
 
-  useLayoutEffect(() => {
-    if (!open) return
-    const list = items()
-    const target = initialFocus === "last" ? list[list.length - 1] : list[0]
-    ;(target ?? menuRef.current)?.focus()
-  }, [open, initialFocus, items])
-
-  useEffect(() => {
-    if (!open) return
-    function handlePointerDown(e: PointerEvent) {
-      if (anchorRef.current && !anchorRef.current.contains(e.target as Node)) setOpen(false)
-    }
-    document.addEventListener("pointerdown", handlePointerDown)
-    return () => document.removeEventListener("pointerdown", handlePointerDown)
-  }, [open])
-
-  function openAt(focus: "first" | "last") {
-    setInitialFocus(focus)
-    setOpen(true)
-  }
-
-  function closeToTrigger() {
-    triggerRef.current?.focus()
-    setOpen(false)
-  }
-
-  function handleTriggerKeyDown(e: KeyboardEvent<HTMLButtonElement>) {
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      e.preventDefault()
-      openAt(e.key === "ArrowUp" ? "last" : "first")
-    }
-  }
-
-  function handleMenuKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+  function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     const list = items()
     const index = list.indexOf(document.activeElement as HTMLElement)
     let next: HTMLElement | undefined
@@ -118,12 +78,12 @@ export function Menu({ trigger, label, placement = "below", className, anchorCla
         // Only this menu closes: an enclosing dialog or drawer stays open.
         e.preventDefault()
         e.stopPropagation()
-        closeToTrigger()
+        close()
         return
       case "Tab":
-        // From the trigger, so the browser's own Tab lands next to it rather
-        // than at the top of the document once the menu unmounts.
-        closeToTrigger()
+        // Focus goes back first, so the browser's own Tab lands next to where
+        // the menu came from rather than at the top of the document.
+        close()
         return
       default:
         return
@@ -134,9 +94,56 @@ export function Menu({ trigger, label, placement = "below", className, anchorCla
 
   const context: MenuContextValue = {
     select(action) {
-      closeToTrigger()
+      close()
       action()
     },
+  }
+
+  return { menuRef, items, onKeyDown, context }
+}
+
+/**
+ * A menu button. Escape, Tab, and choosing an item return focus to the
+ * trigger; a click outside closes the menu.
+ */
+export function Menu({ trigger, label, placement = "below", className, anchorClassName, children }: MenuProps) {
+  const [open, setOpen] = useState(false)
+  const [initialFocus, setInitialFocus] = useState<"first" | "last">("first")
+  const anchorRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const triggerId = useId()
+  const menuId = useId()
+  const { menuRef, items, onKeyDown, context } = useMenuPanel(() => {
+    triggerRef.current?.focus()
+    setOpen(false)
+  })
+
+  useLayoutEffect(() => {
+    if (!open) return
+    const list = items()
+    const target = initialFocus === "last" ? list[list.length - 1] : list[0]
+    ;(target ?? menuRef.current)?.focus()
+  }, [open, initialFocus, items, menuRef])
+
+  useEffect(() => {
+    if (!open) return
+    function handlePointerDown(e: PointerEvent) {
+      if (anchorRef.current && !anchorRef.current.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener("pointerdown", handlePointerDown)
+    return () => document.removeEventListener("pointerdown", handlePointerDown)
+  }, [open])
+
+  function openAt(focus: "first" | "last") {
+    setInitialFocus(focus)
+    setOpen(true)
+  }
+
+  function handleTriggerKeyDown(e: KeyboardEvent<HTMLButtonElement>) {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault()
+      openAt(e.key === "ArrowUp" ? "last" : "first")
+    }
   }
 
   return (
@@ -159,11 +166,81 @@ export function Menu({ trigger, label, placement = "below", className, anchorCla
           aria-label={label}
           aria-labelledby={label ? undefined : triggerId}
           className={["bm-menu", `bm-menu--${placement}`, className].filter(Boolean).join(" ")}
-          onKeyDown={handleMenuKeyDown}
+          onKeyDown={onKeyDown}
         >
           <MenuContext.Provider value={context}>{children}</MenuContext.Provider>
         </div>
       ) : null}
+    </div>
+  )
+}
+
+export interface ContextMenuProps {
+  /** The viewport point to open at, from the contextmenu event; null keeps it closed. */
+  at: { x: number; y: number } | null
+  onClose: () => void
+  /** The menu's accessible name: it has no trigger to take one from. */
+  label: string
+  children: ReactNode
+}
+
+/**
+ * A menu opened at a point, for a right-click or the context-menu key. It
+ * behaves as Menu does, and returns focus to whatever had it when it opened.
+ * The panel stays inside the viewport when the point is near an edge.
+ */
+export function ContextMenu({ at, onClose, label, children }: ContextMenuProps) {
+  const returnTo = useRef<HTMLElement | null>(null)
+  const [position, setPosition] = useState<{ x: number; y: number } | null>(null)
+  const close = useCallback(() => {
+    returnTo.current?.focus()
+    onClose()
+  }, [onClose])
+  const { menuRef, items, onKeyDown, context } = useMenuPanel(close)
+  const open = at !== null
+  // Keyed on the point, not the object, so a caller that rebuilds `at` on
+  // every render does not pull focus back to the first item.
+  const x = at?.x
+  const y = at?.y
+
+  useLayoutEffect(() => {
+    if (x === undefined || y === undefined) return
+    if (!menuRef.current?.contains(document.activeElement)) {
+      returnTo.current = document.activeElement as HTMLElement | null
+    }
+    const rect = menuRef.current?.getBoundingClientRect()
+    const width = rect?.width ?? 0
+    const height = rect?.height ?? 0
+    setPosition({
+      x: Math.max(0, Math.min(x, window.innerWidth - width)),
+      y: Math.max(0, Math.min(y, window.innerHeight - height)),
+    })
+    ;(items()[0] ?? menuRef.current)?.focus()
+  }, [x, y, items, menuRef])
+
+  useEffect(() => {
+    if (!open) return
+    function handlePointerDown(e: PointerEvent) {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) onClose()
+    }
+    document.addEventListener("pointerdown", handlePointerDown)
+    return () => document.removeEventListener("pointerdown", handlePointerDown)
+  }, [open, onClose, menuRef])
+
+  if (!at) return null
+  const point = position ?? at
+  return (
+    <div
+      ref={menuRef}
+      role="menu"
+      tabIndex={-1}
+      aria-label={label}
+      className="bm-menu bm-menu--context"
+      style={{ top: point.y, left: point.x }}
+      onKeyDown={onKeyDown}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <MenuContext.Provider value={context}>{children}</MenuContext.Provider>
     </div>
   )
 }
@@ -179,17 +256,19 @@ export interface MenuItemProps {
   /** A decorative icon before the label. */
   icon?: ReactNode
   disabled?: boolean
+  /** Marks an item that removes or deletes something. */
+  tone?: "danger"
   children: ReactNode
 }
 
-export function MenuItem({ onSelect, icon, disabled, children }: MenuItemProps) {
+export function MenuItem({ onSelect, icon, disabled, tone, children }: MenuItemProps) {
   const menu = useMenu()
   return (
     <button
       type="button"
       role="menuitem"
       tabIndex={-1}
-      className="bm-menu__item"
+      className={tone === "danger" ? "bm-menu__item bm-menu__item--danger" : "bm-menu__item"}
       disabled={disabled}
       onClick={() => menu.select(onSelect)}
     >

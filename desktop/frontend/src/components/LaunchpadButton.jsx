@@ -1,23 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { CloseIcon, RocketIcon } from '@buildmax/gui';
+import { useCallback, useEffect, useId, useState } from 'react';
+import {
+  BaseModal, Button, Field, Input, Menu, MenuItem, MenuSection, MenuSeparator, RocketIcon,
+} from '@buildmax/gui';
 import { getApp } from '../lib/app';
 import { useT } from '../i18n';
 
-// LaunchpadButton is a global status-bar control: a popover of user-defined
-// quick-launch applications. Clicking an entry hands its target to the OS via the
-// Go backend; entries are stored on the Go side (launchpad.json), so they survive
-// independent of the webview cache and are shared across every window.
+// LaunchpadButton is a global status-bar control: a menu of user-defined
+// quick-launch applications. Choosing an entry hands its target to the OS via
+// the Go backend; entries are stored on the Go side (launchpad.json), so they
+// survive independent of the webview cache and are shared across every window.
+// Typing a website's address or removing entries needs a form, which a menu
+// cannot hold, so each opens a dialog.
 export function LaunchpadButton() {
   const t = useT();
   const [entries, setEntries] = useState([]);
-  const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  // The URL form is revealed on demand so the common case (a listed app) stays a
-  // single click; adding a website is a name + address the user types.
-  const [urlForm, setUrlForm] = useState(false);
-  const [urlName, setUrlName] = useState('');
-  const [urlValue, setUrlValue] = useState('');
-  const rootRef = useRef(null);
+  const [dialog, setDialog] = useState(null); // 'url' | 'remove' | null
 
   const reload = useCallback(async () => {
     const app = getApp();
@@ -31,36 +28,13 @@ export function LaunchpadButton() {
 
   useEffect(() => { reload(); }, [reload]);
 
-  // A closed popover forgets an in-progress URL entry, so it reopens clean.
-  useEffect(() => {
-    if (!open) {
-      setUrlForm(false);
-      setUrlName('');
-      setUrlValue('');
-    }
-  }, [open]);
-
-  // Close the popover on an outside click or Escape.
-  useEffect(() => {
-    if (!open) return undefined;
-    const onDown = (e) => { if (rootRef.current && !rootRef.current.contains(e.target)) setOpen(false); };
-    const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-
   const launch = useCallback(async (id) => {
     const app = getApp();
     if (!app?.LaunchEntry) return;
     try {
       await app.LaunchEntry(id);
-      setOpen(false);
     } catch {
-      /* the app may have moved or been removed; leave the popover open */
+      /* the app may have moved or been removed; nothing more to do here */
     }
   }, []);
 
@@ -78,7 +52,6 @@ export function LaunchpadButton() {
   const addApp = useCallback(async () => {
     const app = getApp();
     if (!app?.PickLaunchpadTarget || !app?.AddLaunchpadEntry) return;
-    setBusy(true);
     try {
       const target = await app.PickLaunchpadTarget();
       if (target) {
@@ -87,120 +60,130 @@ export function LaunchpadButton() {
       }
     } catch {
       /* the picker was cancelled or failed; nothing to add */
-    } finally {
-      setBusy(false);
     }
   }, [reload]);
 
-  const closeUrlForm = useCallback(() => {
-    setUrlForm(false);
-    setUrlName('');
-    setUrlValue('');
-  }, []);
+  return (
+    <>
+      <Menu
+        className="launchpad-menu"
+        anchorClassName="launchpad"
+        placement="above"
+        label={t('launchpad.title')}
+        trigger={(props) => (
+          <button
+            {...props}
+            type="button"
+            className="workspace-statusbar__btn"
+            title={t('launchpad.title')}
+            aria-label={t('launchpad.title')}
+          >
+            <span aria-hidden><RocketIcon /></span>
+          </button>
+        )}
+      >
+        {entries.length === 0 ? (
+          <MenuSection><span className="launchpad-empty">{t('launchpad.empty')}</span></MenuSection>
+        ) : (
+          entries.map((e) => (
+            <MenuItem key={e.id} onSelect={() => launch(e.id)}>
+              <span className="launchpad-menu__name" title={e.target}>{e.name}</span>
+            </MenuItem>
+          ))
+        )}
+        <MenuSeparator />
+        <MenuItem onSelect={addApp}>{t('launchpad.addApp')}</MenuItem>
+        <MenuItem onSelect={() => setDialog('url')}>{t('launchpad.addURL')}</MenuItem>
+        {entries.length > 0 && (
+          <MenuItem onSelect={() => setDialog('remove')}>{t('launchpad.manage')}</MenuItem>
+        )}
+      </Menu>
+      {dialog === 'url' && (
+        <AddWebsiteModal onClose={() => setDialog(null)} onAdded={reload} />
+      )}
+      {dialog === 'remove' && (
+        <RemoveEntriesModal entries={entries} onRemove={remove} onClose={() => setDialog(null)} />
+      )}
+    </>
+  );
+}
 
-  const addUrl = useCallback(async (e) => {
+function AddWebsiteModal({ onClose, onAdded }) {
+  const t = useT();
+  const titleId = useId();
+  const [name, setName] = useState('');
+  const [address, setAddress] = useState('');
+  const [failed, setFailed] = useState(false);
+
+  async function submit(e) {
     e?.preventDefault?.();
     const app = getApp();
-    if (!app?.AddLaunchpadEntry) return;
-    let target = urlValue.trim();
-    if (!target) return;
+    let target = address.trim();
+    if (!target || !app?.AddLaunchpadEntry) return;
     // A bare host is meant as a website; default it to https so the OS opens it
     // in the browser rather than treating it as a file path.
     if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(target)) target = `https://${target}`;
     try {
-      await app.AddLaunchpadEntry(urlName.trim(), target, []);
-      closeUrlForm();
-      await reload();
+      await app.AddLaunchpadEntry(name.trim(), target, []);
+      await onAdded();
+      onClose();
     } catch {
-      /* leave the form open so the user can correct the address */
+      setFailed(true);
     }
-  }, [urlName, urlValue, reload, closeUrlForm]);
+  }
 
   return (
-    <div className="launchpad" ref={rootRef}>
-      <button
-        type="button"
-        className="workspace-statusbar__btn"
-        title={t('launchpad.title')}
-        aria-label={t('launchpad.title')}
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <span aria-hidden><RocketIcon /></span>
-      </button>
-      {open && (
-        <div className="launchpad-popover" role="menu">
-          <div className="launchpad-popover__title">{t('launchpad.title')}</div>
-          {entries.length === 0 ? (
-            <div className="launchpad-empty">{t('launchpad.empty')}</div>
-          ) : (
-            entries.map((e) => (
-              <div className="launchpad-item" key={e.id}>
-                <button
-                  type="button"
-                  className="launchpad-item__launch"
-                  title={e.target}
-                  onClick={() => launch(e.id)}
-                >
-                  {e.name}
-                </button>
-                <button
-                  type="button"
-                  className="launchpad-item__remove"
-                  title={t('launchpad.remove')}
-                  aria-label={t('launchpad.removeEntry', { name: e.name })}
-                  onClick={() => remove(e.id)}
-                >
-                  <CloseIcon />
-                </button>
-              </div>
-            ))
-          )}
-          <div className="launchpad-actions">
-            <button
-              type="button"
-              className="launchpad-add"
-              onClick={addApp}
-              disabled={busy}
-            >
-              {busy ? t('launchpad.adding') : t('launchpad.addApp')}
-            </button>
-            {urlForm ? (
-              <form className="launchpad-urlform" onSubmit={addUrl}>
-                <input
-                  className="launchpad-urlform__input"
-                  type="text"
-                  placeholder={t('launchpad.namePlaceholder')}
-                  value={urlName}
-                  onChange={(ev) => setUrlName(ev.target.value)}
-                />
-                <input
-                  className="launchpad-urlform__input"
-                  type="text"
-                  placeholder="https://…"
-                  value={urlValue}
-                  onChange={(ev) => setUrlValue(ev.target.value)}
-                  // The form opens on the user's "add URL" click; focus follows it.
-                  // eslint-disable-next-line jsx-a11y/no-autofocus
-                  autoFocus
-                />
-                <div className="launchpad-urlform__row">
-                  <button type="submit" className="launchpad-urlform__save" disabled={!urlValue.trim()}>{t('launchpad.add')}</button>
-                  <button type="button" className="launchpad-urlform__cancel" onClick={closeUrlForm}>{t('shell.cancel')}</button>
-                </div>
-              </form>
-            ) : (
-              <button
-                type="button"
-                className="launchpad-add"
-                onClick={() => setUrlForm(true)}
-              >
-                {t('launchpad.addURL')}
-              </button>
-            )}
-          </div>
+    <BaseModal open title={t('launchpad.addURLTitle')} titleId={titleId} onClose={onClose}>
+      <form className="modal__body" onSubmit={submit}>
+        <Field id="launchpad-url" label={t('launchpad.address')} error={failed ? t('launchpad.addFailed') : undefined}>
+          <Input
+            placeholder="https://…"
+            value={address}
+            onChange={(ev) => { setAddress(ev.target.value); setFailed(false); }}
+            data-autofocus
+          />
+        </Field>
+        <Field id="launchpad-name" label={t('launchpad.name')}>
+          <Input value={name} onChange={(ev) => setName(ev.target.value)} />
+        </Field>
+        <div className="modal__actions">
+          <Button onClick={onClose}>{t('shell.cancel')}</Button>
+          <Button variant="primary" type="submit" disabled={!address.trim()}>{t('launchpad.add')}</Button>
         </div>
-      )}
-    </div>
+      </form>
+    </BaseModal>
+  );
+}
+
+function RemoveEntriesModal({ entries, onRemove, onClose }) {
+  const t = useT();
+  const titleId = useId();
+  return (
+    <BaseModal open title={t('launchpad.manageTitle')} titleId={titleId} onClose={onClose}>
+      <div className="modal__body">
+        {entries.length === 0 ? (
+          <p className="launchpad-empty">{t('launchpad.empty')}</p>
+        ) : (
+          <ul className="launchpad-manage">
+            {entries.map((e) => (
+              <li key={e.id} className="launchpad-manage__row">
+                <span className="launchpad-manage__name" title={e.target}>{e.name}</span>
+                <Button
+                  size="compact"
+                  variant="danger"
+                  aria-label={t('launchpad.removeEntry', { name: e.name })}
+                  onClick={() => onRemove(e.id)}
+                >
+                  {t('launchpad.remove')}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="modal__actions">
+          <Button onClick={onClose}>{t('launchpad.done')}</Button>
+        </div>
+      </div>
+    </BaseModal>
   );
 }

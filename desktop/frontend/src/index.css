@@ -3,6 +3,7 @@
 @import '@buildmax/gui/modal.css';
 @import '@buildmax/gui/drawer.css';
 @import '@buildmax/gui/field.css';
+@import '@buildmax/gui/menu.css';
 @import '@buildmax/gui/widgets.css';
 @import '@buildmax/gui/feedback.css';
 @import './css/layout.css';

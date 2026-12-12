@@ -208,6 +208,74 @@ const views = [
     },
   },
   {
+    // The shared menus Desktop draws from gui: a button menu with a
+    // destructive item, the user menu, a right-click menu, and a menu at the
+    // bottom of the window.
+    name: 'menu-project',
+    bridge: worked,
+    open: async (page) => {
+      const row = page.locator('.sidebar__row', { hasText: 'analytical-engine' }).first()
+      await row.hover()
+      await row.getByRole('button', { name: 'Project options' }).click()
+      await expect(page.getByRole('menu', { name: 'Project options' })).toBeVisible()
+    },
+  },
+  {
+    // Deleting a chat cannot be undone, so it asks first. Cancel returns focus
+    // to the row's menu button, which stays focusable while the dialog is open.
+    name: 'delete-chat',
+    bridge: worked,
+    open: async (page) => {
+      await page.locator('.sidebar__row', { hasText: 'analytical-engine' }).first().locator('.sidebar__row-main').click()
+      const row = page.locator('.sidebar__row--nested', { hasText: 'Explain the scheduler lease' })
+      await row.hover()
+      const options = row.getByRole('button', { name: 'Session options' })
+      await options.click()
+      await page.getByRole('menuitem', { name: 'Delete' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Delete chat' })
+      await expect(dialog).toContainText('Explain the scheduler lease')
+      await dialog.getByRole('button', { name: 'Cancel' }).click()
+      await expect(dialog).toBeHidden()
+      await expect(options).toBeFocused()
+      await expect(row).toBeVisible()
+      await options.click()
+      await page.getByRole('menuitem', { name: 'Delete' }).click()
+      await expect(page.getByRole('dialog', { name: 'Delete chat' })).toBeVisible()
+    },
+  },
+  {
+    name: 'menu-user',
+    bridge: worked,
+    open: async (page) => {
+      await page.locator('.sidebar__user-trigger').click()
+      await expect(page.getByRole('menuitemradio', { name: 'English' })).toBeVisible()
+    },
+  },
+  {
+    name: 'menu-tab',
+    bridge: chatted,
+    open: async (page) => {
+      await page.getByRole('region', { name: 'Recent chats' }).getByRole('button', { name: /Tighten the retry policy/ }).click()
+      await page.getByRole('tab', { name: /Tighten the retry policy/ }).click({ button: 'right' })
+      await expect(page.getByRole('menu', { name: 'Tab actions' })).toBeVisible()
+    },
+  },
+  {
+    name: 'menu-launchpad',
+    bridge: {
+      ...chatted,
+      ListLaunchpadEntries: [
+        { id: 'lp_1', name: 'Grafana', target: 'https://grafana.example.com' },
+        { id: 'lp_2', name: 'Terminal', target: '/Applications/Utilities/Terminal.app' },
+      ],
+    },
+    open: async (page) => {
+      await page.getByRole('region', { name: 'Recent chats' }).getByRole('button', { name: /Tighten the retry policy/ }).click()
+      await page.getByRole('button', { name: 'Launchpad' }).click()
+      await expect(page.getByRole('menuitem', { name: 'Grafana' })).toBeVisible()
+    },
+  },
+  {
     name: 'home-waiting',
     bridge: waiting,
     open: async (page) => {

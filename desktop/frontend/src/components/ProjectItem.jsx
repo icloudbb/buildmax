@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
-import { ChevronDownIcon, ChevronRightIcon, MoreIcon, PinIcon, PlusIcon, useLocale } from '@buildmax/gui';
+import { useEffect, useState } from 'react';
+import {
+  ChevronDownIcon, ChevronRightIcon, Menu, MenuItem, MoreIcon, PinIcon, PlusIcon, useLocale,
+} from '@buildmax/gui';
 import { formatSessionMeta } from '../lib/format';
 import { AttentionDot } from './TabBar';
 import { useT } from '../i18n';
@@ -10,39 +12,16 @@ export function ProjectItem({ project, sessions, isActive, selectedSessionId, on
   const t = useT();
   const { locale } = useLocale();
   const [expanded, setExpanded] = useState(isActive);
-  const [showMenu, setShowMenu] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState(project.name);
   const [showAllSessions, setShowAllSessions] = useState(false);
-  const [sessionMenuId, setSessionMenuId] = useState(null);
   const [renamingSessionId, setRenamingSessionId] = useState(null);
   const [sessionRenameValue, setSessionRenameValue] = useState('');
-  const menuRef = useRef(null);
-  const sessionMenuRef = useRef(null);
 
   useEffect(() => { if (isActive) setExpanded(true); }, [isActive]);
   useEffect(() => { setRenameValue(project.name); }, [project.name]);
 
-  useEffect(() => {
-    if (!showMenu) return;
-    function onOutside(e) {
-      if (menuRef.current && !menuRef.current.contains(e.target)) setShowMenu(false);
-    }
-    document.addEventListener('mousedown', onOutside);
-    return () => document.removeEventListener('mousedown', onOutside);
-  }, [showMenu]);
-
-  useEffect(() => {
-    if (!sessionMenuId) return;
-    function onOutside(e) {
-      if (sessionMenuRef.current && !sessionMenuRef.current.contains(e.target)) setSessionMenuId(null);
-    }
-    document.addEventListener('mousedown', onOutside);
-    return () => document.removeEventListener('mousedown', onOutside);
-  }, [sessionMenuId]);
-
   function startRename() {
-    setShowMenu(false);
     setRenaming(true);
     setRenameValue(project.name);
   }
@@ -59,17 +38,14 @@ export function ProjectItem({ project, sessions, isActive, selectedSessionId, on
   }
 
   function handleDelete() {
-    setShowMenu(false);
     onDelete(project.id);
   }
 
   function handleClearSessions() {
-    setShowMenu(false);
     onClearSessions(sessions);
   }
 
   function startSessionRename(session) {
-    setSessionMenuId(null);
     setRenamingSessionId(session.id);
     setSessionRenameValue(session.title?.trim() || t('chat.untitled'));
   }
@@ -89,12 +65,10 @@ export function ProjectItem({ project, sessions, isActive, selectedSessionId, on
   }
 
   function handleSessionDelete(session) {
-    setSessionMenuId(null);
     onDeleteSession(session.id);
   }
 
   function handleSessionPin(session) {
-    setSessionMenuId(null);
     onPinSession(session.id, !session.pinned);
   }
 
@@ -128,16 +102,26 @@ export function ProjectItem({ project, sessions, isActive, selectedSessionId, on
           {waiting && !renaming && <AttentionDot />}
         </button>
 
-        <div className={`sidebar__row-actions${showMenu ? ' sidebar__row-actions--open' : ''}`} ref={menuRef}>
-          <button
-            type="button"
-            className="sidebar__icon-btn"
-            onClick={(e) => { e.stopPropagation(); setShowMenu((v) => !v); }}
-            title={t('home.project.options')}
-            aria-label={t('home.project.options')}
+        <div className="sidebar__row-actions">
+          <Menu
+            className="sidebar__row-menu"
+            label={t('home.project.options')}
+            trigger={(props) => (
+              <button
+                {...props}
+                type="button"
+                className="sidebar__icon-btn"
+                title={t('home.project.options')}
+                aria-label={t('home.project.options')}
+              >
+                <MoreIcon />
+              </button>
+            )}
           >
-            <MoreIcon />
-          </button>
+            <MenuItem onSelect={startRename}>{t('shell.rename')}</MenuItem>
+            <MenuItem tone="danger" onSelect={handleClearSessions}>{t('home.project.clearSessions')}</MenuItem>
+            <MenuItem tone="danger" onSelect={handleDelete}>{t('shell.remove')}</MenuItem>
+          </Menu>
           <button
             type="button"
             className="sidebar__icon-btn"
@@ -147,20 +131,6 @@ export function ProjectItem({ project, sessions, isActive, selectedSessionId, on
           >
             <PlusIcon />
           </button>
-
-          {showMenu && (
-            <div className="context-menu" role="menu">
-              <button type="button" className="context-menu__item" role="menuitem" onClick={startRename}>
-                {t('shell.rename')}
-              </button>
-              <button type="button" className="context-menu__item" role="menuitem" onClick={handleClearSessions}>
-                {t('home.project.clearSessions')}
-              </button>
-              <button type="button" className="context-menu__item context-menu__item--danger" role="menuitem" onClick={handleDelete}>
-                {t('shell.remove')}
-              </button>
-            </div>
-          )}
         </div>
       </div>
 
@@ -196,32 +166,28 @@ export function ProjectItem({ project, sessions, isActive, selectedSessionId, on
                   <span className="sidebar__row-meta">{formatSessionMeta(s.created_at, t, locale)}</span>
                 </button>
               )}
-              <div
-                className={`sidebar__row-actions${sessionMenuId === s.id ? ' sidebar__row-actions--open' : ''}`}
-                ref={sessionMenuId === s.id ? sessionMenuRef : null}
-              >
-                <button
-                  type="button"
-                  className="sidebar__icon-btn"
-                  onClick={(e) => { e.stopPropagation(); setSessionMenuId((id) => id === s.id ? null : s.id); }}
-                  title={t('home.session.options')}
-                  aria-label={t('home.session.options')}
+              <div className="sidebar__row-actions">
+                <Menu
+                  className="sidebar__row-menu"
+                  label={t('home.session.options')}
+                  trigger={(props) => (
+                    <button
+                      {...props}
+                      type="button"
+                      className="sidebar__icon-btn"
+                      title={t('home.session.options')}
+                      aria-label={t('home.session.options')}
+                    >
+                      <MoreIcon />
+                    </button>
+                  )}
                 >
-                  <MoreIcon />
-                </button>
-                {sessionMenuId === s.id && (
-                  <div className="context-menu" role="menu">
-                    <button type="button" className="context-menu__item" role="menuitem" onClick={() => handleSessionPin(s)}>
-                      {s.pinned ? t('home.session.unpin') : t('home.session.pin')}
-                    </button>
-                    <button type="button" className="context-menu__item" role="menuitem" onClick={() => startSessionRename(s)}>
-                      {t('shell.rename')}
-                    </button>
-                    <button type="button" className="context-menu__item context-menu__item--danger" role="menuitem" onClick={() => handleSessionDelete(s)}>
-                      {t('shell.delete')}
-                    </button>
-                  </div>
-                )}
+                  <MenuItem onSelect={() => handleSessionPin(s)}>
+                    {s.pinned ? t('home.session.unpin') : t('home.session.pin')}
+                  </MenuItem>
+                  <MenuItem onSelect={() => startSessionRename(s)}>{t('shell.rename')}</MenuItem>
+                  <MenuItem tone="danger" onSelect={() => handleSessionDelete(s)}>{t('shell.delete')}</MenuItem>
+                </Menu>
               </div>
             </div>
           ))}

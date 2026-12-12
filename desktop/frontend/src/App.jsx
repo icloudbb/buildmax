@@ -895,18 +895,30 @@ export default function App() {
     }
   }
 
-  async function handleDeleteSession(id) {
-    try {
-      await app.DeleteSession(id);
-      setSessions((prev) => prev.filter((s) => s.id !== id));
-      closeSessionTabs([id]);
-      if (selectedId === id) {
-        setSelectedId(null);
-        if (currentProject) setNewChatProject(currentProject);
-      }
-    } catch (err) {
-      setError(err?.message ?? String(err));
-    }
+  // A deleted chat cannot be recovered, so it is confirmed like clearing a
+  // project's chats or deleting the project.
+  function handleDeleteSession(id) {
+    const title = sessions.find((s) => s.id === id)?.title?.trim() || t('chat.untitled');
+    setConfirmState({
+      title: t('home.deleteSession.title'),
+      confirmLabel: t('shell.delete'),
+      message: t('home.deleteSession.message', { title }),
+      onConfirm: async () => {
+        try {
+          await app.DeleteSession(id);
+          setSessions((prev) => prev.filter((s) => s.id !== id));
+          closeSessionTabs([id]);
+          if (selectedId === id) {
+            setSelectedId(null);
+            if (currentProject) setNewChatProject(currentProject);
+          }
+        } catch (err) {
+          setError(err?.message ?? String(err));
+        } finally {
+          setConfirmState(null);
+        }
+      },
+    });
   }
 
   async function handlePinSession(id, pinned) {
