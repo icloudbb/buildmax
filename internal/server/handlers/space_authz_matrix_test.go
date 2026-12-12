@@ -89,6 +89,8 @@ var spaceRoutes = []authzCase{
 	{"POST", "/api/spaces/{space_id}/plugin-activations", corespace.RoleAdmin, false},
 	{"PATCH", "/api/spaces/{space_id}/plugin-activations/{plugin_name}", corespace.RoleAdmin, false},
 	{"PUT", "/api/spaces/{space_id}/plugin-curation", corespace.RoleAdmin, false},
+	{"GET", "/api/spaces/{space_id}/available-plugins", corespace.RoleMember, false},
+	{"GET", "/api/spaces/{space_id}/available-plugins/{plugin_name}", corespace.RoleMember, false},
 
 	// Reading the space's default sandbox tiers answers "what would an
 	// undeclared agent run under here", which is any member's question.

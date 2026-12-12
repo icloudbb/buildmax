@@ -1,0 +1,110 @@
+package worker
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	coreplugin "github.com/icloudbb/buildmax/internal/core/plugin"
+	corespace "github.com/icloudbb/buildmax/internal/core/space"
+	coretask "github.com/icloudbb/buildmax/internal/core/task"
+	"github.com/icloudbb/buildmax/internal/infra/pluginwire"
+	"github.com/icloudbb/buildmax/internal/mock"
+	"github.com/icloudbb/buildmax/internal/service/audit"
+	pluginsvc "github.com/icloudbb/buildmax/internal/service/plugin"
+)
+
+// newCeilingFixture has the run's space curate its plugins while another space
+// activates one of its own, so a read that leaked across spaces would show it.
+func newCeilingFixture(t *testing.T, status coretask.RunStatus) (*http.ServeMux, *pluginsvc.Service) {
+	t.Helper()
+	ctx := context.Background()
+	spaces := &mock.MockSpaceStore{Spaces: []corespace.Space{
+		{ID: pluginTestSpace, Name: "Run space", PluginCuration: coreplugin.CurationCurated},
+		{ID: "tm_other", Name: "Other", PluginCuration: coreplugin.CurationCurated},
+	}}
+	catalog := mock.NewMockPluginStore()
+	svc := &pluginsvc.Service{
+		Catalog: catalog, Activations: mock.NewMockPluginActivationStore(), Spaces: spaces,
+		Audit: audit.NewRecorder(&mock.MockAuditStore{}),
+	}
+	for _, name := range []string{"code-review", "other-only", "unactivated"} {
+		if _, err := catalog.CreatePlugin(ctx, coreplugin.CreateInput{Name: name, CreatedBy: "u_1"}); err != nil {
+			t.Fatalf("CreatePlugin: %v", err)
+		}
+		if _, err := catalog.CreatePluginRelease(ctx, coreplugin.CreateReleaseInput{
+			PluginName: name, Version: "1.0.0", Digest: "sha256:" + name, ObjectKey: "bm/" + name,
+			Inspection: coreplugin.Inspection{Skills: []string{name + "-skill"}}, PublishedBy: "u_1",
+		}); err != nil {
+			t.Fatalf("CreatePluginRelease: %v", err)
+		}
+	}
+	for space, name := range map[string]string{pluginTestSpace: "code-review", "tm_other": "other-only"} {
+		if _, err := svc.Activate(ctx, pluginsvc.ActivateInput{SpaceID: space, PluginName: name, ActorID: "u_1"}); err != nil {
+			t.Fatalf("Activate: %v", err)
+		}
+	}
+	runs := &mock.MockTaskRunStore{
+		Runs:     []coretask.Run{{ID: pluginTestRun, TaskID: "tk_1", Status: string(status)}},
+		TaskList: []coretask.Task{{ID: "tk_1", SpaceID: pluginTestSpace, CreatedBy: "u_1"}},
+	}
+	h := New(Config{JWTSecret: workerTestSecret, TaskRuns: runs, Plugins: svc})
+	mux := http.NewServeMux()
+	h.Register(mux)
+	return mux, svc
+}
+
+func getAsRun(t *testing.T, mux *http.ServeMux, path string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, path, nil)
+	req.Header.Set("Authorization", "Bearer "+runTokenFor(t, pluginTestRun, "tk_1"))
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	return rec
+}
+
+func TestARunReadsOnlyItsOwnSpacesCeiling(t *testing.T) {
+	mux, _ := newCeilingFixture(t, coretask.RunStatusRunning)
+	base := "/api/worker/task-runs/" + pluginTestRun + "/available-plugins"
+
+	rec := getAsRun(t, mux, base)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("search: %d %s", rec.Code, rec.Body)
+	}
+	var page pluginwire.AvailablePluginsResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &page); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if page.Available != 1 || len(page.Plugins) != 1 || page.Plugins[0].Name != "code-review" {
+		t.Fatalf("a run saw %+v; want only its own space's activation", page)
+	}
+	// The space comes from the run; there is no parameter to name another.
+	rec = getAsRun(t, mux, base+"?q=other&space_id=tm_other")
+	if err := json.Unmarshal(rec.Body.Bytes(), &page); err != nil || page.Matches != 0 {
+		t.Fatalf("search for another space's plugin = %+v, %v", page, err)
+	}
+
+	rec = getAsRun(t, mux, base+"/code-review")
+	var one pluginwire.AvailablePlugin
+	if err := json.Unmarshal(rec.Body.Bytes(), &one); err != nil || one.Inspection.Skills[0] != "code-review-skill" || !one.Activated {
+		t.Fatalf("inspect = %d %+v, %v", rec.Code, one, err)
+	}
+	for _, name := range []string{"other-only", "unactivated"} {
+		if rec := getAsRun(t, mux, base+"/"+name); rec.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("inspect %s: %d, want 422 (%s)", name, rec.Code, rec.Body)
+		}
+	}
+	if rec := getAsRun(t, mux, base+"/missing"); rec.Code != http.StatusNotFound {
+		t.Fatalf("inspect missing: %d", rec.Code)
+	}
+}
+
+func TestAFinishedRunCannotReadTheCeiling(t *testing.T) {
+	mux, _ := newCeilingFixture(t, coretask.RunStatusSucceeded)
+	rec := getAsRun(t, mux, "/api/worker/task-runs/"+pluginTestRun+"/available-plugins")
+	if rec.Code == http.StatusOK {
+		t.Fatalf("a finished run read the ceiling: %s", rec.Body)
+	}
+}

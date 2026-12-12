@@ -1,6 +1,6 @@
 ---
 id: plugin-install-staging-and-policy
-title: Add PluginInstall staging and the autonomous-acquisition policy gate
+title: Add Task-scoped plugin install staging and the autonomous-acquisition policy gate
 roadmap: R5
 source: docs/design/plugin-space-distribution.md#16-task-scoped-autonomous-acquisition
 depends_on: [82-plugin-search-inspect-tools.md]
@@ -17,9 +17,13 @@ the next Continue; it does not switch capability mid-run.
 
 ## Scope
 
-- Add the `PluginInstall` tool and constant. It never mutates the running
-  process; it stages the requested release into a pending Plugin environment
-  revision (task 80) for the Task and returns that outcome to the Agent.
+- Add the install request as a `buildmax plugin` subcommand that a run reaches
+  through the run bridge, with its run-scoped worker route, per
+  agent-bridge-cli.md — not an in-process tool. Choose its name here:
+  `plugin install` already means a local install into `BUILDMAX_HOME`. It never
+  mutates the running process; it stages the requested release into a pending
+  Plugin environment revision (task 80) for the Task and returns that outcome
+  to the Agent in LLM-meaningful text.
 - Add the Space acquisition policy gate: a separate Space policy decides whether a
   running Agent may request autonomous acquisition at all. Curated mode may select
   only an activated release; open mode may cause the same pinned auto-activation an
@@ -46,7 +50,7 @@ the next Continue; it does not switch capability mid-run.
 
 ## Acceptance Criteria
 
-- `PluginInstall` never changes the current run's loaded plugin set, tool
+- The install request never changes the current run's loaded plugin set, tool
   schemas, prompt layers, MCP servers, hooks, sandbox rules, or Secret
   requirements.
 - A request refused by the Space policy fails with an LLM-meaningful message and
@@ -71,6 +75,7 @@ The Plugin environment revision model (`plugin_environment` table,
 `coreplugin.PluginEnvironment`/`EnvironmentEntry`, and the store's
 `FinalizePluginEnvironment`) already landed; this task stages entries into it and
 extends the entry with the resolved permission revision and installer principal.
-It reuses the read/inspect surface (82). The mid-run capability switch is
+It reuses the activation ceiling and the `plugin search` / `plugin inspect`
+surface that task 82 shipped (`Available` in `internal/service/plugin`). The mid-run capability switch is
 intentionally deferred to task 86 because it requires the checkpoint-backed
 orchestration designed in plugin-space-distribution.md §16.1.

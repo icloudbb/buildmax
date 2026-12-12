@@ -216,6 +216,7 @@ Artifact、它的密钥、它的托管推理 —— 仅此而已。
 | `task status` | 用户可读的某个 Task | 本次运行（状态、是否已请求停止） |
 | `agent trigger` | 是 | 不可用（单次运行边界） |
 | `workflow run` / `list` / `status` | 是 | 不可用 |
+| `plugin search` / `inspect` | `--space` 的激活上限，以成员身份 | 本次运行所在 Space 的激活上限 |
 
 `task create` 与按运行的 `run status` 曾在此规划，仍是延后的后续工作；两条命令都不存在。
 
@@ -263,7 +264,7 @@ Artifact、它的密钥、它的托管推理 —— 仅此而已。
 - 用于运行之外无头非交互使用的个人访问令牌和服务账号。一个具名用例是
   enterprise-identity-and-access.md §18 中的进入条件。
 - 持久的 Issue↔Session 关联和离线发件箱，已在 [surface-positioning.md §5.5](./界面定位.md#55-本地-issue-工作) 中决定不做。
-- 任何新的 worker 路由。本记录不新增任何路由；它只是把既有的运行令牌带给一个子进程。
+- 任何新的 worker 路由。本记录不新增任何路由；它只是把既有的运行令牌带给一个子进程。`plugin search` 与 `plugin inspect` 背后的只读激活上限路由是后来由 [Space 插件分发 §16](Space插件分发.md) 新增的。
 
 ## 11. 实施阶段
 

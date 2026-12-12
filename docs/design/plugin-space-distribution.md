@@ -6,8 +6,9 @@
 > D1 works end to end, including Portal activation and Agent plugin selection.
 > D2 executable content is unbuilt. D3 is tracked by Space Secrets, whose
 > environment-delivery phase is complete; later delivery modes remain open.
-> Roadmap R5 orders D2 as item 4, Task-scoped autonomous acquisition as item 5,
-> and the D3 follow-ons around them as items 3 and 6.
+> Of Task-scoped autonomous acquisition (§16), only read-only search and
+> inspection have shipped. Roadmap R5 orders D2 as item 4, the rest of
+> acquisition as item 5, and the D3 follow-ons around them as items 3 and 6.
 >
 > Follows [plugin-marketplace.md](./plugin-marketplace.md), whose §12 Phase D
 > introduced this distribution boundary.
@@ -38,9 +39,10 @@
 - roadmap_priority: `R5` items 3–6, after the Beta gate
 - status: `partially_implemented` — D1 ships activation, Agent selection,
   claim-time server resolution, pinned worker materialization, and Portal
-  activation management and Agent plugin pickers. D2 executable content and
-  §16 Task-scoped autonomous acquisition remain unimplemented and are ordered
-  as R5 items 2 and 3. D3 is tracked
+  activation management and Agent plugin pickers. Of §16 Task-scoped autonomous
+  acquisition, only the read-only search and inspection commands have shipped.
+  The rest of §16, and D2 executable content, remain unimplemented and are
+  ordered as R5 items 2 and 3. D3 is tracked
   by [space-secrets.md](space-secrets.md): Phase 1 environment delivery is
   complete; file delivery and later phases are R5 items 1 and 4.
 - follows: [plugin-marketplace.md](./plugin-marketplace.md)
@@ -800,9 +802,28 @@ Implementation is not complete until tests prove:
 
 ## 16. Task-Scoped Autonomous Acquisition
 
-An Agent may eventually discover that its recorded selection lacks a capability
-needed for the current Task. BuildMax will support typed search, inspection, and
-installation without turning `BUILDMAX_HOME/plugins/` into durable state.
+An Agent may discover that its recorded selection lacks a capability needed for
+the current Task. It searches, inspects, and eventually installs through the
+`buildmax plugin` commands it already reaches the Server with, as
+[agent-bridge-cli.md](./agent-bridge-cli.md) decides for every Server resource:
+there is no in-process Plugin tool. Installing never turns
+`BUILDMAX_HOME/plugins/` into durable state.
+
+Search and inspection are read-only and have shipped. `buildmax plugin search`
+lists the Space's activation ceiling, defined below, and `buildmax plugin
+inspect` shows the catalog-safe capability report of the release a run would
+get. Inside a run they reach two run-scoped worker routes through the run
+bridge. Those routes take the Space from the run, never from the request, and
+read only that ceiling; the deployment catalog stays user-scoped. Locally they
+take `--space` and the signed-in user's membership. Neither activates anything,
+even in open mode.
+
+The **activation ceiling** is the set a Space's runs may use and the exact
+release each would get. In curated mode it is the enabled activations at their
+pins. In open mode it also holds every catalog Plugin no activation names yet
+that naming would activate, at the release naming would pin. In both modes a
+suspended activation is outside it, because a run naming one fails.
+`internal/service/plugin` computes the ceiling once for both routes.
 
 The Space activation remains the ceiling, and a separate Space policy decides
 whether a running Agent may request autonomous acquisition at all; ordinary
@@ -848,8 +869,9 @@ not hot-load the current process. §16.1 specifies that transition.
 
 ### 16.1 The Immediate Capability Handoff Transition
 
-`PluginInstall` never mutates the running process. It stages the requested
-release into a **pending Plugin environment revision** for the Task and returns
+The install request — a `buildmax plugin` subcommand reached through the run
+bridge, which task 84 names — never mutates the running process. It stages the
+requested release into a **pending Plugin environment revision** for the Task and returns
 that outcome to the Agent; the current TaskRun keeps its assembled tool set,
 prompt layers, MCP servers, hooks, sandbox rules, and Secret requirements
 unchanged. The Agent may finish the objective with its existing capability, or
@@ -890,7 +912,7 @@ Retry is unaffected: retrying the pre-handoff run reconstructs its base
 environment without the addition, because Retry repeats an attempt rather than
 resuming from its result. Whether a staged install requests an immediate
 successor or only advances the head for the next user Continue is a property of
-the `PluginInstall` call, so an Agent that merely prepares future capability
+the install request, so an Agent that merely prepares future capability
 does not force an extra run.
 
 Autonomous acquisition defaults to Task scope so one objective can improve its

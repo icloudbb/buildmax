@@ -179,6 +179,8 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/spaces/{space_id}/plugin-activations", h.activatePluginHandler)
 	mux.HandleFunc("PATCH /api/spaces/{space_id}/plugin-activations/{plugin_name}", h.patchPluginActivationHandler)
 	mux.HandleFunc("PUT /api/spaces/{space_id}/plugin-curation", h.setPluginCurationHandler)
+	mux.HandleFunc("GET /api/spaces/{space_id}/available-plugins", h.searchAvailablePluginsHandler)
+	mux.HandleFunc("GET /api/spaces/{space_id}/available-plugins/{plugin_name}", h.getAvailablePluginHandler)
 
 	// Sandbox defaults -- the tiers an agent that declares neither inherits.
 	// See docs/design/agent-sandbox-policy.md §9 M3.

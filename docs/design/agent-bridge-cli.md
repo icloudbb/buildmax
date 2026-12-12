@@ -267,6 +267,7 @@ must reproduce.
 | `task status` | a Task the user may read | this run (status, stop requested) |
 | `agent trigger` | yes | not available (single-run edge) |
 | `workflow run` / `list` / `status` | yes | not available |
+| `plugin search` / `inspect` | the `--space` activation ceiling, as a member | the run's Space's activation ceiling |
 
 `task create` and a per-run `run status` were planned here and remain deferred
 follow-ups; neither command exists.
@@ -330,7 +331,9 @@ The command surface changes the *mechanism* of Agent Server access, not the
 - A durable Issue↔Session link and an offline outbox, decided against in
   [surface-positioning.md §5.5](./surface-positioning.md#55-local-issue-work).
 - Any new worker route. This record adds none; it only carries the existing run
-  token to a subprocess.
+  token to a subprocess. The read-only activation-ceiling routes behind `plugin
+  search` and `plugin inspect` were added later, by
+  [plugin-space-distribution.md §16](./plugin-space-distribution.md#16-task-scoped-autonomous-acquisition).
 
 ## 11. Implementation Phases
 

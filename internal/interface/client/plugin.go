@@ -50,6 +50,30 @@ func (c *Client) ListSpaceActivations(ctx context.Context, token, spaceID string
 	return &out, nil
 }
 
+// SearchAvailablePlugins searches the plugins a space's runs may use.
+func (c *Client) SearchAvailablePlugins(ctx context.Context, token, spaceID, query string) (*pluginwire.AvailablePluginsResponse, error) {
+	var out pluginwire.AvailablePluginsResponse
+	path := fmt.Sprintf(pluginwire.SpaceAvailablePath, url.PathEscape(spaceID))
+	if query != "" {
+		path += "?" + url.Values{pluginwire.QuerySearch: {query}}.Encode()
+	}
+	if err := c.getJSON(ctx, token, path, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// GetAvailablePlugin reads one plugin a space's runs may use, with what its
+// release contributes.
+func (c *Client) GetAvailablePlugin(ctx context.Context, token, spaceID, name string) (*pluginwire.AvailablePlugin, error) {
+	var out pluginwire.AvailablePlugin
+	path := fmt.Sprintf(pluginwire.SpaceAvailablePluginPath, url.PathEscape(spaceID), url.PathEscape(name))
+	if err := c.getJSON(ctx, token, path, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // DownloadRelease streams one release's bytes into w and returns the digest the
 // server sent with them.
 //

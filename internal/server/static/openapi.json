@@ -1435,6 +1435,42 @@
           "activated_at",
           "updated_at"
         ]
+      },
+      "AvailablePlugin": {
+        "type": "object",
+        "description": "A plugin the space's runs may use and the exact release they would get. activated is false only in an open space, for a plugin no agent has named yet: naming it activates this release.",
+        "properties": {
+          "name": {"type": "string"},
+          "display_name": {"type": "string"},
+          "description": {"type": "string"},
+          "version": {"type": "string"},
+          "digest": {"type": "string"},
+          "activated": {"type": "boolean"},
+          "inspection": {
+            "type": "object",
+            "properties": {
+              "skills": {"type": "array", "items": {"type": "string"}},
+              "subagents": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}, "tools": {"type": "array", "items": {"type": "string"}}, "model": {"type": "string"}}, "required": ["name"]}},
+              "mcp": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "transport": {"type": "string"}, "executable": {"type": "string"}, "host": {"type": "string"}}, "required": ["id", "transport"]}},
+              "hooks": {"type": "array", "items": {"type": "object", "properties": {"event": {"type": "string"}, "type": {"type": "string"}, "matcher": {"type": "string"}, "executable": {"type": "string"}, "host": {"type": "string"}, "mcp_server": {"type": "string"}, "mcp_tool": {"type": "string"}}, "required": ["event", "type"]}},
+              "env_refs": {"type": "array", "items": {"type": "string"}},
+              "plugin_paths": {"type": "array", "items": {"type": "string"}},
+              "warnings": {"type": "array", "items": {"type": "string"}}
+            }
+          }
+        },
+        "required": ["name", "version", "digest", "activated", "inspection"]
+      },
+      "AvailablePlugins": {
+        "type": "object",
+        "description": "One bounded page of a search over the space's activation ceiling. plugins holds at most 20 of the matches; available counts the whole ceiling.",
+        "properties": {
+          "curation": {"type": "string"},
+          "plugins": {"type": "array", "items": {"$ref": "#/components/schemas/AvailablePlugin"}},
+          "matches": {"type": "integer"},
+          "available": {"type": "integer"}
+        },
+        "required": ["curation", "plugins", "matches", "available"]
       }
     }
   },
@@ -4733,6 +4769,35 @@
             "description": "Not activated for this space",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
           }
+        }
+      }
+    },
+    "/api/spaces/{space_id}/available-plugins": {
+      "get": {
+        "summary": "Search the plugins the space's runs may use",
+        "security": [{"bearerAuth": []}],
+        "parameters": [
+          {"name": "space_id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "q", "in": "query", "required": false, "schema": {"type": "string"}, "description": "Terms that must all occur in a plugin's name, description, or skill and subagent names; empty lists everything"}
+        ],
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AvailablePlugins"}}}},
+          "404": {"description": "Space not found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        }
+      }
+    },
+    "/api/spaces/{space_id}/available-plugins/{plugin_name}": {
+      "get": {
+        "summary": "Read one plugin the space's runs may use and what its release contributes",
+        "security": [{"bearerAuth": []}],
+        "parameters": [
+          {"name": "space_id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "plugin_name", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AvailablePlugin"}}}},
+          "404": {"description": "No such plugin in the catalog", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+          "422": {"description": "Outside the space's activation ceiling: not activated in a curated space, suspended, or with no release an open space could be pinned to", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         }
       }
     },

@@ -63,6 +63,8 @@ buildmax <command> [flags]
 | `buildmax plugin uninstall <name>` | Remove an installed plugin |
 | `buildmax plugin publish <path>` | Pack a directory and publish it (System Administrator only) |
 | `buildmax plugin activations --space <space-id>` | List the exact plugin releases a Space has activated for background runs |
+| `buildmax plugin search [terms...] --space <space-id>` | Search the plugins a Space lets its runs use, with the release each would get; inside a worker run, no `--space` |
+| `buildmax plugin inspect <name> --space <space-id>` | Show what that release adds — skills, subagents, MCP servers, hooks, environment variables; inside a worker run, no `--space` |
 | `buildmax connect <plugin>` | Authorize a local app connector using browser OAuth and PKCE |
 | `buildmax app <plugin> <operation> [--json BODY]` | Call one declared app operation; writes require terminal confirmation |
 | `buildmax connect mcp <name> <url> [--transport http\|sse] [--bearer-env VAR]` | Check and register a remote MCP server in user configuration |

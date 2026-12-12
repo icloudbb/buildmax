@@ -439,3 +439,15 @@ func recordInstalled(pluginsDir, name, serverURL string, release coreplugin.Rele
 func (s *Session) ListActivations(ctx context.Context, spaceID string) (*pluginwire.ActivationsResponse, error) {
 	return s.client.ListSpaceActivations(ctx, s.token, spaceID)
 }
+
+// SearchAvailable searches the plugins a space's runs may use: its activation
+// ceiling, not the whole catalog.
+func (s *Session) SearchAvailable(ctx context.Context, spaceID, query string) (*pluginwire.AvailablePluginsResponse, error) {
+	return s.client.SearchAvailablePlugins(ctx, s.token, spaceID, query)
+}
+
+// InspectAvailable reads one plugin of a space's activation ceiling and what
+// the release its runs would get contributes.
+func (s *Session) InspectAvailable(ctx context.Context, spaceID, name string) (*pluginwire.AvailablePlugin, error) {
+	return s.client.GetAvailablePlugin(ctx, s.token, spaceID, name)
+}
