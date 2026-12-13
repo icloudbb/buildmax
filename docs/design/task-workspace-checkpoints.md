@@ -1108,7 +1108,10 @@ a Retry on the repeated run's base, with MySQL-gated evidence. The immediate
 handoff has shipped too: a run that asked for it gets one successor, started in
 that same transaction
 ([plugin-space-distribution.md §16.1](./plugin-space-distribution.md#161-the-immediate-capability-handoff-transition)).
-The real-cluster evidence for the row remains open.
+The kind smoke proves the row on a real cluster (`kindPluginHandoffProbe`,
+[end-to-end-testing.md §6.3](./end-to-end-testing.md)). Because Retry repeats a
+Task's latest run, which after a handoff is the successor, the Retry half is
+shown on a second Task whose run added the plugin without a handoff.
 
 Out of scope for this feature: setting and surfacing a
 `workspace_checkpoint_status=failed` record for a successful run whose checkpoint

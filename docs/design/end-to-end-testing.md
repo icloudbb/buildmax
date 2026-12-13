@@ -449,6 +449,20 @@ a real worker can give: the continuation restored the step's session rather
 than starting over without the question it asked
 ([Workflow runtime §14](workflow-runtime.md#14-durable-human-requests)).
 
+The plugin-handoff case (`kindPluginHandoffProbe`) publishes and activates a
+sample plugin, allows the probe Space's running agents to add plugins, and arms
+the mock to answer a Task's first model call with a Bash call that runs
+`buildmax plugin add`. The command reaches the server through the worker's run
+bridge, which only a real worker Pod has. With `--handoff`, the case asserts
+that the adding run succeeds without the plugin and commits its environment,
+and that the server then starts one successor recording
+`trigger_source=plugin_handoff` that loads the plugin at its exact release.
+Retry repeats a Task's latest run, which after a handoff is the successor, so a
+second Task adds the plugin without `--handoff`: a Retry of that run loads
+nothing new and keeps its base, and a Continue loads the plugin. Both checks also
+read the command's output back from the mock's request log. This is 16.4
+item 7 of [task-workspace-checkpoints.md](task-workspace-checkpoints.md#164-runtime-and-deployment-evidence).
+
 ### 6.4 Losing The Database
 
 The database-outage probe (`kindDBOutageProbe` in `tools/mk`) proves the
