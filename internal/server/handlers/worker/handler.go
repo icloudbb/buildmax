@@ -163,6 +163,9 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	// Adding one of those to the run's own Task, when the space allows it.
 	mux.Handle("POST /api/worker/task-runs/{task_run_id}/task-plugins",
 		h.runScopedWorkerMiddleware(http.HandlerFunc(h.addTaskPlugin)))
+	// Or adding a package the run uploads, when the space allows uploads.
+	mux.Handle("POST /api/worker/task-runs/{task_run_id}/task-plugin-uploads",
+		h.runScopedWorkerMiddleware(http.HandlerFunc(h.addTaskPluginUpload)))
 }
 
 func (h *Handler) announcer() *runterminal.Announcer {

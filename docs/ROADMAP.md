@@ -325,10 +325,11 @@ an ordered place here is not permission to skip a proposal's acceptance decision
    — the unattended-worker profile disables stdio MCP today rather than confining
    it — while preserving release eligibility, exact pins, and run-scoped
    materialization.
-3. Add Task-scoped autonomous plugin acquisition only after fixed plugin
-   environments and executable distribution are proven. It creates a later
-   TaskRun and never hot-loads a running process. Backlog tasks 82–89
-   decompose this step.
+3. Task-scoped autonomous plugin acquisition has shipped for the plugins a
+   Space can load today, those without hooks or MCP servers: search and
+   inspection, catalog additions, uploaded packages, and the immediate handoff.
+   It creates a later TaskRun and never hot-loads a running process.
+   Executable plugins join it when item 2 lands.
 4. Consider short-lived credential exchange, external Secret providers, and
    workload identity in that order, and only for a concrete provider and
    operator journey.

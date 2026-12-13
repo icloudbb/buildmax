@@ -560,6 +560,7 @@ func buildHTTPServerConfig(port int, jwtSecret string, sc config.ServerConfig, w
 		Spaces:       st,
 		Packages:     storage.packages,
 		Environments: st,
+		Uploads:      st,
 		KeyPrefix:    storage.packageKeyPrefix,
 		Audit:        audit.NewRecorder(st),
 	}

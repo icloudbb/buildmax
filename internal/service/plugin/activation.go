@@ -17,7 +17,7 @@ import (
 // whether a program may run where nobody is present; until that flag exists
 // there is nothing to check it against, and activating anyway would put a
 // space's runs past a gate the deployment has not built.
-var ErrExecutableContent = errors.New("this release contributes hooks or MCP servers, which cannot be activated for background runs yet")
+var ErrExecutableContent = errors.New("this plugin contributes hooks or MCP servers, which background runs cannot load yet")
 
 // ErrNotActivated means an agent named a plugin its space has not activated and
 // the space curates its own list. In an open-mode space the same name activates

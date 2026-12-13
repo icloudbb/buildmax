@@ -51,6 +51,9 @@ type Service struct {
 	// Environments stages and reads Task-scoped additions. Nil in a deployment
 	// that runs no background work.
 	Environments EnvironmentStore
+	// Uploads records the packages runs uploaded for their Tasks. Nil where
+	// Environments is.
+	Uploads UploadStore
 	// KeyPrefix scopes package keys inside the object store.
 	KeyPrefix string
 	Audit     *audit.Recorder
@@ -195,35 +198,14 @@ type PublishInput struct {
 // between the two leaves an orphan at a content-addressed key rather than a row
 // pointing at nothing. An orphan costs disk; a dangling row costs an install.
 func (s *Service) Publish(ctx context.Context, in PublishInput) (*coreplugin.Release, error) {
-	staged, err := s.stage(in.Body)
+	staged, pkg, err := s.checkedPackage(in.Body)
 	if err != nil {
 		return nil, err
 	}
 	defer staged.cleanup()
-
-	pkg, err := inspect.Dir(os.DirFS(staged.dir))
-	if err != nil {
-		return nil, fmt.Errorf("%w: %s", ErrInvalidPackage, err)
-	}
-	if errs := coreplugin.Errors(pkg.Findings); len(errs) > 0 {
-		return nil, fmt.Errorf("%w: %s", ErrInvalidPackage, errs[0].String())
-	}
 	if pkg.Manifest.Name != in.PluginName {
 		return nil, fmt.Errorf("%w: package names %q, published to %q",
 			ErrNameMismatch, pkg.Manifest.Name, in.PluginName)
-	}
-	// The version comes from the packed manifest rather than from a field the
-	// client sent, so the release row and the bytes cannot disagree.
-	if pkg.Manifest.Version == "" {
-		return nil, fmt.Errorf("%w: the manifest has no version, which publishing requires", ErrInvalidPackage)
-	}
-	if _, err := coreplugin.ParseVersion(pkg.Manifest.Version); err != nil {
-		return nil, fmt.Errorf("%w: %s", ErrInvalidPackage, err)
-	}
-	if v := pkg.Manifest.MinBuildmaxVersion; v != "" {
-		if _, err := coreplugin.ParseVersion(v); err != nil {
-			return nil, fmt.Errorf("%w: %s", ErrInvalidPackage, err)
-		}
 	}
 
 	entry, err := s.ensureEntry(ctx, pkg.Manifest, in.ActorID)
@@ -259,6 +241,48 @@ func (s *Service) Publish(ctx context.Context, in PublishInput) (*coreplugin.Rel
 	s.record(ctx, in.ActorID, coreaudit.PluginPublished, entry.Name, releaseTarget(entry.Name, release.Version),
 		releaseDetail(entry.Name, release.Version, release.Digest))
 	return release, nil
+}
+
+// checkedPackage stages an upload and applies every check a loadable package
+// must pass: the archive limits, the inspection's errors, and a manifest
+// version, which a package needs because runs and pins address it by one. The
+// version comes from the packed manifest rather than from a field the client
+// sent, so a record and its bytes cannot disagree. The caller cleans up the
+// staged package.
+func (s *Service) checkedPackage(body io.Reader) (stagedPackage, inspect.Package, error) {
+	staged, err := s.stage(body)
+	if err != nil {
+		return stagedPackage{}, inspect.Package{}, err
+	}
+	pkg, err := inspect.Dir(os.DirFS(staged.dir))
+	if err != nil {
+		err = fmt.Errorf("%w: %s", ErrInvalidPackage, err)
+	} else {
+		err = checkPackage(pkg)
+	}
+	if err != nil {
+		staged.cleanup()
+		return stagedPackage{}, inspect.Package{}, err
+	}
+	return staged, pkg, nil
+}
+
+func checkPackage(pkg inspect.Package) error {
+	if errs := coreplugin.Errors(pkg.Findings); len(errs) > 0 {
+		return fmt.Errorf("%w: %s", ErrInvalidPackage, errs[0].String())
+	}
+	if pkg.Manifest.Version == "" {
+		return fmt.Errorf("%w: the manifest has no version, which a package needs", ErrInvalidPackage)
+	}
+	if _, err := coreplugin.ParseVersion(pkg.Manifest.Version); err != nil {
+		return fmt.Errorf("%w: %s", ErrInvalidPackage, err)
+	}
+	if v := pkg.Manifest.MinBuildmaxVersion; v != "" {
+		if _, err := coreplugin.ParseVersion(v); err != nil {
+			return fmt.Errorf("%w: %s", ErrInvalidPackage, err)
+		}
+	}
+	return nil
 }
 
 // ensureEntry returns the catalog entry, creating it on a first publish.

@@ -268,7 +268,7 @@ must reproduce.
 | `agent trigger` | yes | not available (single-run edge) |
 | `workflow run` / `list` / `status` | yes | not available |
 | `plugin search` / `inspect` | the `--space` activation ceiling, as a member | the run's Space's activation ceiling |
-| `plugin add` | not available | stages a ceiling plugin for the run's Task, when the Space allows it; `--handoff` continues in a successor run |
+| `plugin add` | not available | stages a ceiling plugin, or with `--path` an uploaded package, for the run's Task, when the Space allows it; `--handoff` continues in a successor run |
 
 `task create` and a per-run `run status` were planned here and remain deferred
 follow-ups; neither command exists.

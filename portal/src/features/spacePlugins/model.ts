@@ -118,9 +118,14 @@ export function curationCopy(curation: ApiPluginCuration, t: Translate<MessageKe
 
 /** acquisitionCopy spells out what a running agent may do under a policy. */
 export function acquisitionCopy(acquisition: ApiPluginAcquisition, t: Translate<MessageKey>): string {
-  return acquisition === "allowed"
-    ? t("settings.plugins.acquisitionAllowed")
-    : t("settings.plugins.acquisitionOff")
+  switch (acquisition) {
+    case "any":
+      return t("settings.plugins.acquisitionAny")
+    case "catalog":
+      return t("settings.plugins.acquisitionCatalog")
+    default:
+      return t("settings.plugins.acquisitionOff")
+  }
 }
 
 /** originCopy says how an activation came to exist, and who caused it. */
@@ -128,4 +133,28 @@ export function originCopy(activation: ApiPluginActivation, t: Translate<Message
   return activation.origin === "automatic"
     ? t("settings.plugins.originAutomatic", { user: activation.activated_by })
     : t("settings.plugins.originManual", { user: activation.activated_by })
+}
+
+/** acquisitionLabel names a policy in a word or two. */
+export function acquisitionLabel(acquisition: ApiPluginAcquisition, t: Translate<MessageKey>): string {
+  switch (acquisition) {
+    case "any":
+      return t("settings.plugins.anyPackage")
+    case "catalog":
+      return t("settings.plugins.catalogOnly")
+    default:
+      return t("settings.plugins.off")
+  }
+}
+
+/** acquisitionAction is the button that switches to a policy. */
+export function acquisitionAction(acquisition: ApiPluginAcquisition, t: Translate<MessageKey>): string {
+  switch (acquisition) {
+    case "any":
+      return t("settings.plugins.setAcquisitionAny")
+    case "catalog":
+      return t("settings.plugins.setAcquisitionCatalog")
+    default:
+      return t("settings.plugins.setAcquisitionOff")
+  }
 }

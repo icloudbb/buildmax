@@ -4697,7 +4697,7 @@
                   "type": "object",
                   "properties": {
                     "curation": {"type": "string"},
-                    "acquisition": {"type": "string", "enum": ["off", "allowed"]},
+                    "acquisition": {"type": "string", "enum": ["off", "catalog", "any"]},
                     "activations": {"type": "array", "items": {"$ref": "#/components/schemas/PluginActivation"}}
                   }
                 }
@@ -4835,14 +4835,14 @@
         "requestBody": {
           "required": true,
           "content": {
-            "application/json": {"schema": {"type": "object", "properties": {"acquisition": {"type": "string", "enum": ["off", "allowed"]}}}}
+            "application/json": {"schema": {"type": "object", "properties": {"acquisition": {"type": "string", "enum": ["off", "catalog", "any"]}}}}
           }
         },
         "responses": {
           "200": {
             "description": "OK",
             "content": {
-              "application/json": {"schema": {"type": "object", "properties": {"acquisition": {"type": "string", "enum": ["off", "allowed"]}}}}
+              "application/json": {"schema": {"type": "object", "properties": {"acquisition": {"type": "string", "enum": ["off", "catalog", "any"]}}}}
             }
           },
           "422": {

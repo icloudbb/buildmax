@@ -125,6 +125,44 @@ func (h *Handler) addTaskPlugin(w http.ResponseWriter, r *http.Request) {
 		Handoff:      req.Handoff,
 		WorkflowStep: task.IsWorkflowStep(),
 	})
+	writeAddResult(w, r, got, err, "no plugin named "+req.PluginName+" is in the catalog")
+}
+
+// addTaskPluginUpload adds a package the run uploads — one from a private
+// source or one the Agent built — to the run's Task. The body is the package
+// archive. Only a space whose acquisition policy is `any` accepts one.
+func (h *Handler) addTaskPluginUpload(w http.ResponseWriter, r *http.Request) {
+	if h.cfg.Plugins == nil || h.cfg.Plugins.Environments == nil || h.cfg.Plugins.Uploads == nil || h.cfg.TaskRuns == nil {
+		httputil.WriteJSONError(w, http.StatusServiceUnavailable, "uploaded plugin packages are not configured")
+		return
+	}
+	taskRunID := r.PathValue("task_run_id")
+	run, task, err := h.cfg.TaskRuns.GetTaskRunWithTask(r.Context(), taskRunID)
+	if err != nil {
+		httputil.WriteInternalError(w, err, "worker handler error", "handler", "add_task_plugin_upload", "task_run_id", taskRunID)
+		return
+	}
+	if run == nil || task == nil {
+		httputil.WriteJSONError(w, http.StatusNotFound, "run not found")
+		return
+	}
+	if !requireRunning(w, run.Status) {
+		return
+	}
+	got, err := h.cfg.Plugins.AddUploadToTask(r.Context(), pluginsvc.AddUploadInput{
+		SpaceID:      task.SpaceID,
+		TaskRunID:    run.ID,
+		Body:         r.Body,
+		PrincipalID:  task.CreatedBy,
+		Loaded:       run.PluginPins,
+		Handoff:      r.URL.Query().Get(pluginwire.QueryHandoff) == "true",
+		WorkflowStep: task.IsWorkflowStep(),
+	})
+	writeAddResult(w, r, got, err, "run not found")
+}
+
+// writeAddResult answers both ways of adding a plugin to a Task.
+func writeAddResult(w http.ResponseWriter, r *http.Request, got *pluginsvc.AddToTaskResult, err error, notFound string) {
 	switch {
 	case err == nil:
 		httputil.WriteJSON(w, http.StatusOK, pluginwire.AddTaskPluginResponse{
@@ -135,18 +173,19 @@ func (h *Handler) addTaskPlugin(w http.ResponseWriter, r *http.Request) {
 			Activated: got.Activated,
 			Handoff:   got.Handoff,
 		})
-	case errors.Is(err, pluginsvc.ErrAcquisitionOff):
+	case errors.Is(err, pluginsvc.ErrAcquisitionOff), errors.Is(err, pluginsvc.ErrUploadsNotAllowed):
 		httputil.WriteJSONError(w, http.StatusForbidden, err.Error())
-	case errors.Is(err, pluginsvc.ErrHandoffInWorkflowStep):
+	case errors.Is(err, pluginsvc.ErrHandoffInWorkflowStep), errors.Is(err, pluginsvc.ErrUploadNameTaken):
 		httputil.WriteJSONError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, apierr.ErrNotFound):
-		httputil.WriteJSONError(w, http.StatusNotFound, "no plugin named "+req.PluginName+" is in the catalog")
+		httputil.WriteJSONError(w, http.StatusNotFound, notFound)
 	case errors.Is(err, pluginsvc.ErrNotActivated),
 		errors.Is(err, pluginsvc.ErrActivationSuspended),
 		errors.Is(err, pluginsvc.ErrExecutableContent),
-		errors.Is(err, pluginsvc.ErrNoActivatableRelease):
+		errors.Is(err, pluginsvc.ErrNoActivatableRelease),
+		errors.Is(err, pluginsvc.ErrInvalidPackage):
 		httputil.WriteJSONError(w, http.StatusUnprocessableEntity, err.Error())
 	default:
-		httputil.WriteInternalError(w, err, "worker handler error", "handler", "add_task_plugin", "task_run_id", taskRunID)
+		httputil.WriteInternalError(w, err, "worker handler error", "handler", "add_task_plugin", "task_run_id", r.PathValue("task_run_id"))
 	}
 }

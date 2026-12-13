@@ -85,7 +85,7 @@ func (s *Service) AddToTask(ctx context.Context, in AddToTaskInput) (*AddToTaskR
 	if space == nil {
 		return nil, apierr.ErrNotFound
 	}
-	if coreplugin.NormalizeAcquisition(string(space.PluginAcquisition)) != coreplugin.AcquisitionAllowed {
+	if !coreplugin.NormalizeAcquisition(string(space.PluginAcquisition)).AllowsCatalog() {
 		return nil, ErrAcquisitionOff
 	}
 	if in.Handoff && in.WorkflowStep {
@@ -158,10 +158,12 @@ func (s *Service) AddToTask(ctx context.Context, in AddToTaskInput) (*AddToTaskR
 //
 // Each addition loads at the exact release it was staged at, but only while
 // its plugin is still inside the space's activation ceiling: suspending an
-// activation stops it the same way it stops a baseline plugin. The acquisition
-// policy is not rechecked: it gates asking for a plugin, and switching it off
-// stops new additions without breaking Tasks that already depend on one. The
-// error names the plugin.
+// activation stops it the same way it stops a baseline plugin. For a catalog
+// addition the acquisition policy is not rechecked: it gates asking for a
+// plugin, and switching it off stops new additions without breaking Tasks that
+// already depend on one. An uploaded package has no activation to suspend, so
+// for it the policy is the revocation and is checked on every run. The error
+// names the plugin.
 func (s *Service) TaskAdditionPins(ctx context.Context, spaceID string, baseEnvironmentID *string, baseline []coreplugin.Pin) ([]coreplugin.Pin, error) {
 	if baseEnvironmentID == nil || *baseEnvironmentID == "" || s.Environments == nil {
 		return nil, nil
@@ -181,6 +183,14 @@ func (s *Service) TaskAdditionPins(ctx context.Context, spaceID string, baseEnvi
 	var out []coreplugin.Pin
 	for _, entry := range additions {
 		if named[entry.PluginName] {
+			continue
+		}
+		if entry.Uploaded {
+			if err := s.checkUploadedAddition(ctx, spaceID, entry); err != nil {
+				return nil, err
+			}
+			named[entry.PluginName] = true
+			out = append(out, entry.Pin())
 			continue
 		}
 		if _, err := s.AvailableNamed(ctx, spaceID, entry.PluginName); err != nil {

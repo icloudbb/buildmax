@@ -20,7 +20,7 @@ import {
   setActivationEnabled,
   setCuration,
 } from "./api"
-import { acquisitionCopy, buildPluginRow, curationCopy, originCopy, type PluginRow } from "./model"
+import { acquisitionAction, acquisitionCopy, acquisitionLabel, buildPluginRow, curationCopy, originCopy, type PluginRow } from "./model"
 import { Alert } from "../../components/state/Alert"
 import { classifyError, deriveResourceState, type RequestError } from "../../state/resourceState"
 
@@ -279,14 +279,12 @@ export function AcquisitionControl({
   onChange: (next: ApiPluginAcquisition) => void
 }) {
   const t = useT()
-  const allowed = acquisition === "allowed"
+  const others = ACQUISITIONS.filter((a) => a !== acquisition)
   return (
     <div className="tp-mode">
       <div className="tp-mode__text">
         <span className="tp-mode__label">
-          <span className="tp-mode__badge">
-            {allowed ? t("settings.plugins.allowed") : t("settings.plugins.off")}
-          </span>
+          <span className="tp-mode__badge">{acquisitionLabel(acquisition, t)}</span>
           {t("settings.plugins.agentAdds")}
         </span>
         <p className="tp-mode__copy">{acquisitionCopy(acquisition, t)}</p>
@@ -296,14 +294,18 @@ export function AcquisitionControl({
           </p>
         ) : null}
       </div>
-      {canManage ? (
-        <Button variant="secondary" busy={busy} onClick={() => onChange(allowed ? "off" : "allowed")}>
-          {allowed ? t("settings.plugins.disallowAdds") : t("settings.plugins.allowAdds")}
-        </Button>
-      ) : null}
+      {canManage
+        ? others.map((next) => (
+            <Button key={next} variant="secondary" busy={busy} onClick={() => onChange(next)}>
+              {acquisitionAction(next, t)}
+            </Button>
+          ))
+        : null}
     </div>
   )
 }
+
+const ACQUISITIONS: ApiPluginAcquisition[] = ["off", "catalog", "any"]
 
 function PluginRowView({
   row,

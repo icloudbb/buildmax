@@ -184,22 +184,14 @@ func (h *Handler) downloadPluginPackage(w http.ResponseWriter, r *http.Request) 
 		httputil.WriteJSONError(w, http.StatusNotFound, "this run is not pinned to that release")
 		return
 	}
-	release, err := h.cfg.Plugins.GetRelease(r.Context(), pin.PluginName, pin.Version)
-	if err != nil {
-		httputil.WriteInternalError(w, err, "worker handler error", "handler", "download_plugin_package", "task_run_id", taskRunID)
-		return
-	}
-	if release == nil {
-		httputil.WriteJSONError(w, http.StatusNotFound, "release not found")
-		return
-	}
 	// A yanked release stays downloadable here with no acknowledgement, unlike
 	// the user route: yank withdraws a release from default selection and does
 	// not reach into a space's activation, so a run pinned to one must still run.
-	body, size, err := h.cfg.Plugins.OpenPackage(r.Context(), *release)
+	// The pin's digest picks the bytes, whether a release or an uploaded package.
+	body, size, err := h.cfg.Plugins.OpenPinnedPackage(r.Context(), pin)
 	if err != nil {
 		if errors.Is(err, apierr.ErrNotFound) {
-			httputil.WriteJSONError(w, http.StatusNotFound, "the package bytes for this release are missing")
+			httputil.WriteJSONError(w, http.StatusNotFound, "the package bytes for this pin are missing")
 			return
 		}
 		httputil.WriteInternalError(w, err, "worker handler error", "handler", "download_plugin_package", "task_run_id", taskRunID)
@@ -208,7 +200,7 @@ func (h *Handler) downloadPluginPackage(w http.ResponseWriter, r *http.Request) 
 	defer body.Close()
 
 	w.Header().Set("Content-Type", "application/octet-stream")
-	w.Header().Set(pluginwire.DigestHeader, release.Digest)
+	w.Header().Set(pluginwire.DigestHeader, pin.Digest)
 	if size > 0 {
 		w.Header().Set("Content-Length", strconv.FormatInt(size, 10))
 	}

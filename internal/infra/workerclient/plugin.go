@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 
@@ -58,6 +59,40 @@ func AddTaskPlugin(ctx context.Context, cfg WorkerAPIClientConfig, taskRunID, na
 	resp, err := workerDo(ctx, cfg, http.MethodPost, fmt.Sprintf(pluginwire.WorkerTaskPluginsPath, url.PathEscape(taskRunID)), body)
 	if err != nil {
 		return nil, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return nil, httpclient.DecodeError(resp, "")
+	}
+	var out pluginwire.AddTaskPluginResponse
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// AddTaskPluginUpload adds a package archive the run uploads to its Task. The
+// archive is streamed as the body; the server checks and stores it.
+func AddTaskPluginUpload(ctx context.Context, cfg WorkerAPIClientConfig, taskRunID string, archive io.Reader, handoff bool) (*pluginwire.AddTaskPluginResponse, error) {
+	target := cfg.BaseURL + fmt.Sprintf(pluginwire.WorkerTaskPluginUploadsPath, url.PathEscape(taskRunID))
+	if handoff {
+		target += "?" + url.Values{pluginwire.QueryHandoff: {"true"}}.Encode()
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target, archive)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/gzip")
+	if cfg.Token != "" {
+		req.Header.Set("Authorization", "Bearer "+cfg.Token)
+	}
+	client := cfg.Client
+	if client == nil {
+		client = http.DefaultClient
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, hideServerAddress(err, cfg.BaseURL)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {

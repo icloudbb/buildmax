@@ -217,7 +217,7 @@ Artifact、它的密钥、它的托管推理 —— 仅此而已。
 | `agent trigger` | 是 | 不可用（单次运行边界） |
 | `workflow run` / `list` / `status` | 是 | 不可用 |
 | `plugin search` / `inspect` | `--space` 的激活上限，以成员身份 | 本次运行所在 Space 的激活上限 |
-| `plugin add` | 不可用 | 在 Space 允许时，为本次运行的 Task 暂存一个上限内的插件；`--handoff` 在后继运行中继续 |
+| `plugin add` | 不可用 | 在 Space 允许时，为本次运行的 Task 暂存一个上限内的插件，或用 `--path` 暂存一个上传的包；`--handoff` 在后继运行中继续 |
 
 `task create` 与按运行的 `run status` 曾在此规划，仍是延后的后续工作；两条命令都不存在。
 

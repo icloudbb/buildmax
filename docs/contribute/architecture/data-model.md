@@ -44,8 +44,9 @@ storage form is its §17 amendment.
 
 **Not every row has a handle.** A join row, a revision, and a catalog record
 are addressed by something else: `space_member` by its pair, `agent_revision`
-and `workflow_revision` by parent plus revision number, `plugin` by name, and
-`plugin_release` by name plus version. Those tables have no `public_id`.
+and `workflow_revision` by parent plus revision number, `plugin` by name,
+`plugin_release` by name plus version, and `uploaded_plugin_package` by digest.
+Those tables have no `public_id`.
 
 **Some references stay text.** A column ending in `_id` is a `bigint unsigned`
 reference unless it is polymorphic, externally owned, or a value rather than a
@@ -251,7 +252,7 @@ The ownership and authorization boundary for every Portal resource.
 | `personal_for_user_id` | `bigint unsigned` | yes | Set on a user's personal space; unique, so a user has at most one |
 | `quota_tier` | `varchar(64)` | yes | References `quota_tier.tier_name`; set at creation, changed only by System Administrator tier assignment |
 | `plugin_curation` | `varchar(16)` | no | Default `'open'`; `open` or `curated`, see `plugin_activation` |
-| `plugin_acquisition` | `varchar(16)` | no | Default `'off'`; `off` or `allowed`: whether a running Agent may add a plugin to its own Task |
+| `plugin_acquisition` | `varchar(16)` | no | Default `'off'`; `off`, `catalog`, or `any`: whether a running Agent may add a plugin to its own Task, and whether that may be a package it uploads |
 | `agent_instructions` | `text` | yes | Space-level instructions appended to every background Agent run; empty means no layer |
 | `agent_instructions_revision` | `bigint` | no | Advances whenever `agent_instructions` changes; starts at 0 |
 | `default_sandbox_network_tier` | `varchar(64)` | yes | Tier an agent that declares no network tier inherits; empty means none, see `agent` |
@@ -1167,7 +1168,7 @@ it. See [plugin space distribution](../../design/plugin-space-distribution.md)
 | `task_id` | `bigint unsigned` | no | Environment owner |
 | `source_task_run_id` | `bigint unsigned` | no | The run whose committed install created it |
 | `base_environment_id` | `bigint unsigned` | yes | Lineage predecessor; null for the first revision |
-| `entries` | `text` | no | JSON array of `{plugin_name, version, digest, source, installer, scope, added_by, added_in_task_run_id}`, written once and read whole; the last two only on an autonomous entry |
+| `entries` | `text` | no | JSON array of `{plugin_name, version, digest, source, installer, scope, added_by, added_in_task_run_id, uploaded}`, written once and read whole; `added_by` and `added_in_task_run_id` only on an autonomous entry, `uploaded` only on a package a run uploaded |
 | `created_at` | `datetime(6)` | no | UTC commit time |
 
 Uniqueness is `source_task_run_id`: a run commits at most one environment.
@@ -1624,6 +1625,32 @@ verified, so it is presented as a claim rather than as proof.
 
 Package bytes are not in either table. They sit behind the plugin package
 storage interface, so a query that lists or inspects releases cannot carry one.
+
+### `uploaded_plugin_package`
+
+One package a worker run uploaded for its Task with `buildmax plugin add
+--path`: from a private source, or one the Agent built. It is not a release —
+nobody published it, it is in no search, and no space can activate it — so it
+is a table of its own rather than rows in `plugin_release`.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | `bigint unsigned` | no | Internal primary key |
+| `digest` | `varchar(128)` | no | `sha256:<hex>`, calculated by the server over the stored bytes; unique |
+| `plugin_name` | `varchar(128)` | no | From the packed manifest; a name no catalog plugin used when it was uploaded |
+| `version` | `varchar(64)` | no | Semantic version from the packed manifest |
+| `object_key` | `varchar(512)` | no | Where the bytes live, under the `uploaded/` key prefix |
+| `size_bytes` | `bigint` | no | Default `0` |
+| `inspection` | `text` | yes | JSON: the same sanitized capability report a release keeps |
+| `created_at` | `datetime(6)` | yes | `autoCreateTime` |
+
+Indexes: PK `id`; unique `ux_uploaded_plugin_package_digest` on `digest`.
+
+The unique digest is what stores a package once: a second upload of the same
+bytes reads back the first record. Which Tasks may load it is not here; it is
+the `plugin_environment` and `task_run.plugin_environment_pending` entries that
+name the digest with `uploaded` set. A run that would load one also checks
+that its space's `plugin_acquisition` is still `any`.
 
 ### `plugin_activation`
 

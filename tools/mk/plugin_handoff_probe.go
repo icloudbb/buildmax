@@ -39,7 +39,7 @@ func kindPluginHandoffProbe() error {
 		return err
 	}
 	space := target.apiBase + "/api/spaces/" + url.PathEscape(spaceID)
-	if err := setPluginAcquisition(ctx, client, space, token, "allowed"); err != nil {
+	if err := setPluginAcquisition(ctx, client, space, token, "catalog"); err != nil {
 		return err
 	}
 	// Leave the space as every other one is: running agents add nothing.
@@ -59,7 +59,13 @@ func kindPluginHandoffProbe() error {
 	if err := p.retryAndContinue(); err != nil {
 		return err
 	}
-	fmt.Println("  plugin handoff: a successor loads the added plugin; Retry does not, Continue does")
+	if err := setPluginAcquisition(ctx, client, space, token, "any"); err != nil {
+		return err
+	}
+	if err := p.uploadedPackage(); err != nil {
+		return err
+	}
+	fmt.Println("  plugin handoff: a successor loads the added plugin; Retry does not, Continue does; an uploaded package loads by its digest")
 	return nil
 }
 
@@ -70,7 +76,19 @@ const (
 	pluginHandoffProbePlugin  = "docs-smith"
 	pluginHandoffProbeVersion = "1.0.0"
 	pluginHandoffRunDeadline  = 4 * time.Minute
+	// pluginUploadProbePlugin is a package the Agent builds in its workspace,
+	// a name no catalog plugin uses. The bytes are identical on every rerun,
+	// so a rerun also exercises storing a digest once.
+	pluginUploadProbePlugin  = "probe-own-tools"
+	pluginUploadProbeVersion = "0.1.0"
 )
+
+// pluginUploadProbeCommand builds the package inside the run's workspace, the
+// sandbox's one writable root, and adds it with a handoff.
+const pluginUploadProbeCommand = "mkdir -p own-plugin/skills/probe && " +
+	"printf 'name: " + pluginUploadProbePlugin + "\\nversion: " + pluginUploadProbeVersion + "\\n' > own-plugin/plugin.yaml && " +
+	"printf '# probe\\n' > own-plugin/skills/probe/SKILL.md && " +
+	"buildmax plugin add --path own-plugin --handoff"
 
 // ensureProbePlugin publishes the sample plugin and activates it in the
 // probe's space, so a curated space's ceiling holds it. Publishing needs
@@ -174,6 +192,30 @@ func (p handoffProbe) handoff() error {
 	// The command's own words, as the Agent read them: proof it ran through
 	// the bridge rather than the run ending some other way.
 	return p.toolResultSaid(marker, "Added "+pluginHandoffProbePlugin+" "+pluginHandoffProbeVersion+" to this Task", "successor run")
+}
+
+// uploadedPackage: the Agent builds a package and adds it with a handoff; the
+// successor's worker downloads it by its digest and loads it.
+func (p handoffProbe) uploadedPackage() error {
+	marker := probeMarker("upload")
+	taskID, err := p.startAddingTask(marker, pluginUploadProbeCommand)
+	if err != nil {
+		return err
+	}
+	runs, err := p.waitForRuns(taskID, 2)
+	if err != nil {
+		return fmt.Errorf("the uploaded package: %w", err)
+	}
+	first, successor := runs[0], runs[1]
+	if first.Status != "SUCCEEDED" || !first.PluginHandoff || first.PluginEnvironmentStatus != "committed" {
+		return fmt.Errorf("the uploading run should succeed, hand off, and commit its addition: %s", first.describe())
+	}
+	if successor.Status != "SUCCEEDED" || successor.TriggerSource != "plugin_handoff" ||
+		!successor.loads(pluginUploadProbePlugin, pluginUploadProbeVersion) {
+		return fmt.Errorf("the successor should load the uploaded %s %s: %s",
+			pluginUploadProbePlugin, pluginUploadProbeVersion, successor.describe())
+	}
+	return p.toolResultSaid(marker, "Added "+pluginUploadProbePlugin+" "+pluginUploadProbeVersion+" to this Task", "successor run")
 }
 
 // retryAndContinue: an addition without a handoff; Retry repeats the adding

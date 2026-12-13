@@ -6,9 +6,10 @@
 > D1 works end to end, including Portal activation and Agent plugin selection.
 > D2 executable content is unbuilt. D3 is tracked by Space Secrets, whose
 > environment-delivery phase is complete; later delivery modes remain open.
-> Of Task-scoped autonomous acquisition (§16), only read-only search and
-> inspection have shipped. Roadmap R5 orders D2 as item 4, the rest of
-> acquisition as item 5, and the D3 follow-ons around them as items 3 and 6.
+> Task-scoped autonomous acquisition (§16) has shipped: search and inspection,
+> catalog additions, uploaded packages, and the immediate handoff (§16.1).
+> Roadmap R5 orders D2 as item 4 and the D3 follow-ons around it as items 3
+> and 6.
 >
 > Follows [plugin-marketplace.md](./plugin-marketplace.md), whose §12 Phase D
 > introduced this distribution boundary.
@@ -830,6 +831,16 @@ successor the Server starts as soon as this one ends (§16.1), and the Agent is
 told to end its turn. Adding a plugin the run already loaded, or one it already
 staged, changes nothing and says so.
 
+`buildmax plugin add --path <dir-or-archive>` adds a package of the Agent's own
+instead — one from a private source or one it built — when the Space allows
+uploads. The command packs a directory the way publishing does and streams the
+archive to a second run-scoped route, which applies the publication path's
+archive and inspection checks and the executable-content gate, requires a
+manifest version, and refuses a name that a catalog Plugin, or a different
+Plugin this run loaded or staged, already uses. A package that passes is stored
+once per digest and staged like a catalog addition, marked as uploaded; the
+handoff works the same way.
+
 The **activation ceiling** is the set a Space's runs may use and the exact
 release each would get. In curated mode it is the enabled activations at their
 pins. In open mode it also holds every catalog Plugin no activation names yet
@@ -840,12 +851,20 @@ suspended activation is outside it, because a run naming one fails.
 The Space activation remains the ceiling, and a separate Space policy decides
 whether a running Agent may request autonomous acquisition at all; ordinary
 Task execution authority does not imply Plugin-management authority. The policy
-is `space.plugin_acquisition`, `off` by default or `allowed`, set by a Space
-admin on the Space Plugins page or `PUT /api/spaces/{space_id}/plugin-acquisition`
-and audited. It gates asking: turning it off refuses new additions, but a
-Task's existing additions keep loading while they stay in the ceiling, because
-breaking every Task that depends on one is not what an admin closing the door
-means. In
+is `space.plugin_acquisition`: `off` by default, `catalog` to let a run add from
+the activation ceiling, or `any` to let it also add uploaded packages. It is set
+by a Space admin on the Space Plugins page or
+`PUT /api/spaces/{space_id}/plugin-acquisition` and audited. Uploads are a
+separate value because allowing a choice from the catalog is not consent to
+content nobody published or reviewed.
+
+For a catalog addition the policy gates asking: narrowing it refuses new
+additions, but a Task's existing ones keep loading while they stay in the
+ceiling, because breaking every Task that depends on one is not what an admin
+closing the door means, and suspending the activation is how an admin stops
+one. An uploaded package has no activation to suspend, so the policy is its
+only revocation: every run that would load one rechecks that the Space still
+allows uploads, and fails naming the package if it does not. In
 curated mode an allowed request may choose only an activated release. In open
 mode it may cause the same pinned auto-activation an authorized Agent edit
 causes today, attributed to the TaskRun and initiating principal. Operator
@@ -873,7 +892,13 @@ Space activation ceiling + Agent revision + Task additions
 
 A package already in the catalog is referenced, not uploaded again. A private
 or Agent-produced package is normalized, inspected, digest-verified, and stored
-once in the Plugin Package Store before an environment may reference it.
+once in the Plugin Package Store before an environment may reference it: its
+bytes under an `uploaded/` key prefix apart from the catalog's, and a record
+per digest (`uploaded_plugin_package`) that keeps its inspection. It is not a
+release, appears in no search, and no Space can activate it; a Task reaches it
+only through an entry its own run staged. A worker downloads it through the
+same run-scoped route as a release, which serves the bytes the pin's digest
+names.
 Downloads, extraction debris, caches, credentials, and undeclared mutable
 Plugin state are never captured by walking the expanded directory. A Plugin
 which genuinely needs durable mutable state must declare a separately governed

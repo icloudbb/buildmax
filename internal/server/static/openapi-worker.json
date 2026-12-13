@@ -1251,9 +1251,31 @@
         "tags": ["worker"]
       }
     },
+    "/api/worker/task-runs/{task_run_id}/task-plugin-uploads": {
+      "post": {
+        "summary": "Add a package the run uploads, such as one from a private source or one the Agent built, to the run's Task; the server checks it, stores it once per digest, and stages it like a catalog addition",
+        "security": [{"runTokenAuth": []}],
+        "parameters": [
+          {"name": "task_run_id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "handoff", "in": "query", "required": false, "schema": {"type": "boolean"}, "description": "Continue in a successor run that loads the package as soon as this run ends successfully"}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/gzip": {"schema": {"type": "string", "format": "binary"}}}
+        },
+        "responses": {
+          "200": {"description": "Staged, already staged, or already loaded", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AddTaskPluginResponse"}}}},
+          "403": {"description": "The space does not let a running agent add uploaded packages", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+          "404": {"description": "No such run", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+          "409": {"description": "The run is not executing, a workflow step's run asked to hand off, or the package's name is taken by a catalog plugin or by a different plugin this run has", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+          "422": {"description": "The package fails the archive checks, has no version, or contributes hooks or MCP servers", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        },
+        "tags": ["worker"]
+      }
+    },
     "/api/worker/task-runs/{task_run_id}/plugins/{plugin_name}/{version}/download": {
       "get": {
-        "summary": "Download a release this run is pinned to",
+        "summary": "Download a release or uploaded package this run is pinned to",
         "security": [
           {
             "runTokenAuth": []

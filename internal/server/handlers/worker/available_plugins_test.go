@@ -139,7 +139,7 @@ func TestARunAddsAPluginToItsTaskOnlyWhenItsSpaceAllows(t *testing.T) {
 		t.Fatalf("a refused add staged %v", envs.Staged)
 	}
 
-	if err := svc.Spaces.SetSpacePluginAcquisition(context.Background(), pluginTestSpace, coreplugin.AcquisitionAllowed); err != nil {
+	if err := svc.Spaces.SetSpacePluginAcquisition(context.Background(), pluginTestSpace, coreplugin.AcquisitionCatalog); err != nil {
 		t.Fatalf("allow: %v", err)
 	}
 	for body, want := range map[string]int{
@@ -187,7 +187,7 @@ func TestARunAsksToHandOffUnlessItIsAWorkflowStep(t *testing.T) {
 		t.Helper()
 		envs := mock.NewMockPluginEnvironmentStore()
 		svc.Environments = envs
-		if err := svc.Spaces.SetSpacePluginAcquisition(context.Background(), pluginTestSpace, coreplugin.AcquisitionAllowed); err != nil {
+		if err := svc.Spaces.SetSpacePluginAcquisition(context.Background(), pluginTestSpace, coreplugin.AcquisitionCatalog); err != nil {
 			t.Fatalf("allow: %v", err)
 		}
 		return envs

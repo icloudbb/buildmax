@@ -2,7 +2,10 @@ package cli
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -107,5 +110,59 @@ func TestPluginAddWithHandoffSaysToEndTheTurn(t *testing.T) {
 	}
 	if strings.Contains(out, "run this again with --handoff") {
 		t.Errorf("output offers --handoff to a run that used it:\n%s", out)
+	}
+}
+
+// With --path, a plugin directory is packed and uploaded as the body; the
+// server's checks and its answer are the same as for a catalog addition.
+func TestPluginAddPathUploadsAPackedDirectory(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "plugin.yaml"), []byte("name: my-tools\nversion: 0.1.0\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var gotPath, gotQuery, gotType string
+	var gotBody []byte
+	inRun(t, func(w http.ResponseWriter, r *http.Request) {
+		gotPath, gotQuery, gotType = r.URL.Path, r.URL.RawQuery, r.Header.Get("Content-Type")
+		gotBody, _ = io.ReadAll(r.Body)
+		_ = json.NewEncoder(w).Encode(pluginwire.AddTaskPluginResponse{
+			Outcome: "staged", Name: "my-tools", Version: "0.1.0", Digest: "sha256:abc", Handoff: true,
+		})
+	})
+
+	out, err := runPluginCommand(t, "plugin", "add", "--path", dir, "--handoff")
+	if err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	if gotPath != "/api/worker/task-runs/run-1/task-plugin-uploads" || gotQuery != "handoff=true" || gotType != "application/gzip" {
+		t.Fatalf("request = %s?%s (%s)", gotPath, gotQuery, gotType)
+	}
+	if len(gotBody) < 2 || gotBody[0] != 0x1f || gotBody[1] != 0x8b {
+		t.Fatalf("body is not a gzip archive (%d bytes)", len(gotBody))
+	}
+	if !strings.Contains(out, "Added my-tools 0.1.0 to this Task") || !strings.Contains(out, "End your turn now") {
+		t.Fatalf("output = %s", out)
+	}
+}
+
+func TestPluginAddTakesANameOrAPathButNotBoth(t *testing.T) {
+	inRun(t, func(http.ResponseWriter, *http.Request) { t.Fatal("no request should be made") })
+	for _, args := range [][]string{{"plugin", "add"}, {"plugin", "add", "pdf-tools", "--path", "."}} {
+		if _, err := runPluginCommand(t, args...); err == nil || !strings.Contains(err.Error(), "either a plugin name") {
+			t.Errorf("%v err = %v", args, err)
+		}
+	}
+}
+
+func TestPluginAddPathRefusalsCarryTheServersReason(t *testing.T) {
+	inRun(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusConflict)
+		_ = json.NewEncoder(w).Encode(map[string]string{"error": "the catalog already has a plugin named \"docs\""})
+	})
+	dir := t.TempDir()
+	_, err := runPluginCommand(t, "plugin", "add", "--path", dir)
+	if err == nil || !strings.Contains(err.Error(), "the catalog already has a plugin named") {
+		t.Fatalf("err = %v", err)
 	}
 }
