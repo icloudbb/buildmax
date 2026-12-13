@@ -327,7 +327,7 @@ an ordered place here is not permission to skip a proposal's acceptance decision
    materialization.
 3. Add Task-scoped autonomous plugin acquisition only after fixed plugin
    environments and executable distribution are proven. It creates a later
-   TaskRun and never hot-loads a running process. Backlog tasks 82–88
+   TaskRun and never hot-loads a running process. Backlog tasks 82–89
    decompose this step.
 4. Consider short-lived credential exchange, external Secret providers, and
    workload identity in that order, and only for a concrete provider and
