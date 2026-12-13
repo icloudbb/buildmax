@@ -39,3 +39,14 @@ type EnvironmentStore interface {
 	StageTaskRunPluginEntry(ctx context.Context, taskRunID string, entry coreplugin.EnvironmentEntry, handoff bool) (*coreplugin.EnvironmentEntry, bool, error)
 	GetPluginEnvironment(ctx context.Context, publicID string) (*coreplugin.PluginEnvironment, error)
 }
+
+// UploadStore records the packages runs uploaded for their Tasks, one record
+// per digest.
+type UploadStore interface {
+	// PutUploadedPluginPackage records pkg unless its digest is already
+	// recorded, and returns the record the digest names either way.
+	PutUploadedPluginPackage(ctx context.Context, pkg coreplugin.UploadedPackage) (*coreplugin.UploadedPackage, error)
+	// GetUploadedPluginPackage returns the record for digest, or
+	// apierr.ErrNotFound.
+	GetUploadedPluginPackage(ctx context.Context, digest string) (*coreplugin.UploadedPackage, error)
+}

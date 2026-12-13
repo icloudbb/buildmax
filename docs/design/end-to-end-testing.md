@@ -459,8 +459,12 @@ and that the server then starts one successor recording
 `trigger_source=plugin_handoff` that loads the plugin at its exact release.
 Retry repeats a Task's latest run, which after a handoff is the successor, so a
 second Task adds the plugin without `--handoff`: a Retry of that run loads
-nothing new and keeps its base, and a Continue loads the plugin. Both checks also
-read the command's output back from the mock's request log. This is 16.4
+nothing new and keeps its base, and a Continue loads the plugin. A third Task,
+with the Space allowing any package, has the Agent build a plugin in its
+workspace and add it with `buildmax plugin add --path --handoff`; the successor
+loads it, which proves the upload through the bridge and the worker's download
+by digest. Each check also reads the command's output back from the mock's
+request log. This is 16.4
 item 7 of [task-workspace-checkpoints.md](task-workspace-checkpoints.md#164-runtime-and-deployment-evidence).
 
 ### 6.4 Losing The Database

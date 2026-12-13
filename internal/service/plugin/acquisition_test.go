@@ -47,7 +47,7 @@ func TestAddToTaskIsRefusedUnlessTheSpaceAllowsIt(t *testing.T) {
 }
 
 func TestAddToTaskInACuratedSpaceTakesOnlyAnActivatedPin(t *testing.T) {
-	s, catalog, envs, events := newAcquisitionService(t, coreplugin.CurationCurated, coreplugin.AcquisitionAllowed)
+	s, catalog, envs, events := newAcquisitionService(t, coreplugin.CurationCurated, coreplugin.AcquisitionCatalog)
 	ctx := context.Background()
 	publishInto(t, catalog, "docs", "1.0.0", skillOnly())
 	publishInto(t, catalog, "unactivated", "1.0.0", skillOnly())
@@ -91,7 +91,7 @@ func TestAddToTaskInACuratedSpaceTakesOnlyAnActivatedPin(t *testing.T) {
 }
 
 func TestAddToTaskInAnOpenSpaceActivatesForThePrincipalAndRun(t *testing.T) {
-	s, catalog, _, events := newAcquisitionService(t, coreplugin.CurationOpen, coreplugin.AcquisitionAllowed)
+	s, catalog, _, events := newAcquisitionService(t, coreplugin.CurationOpen, coreplugin.AcquisitionCatalog)
 	ctx := context.Background()
 	publishInto(t, catalog, "docs", "1.0.0", skillOnly())
 	publishInto(t, catalog, "hooked", "1.0.0", withHook())
@@ -122,7 +122,7 @@ func TestAddToTaskInAnOpenSpaceActivatesForThePrincipalAndRun(t *testing.T) {
 }
 
 func TestAddToTaskOfALoadedPluginAddsNothing(t *testing.T) {
-	s, catalog, envs, _ := newAcquisitionService(t, coreplugin.CurationOpen, coreplugin.AcquisitionAllowed)
+	s, catalog, envs, _ := newAcquisitionService(t, coreplugin.CurationOpen, coreplugin.AcquisitionCatalog)
 	publishInto(t, catalog, "docs", "1.0.0", skillOnly())
 	loaded := coreplugin.Pin{PluginName: "docs", Version: "0.9.0", Digest: "sha256:old"}
 
@@ -136,7 +136,7 @@ func TestAddToTaskOfALoadedPluginAddsNothing(t *testing.T) {
 }
 
 func TestTaskAdditionPinsCarryTheStagedReleaseWhileItIsInTheCeiling(t *testing.T) {
-	s, catalog, envs, _ := newAcquisitionService(t, coreplugin.CurationCurated, coreplugin.AcquisitionAllowed)
+	s, catalog, envs, _ := newAcquisitionService(t, coreplugin.CurationCurated, coreplugin.AcquisitionCatalog)
 	ctx := context.Background()
 	for _, name := range []string{"docs", "review"} {
 		publishInto(t, catalog, name, "1.0.0", skillOnly())
@@ -183,11 +183,11 @@ func TestSetAcquisitionValidatesAndAudits(t *testing.T) {
 	if err := s.SetAcquisition(ctx, testSpace, "sometimes", testAdmin); !errors.Is(err, ErrInvalidAcquisition) {
 		t.Fatalf("err = %v, want ErrInvalidAcquisition", err)
 	}
-	if err := s.SetAcquisition(ctx, testSpace, coreplugin.AcquisitionAllowed, testAdmin); err != nil {
+	if err := s.SetAcquisition(ctx, testSpace, coreplugin.AcquisitionCatalog, testAdmin); err != nil {
 		t.Fatalf("SetAcquisition: %v", err)
 	}
 	space, _ := s.Spaces.GetSpace(ctx, testSpace)
-	if space.PluginAcquisition != coreplugin.AcquisitionAllowed || !events.has(coreaudit.SpacePluginAcquisition) {
+	if space.PluginAcquisition != coreplugin.AcquisitionCatalog || !events.has(coreaudit.SpacePluginAcquisition) {
 		t.Fatalf("acquisition = %q, audited = %t", space.PluginAcquisition, events.has(coreaudit.SpacePluginAcquisition))
 	}
 }
@@ -202,7 +202,7 @@ func autonomousEntry(name, version string) coreplugin.EnvironmentEntry {
 // A handoff request travels with the addition, is refused in a Workflow step's
 // run before anything is staged, and is moot for a plugin the run already has.
 func TestAddToTaskCarriesTheHandoffRequest(t *testing.T) {
-	s, catalog, envs, _ := newAcquisitionService(t, coreplugin.CurationOpen, coreplugin.AcquisitionAllowed)
+	s, catalog, envs, _ := newAcquisitionService(t, coreplugin.CurationOpen, coreplugin.AcquisitionCatalog)
 	publishInto(t, catalog, "docs", "1.0.0", skillOnly())
 	ctx := context.Background()
 

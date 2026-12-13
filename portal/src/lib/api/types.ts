@@ -1213,7 +1213,7 @@ export interface ApiPluginInspection {
 export type ApiPluginCuration = "open" | "curated"
 
 /** Whether a space's running agents may add a plugin to their own Task. */
-export type ApiPluginAcquisition = "off" | "allowed"
+export type ApiPluginAcquisition = "off" | "catalog" | "any"
 
 /** How an activation came to exist. */
 export type ApiPluginActivationOrigin = "curated" | "automatic"

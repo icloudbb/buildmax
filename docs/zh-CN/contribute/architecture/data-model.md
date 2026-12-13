@@ -19,7 +19,7 @@ CLI 和 Desktop 界面完全不使用这个数据库。Session、trace 和设置
 
 **两个标识符，各司其职。** `id` 是自增的 `bigint unsigned` 主键，是关系型键：本文档中的每一处引用都基于它连接，且它从不离开 `internal/infra/db`。`public_id` 是每个边界都能看到的句柄——API 路径、JWT 声明、日志行、对象键——它以 96 位加密随机数据的规范文本形式存储：20 个小写 base32 字符（`ivyoh5qcfu6ypfkhyedq`），存放在 `char(20) CHARACTER SET ascii COLLATE ascii_bin` 列中，下文的表格中记作 `char(20) ascii_bin`。以文本形式存储可让直接 `SELECT` 保持可读；`ascii_bin` 让比较采用 memcmp，且 store 只写入规范的小写形式。以句柄为起点的读取只需通过唯一索引解析一次，之后就是数字化的。为什么会这样、哪些表才有句柄，见 [../../design/entity-identity.md](../../design/实体身份.md)——存储形式是其 §17 修订内容。
 
-**并非每一行都有句柄。** 关联行、修订版本、目录记录各自用别的方式寻址：`space_member` 用其二元组寻址，`agent_revision` 和 `workflow_revision` 用父项加修订号寻址，`plugin` 用名称寻址，`plugin_release` 用名称加版本寻址。这些表没有 `public_id`。
+**并非每一行都有句柄。** 关联行、修订版本、目录记录各自用别的方式寻址：`space_member` 用其二元组寻址，`agent_revision` 和 `workflow_revision` 用父项加修订号寻址，`plugin` 用名称寻址，`plugin_release` 用名称加版本寻址，`uploaded_plugin_package` 用摘要寻址。这些表没有 `public_id`。
 
 **部分引用仍是文本。** 以 `_id` 结尾的列是 `bigint unsigned` 引用，除非它是多态的、由外部拥有，或者本身是一个值而非引用——例如类型列可接受操作员身份的审计参与者、可能是 Agent 或 Workflow 的 executor、提供商的工具调用 ID、指向文件的 Agent Session。下文各表中会逐一说明，完整清单及原因在 `internal/architecture` 中，若新增引用以文本形式添加却没有对应说明，测试会失败。
 
@@ -155,7 +155,7 @@ Space 是授权边界：一个请求被允许，是因为调用者对该资源�
 | `personal_for_user_id` | `bigint unsigned` | 是 | 在用户的个人 Space 上设置；唯一，因此一个用户最多拥有一个 |
 | `quota_tier` | `varchar(64)` | 是 | 引用 `quota_tier.tier_name`；创建时设置，之后只能由系统管理员的层级分配修改 |
 | `plugin_curation` | `varchar(16)` | 否 | 默认 `'open'`；`open` 或 `curated`，见 `plugin_activation` |
-| `plugin_acquisition` | `varchar(16)` | 否 | 默认 `'off'`；`off` 或 `allowed`：运行中的 Agent 能否把插件加入自己的 Task |
+| `plugin_acquisition` | `varchar(16)` | 否 | 默认 `'off'`；`off`、`catalog` 或 `any`：运行中的 Agent 能否把插件加入自己的 Task，以及能否是它上传的包 |
 | `agent_instructions` | `text` | 是 | 追加到每次后台 Agent 运行的 Space 级指令；为空表示没有这一层 |
 | `agent_instructions_revision` | `bigint` | 否 | 每当 `agent_instructions` 变化时递增；从 0 开始 |
 | `default_sandbox_network_tier` | `varchar(64)` | 是 | 未声明网络级别的 Agent 所继承的级别；为空表示无，见 `agent` |
@@ -793,7 +793,7 @@ worker 在终态 PATCH 中写入 `trace_path`，成功和失败都写。它采�
 | `task_id` | `bigint unsigned` | 否 | 环境所有者 |
 | `source_task_run_id` | `bigint unsigned` | 否 | 提交安装的运行 |
 | `base_environment_id` | `bigint unsigned` | 是 | 谱系前驱；首个修订为 `NULL` |
-| `entries` | `text` | 否 | `{plugin_name, version, digest, source, installer, scope, added_by, added_in_task_run_id}` 的 JSON 数组，一次写入、整体读取；后两项只出现在自主条目上 |
+| `entries` | `text` | 否 | `{plugin_name, version, digest, source, installer, scope, added_by, added_in_task_run_id, uploaded}` 的 JSON 数组，一次写入、整体读取；`added_by` 与 `added_in_task_run_id` 只出现在自主条目上，`uploaded` 只出现在运行上传的包上 |
 | `created_at` | `datetime(6)` | 否 | UTC 提交时间 |
 
 `source_task_run_id` 唯一，因此一次运行最多提交一个环境。`entries` 整体读取，
@@ -1153,6 +1153,25 @@ Workflow 运行等待人回答的持久化请求。打开请求与把节点移�
 `inspection` 和 `source` 是 JSON 文档而不是列，因为没有查询需要深入其内部：它们整体写入、整体读取，为每个字段单独建列会把报告的形状永久固化进模式中。两者都不携带命令参数、请求头、环境变量、prompt 文本或文件内容——见设计文档 §8。`source` 由客户端上报，无法验证，因此它是以声明的形式呈现，而非证明。
 
 包字节不在这两张表的任何一张中。它们位于插件包存储接口之后，因此列出或检视 release 的查询不可能携带它们。
+
+### `uploaded_plugin_package`
+
+worker 运行用 `buildmax plugin add --path` 为其 Task 上传的一个包：来自私有来源，或由 Agent 构建。它不是 release——没有人发布它，它不出现在任何搜索中，也没有 Space 能激活它——所以它单独成表，而不是 `plugin_release` 中的行。
+
+| 列 | 类型 | 可空 | 说明 |
+|---|---|---|---|
+| `id` | `bigint unsigned` | 否 | 内部主键 |
+| `digest` | `varchar(128)` | 否 | `sha256:<hex>`，由服务器对存储的字节计算；唯一 |
+| `plugin_name` | `varchar(128)` | 否 | 来自打包的清单；上传时没有目录插件使用的名称 |
+| `version` | `varchar(64)` | 否 | 来自打包清单的语义化版本 |
+| `object_key` | `varchar(512)` | 否 | 字节所在位置，位于 `uploaded/` 键前缀下 |
+| `size_bytes` | `bigint` | 否 | 默认 `0` |
+| `inspection` | `text` | 是 | JSON：与 release 相同的经过清理的能力报告 |
+| `created_at` | `datetime(6)` | 是 | `autoCreateTime` |
+
+索引：主键 `id`；`digest` 上的唯一索引 `ux_uploaded_plugin_package_digest`。
+
+唯一的摘要保证一个包只存储一次：再次上传相同的字节会读回第一条记录。哪些 Task 可以加载它不记录在这里，而是由带 `uploaded` 标记、写有该摘要的 `plugin_environment` 与 `task_run.plugin_environment_pending` 条目决定。要加载它的运行还会检查其 Space 的 `plugin_acquisition` 是否仍为 `any`。
 
 ### `plugin_activation`
 

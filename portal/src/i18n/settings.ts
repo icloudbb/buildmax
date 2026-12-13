@@ -127,15 +127,19 @@ export const settingsMessages = {
     "settings.plugins.curationCurated": "Curated — an admin activates a plugin before an agent may name it.",
     "settings.plugins.curationOpen":
       "Open — an agent may name any plugin in the catalog, and naming it activates it here.",
-    "settings.plugins.allowed": "Allowed",
     "settings.plugins.off": "Off",
+    "settings.plugins.catalogOnly": "Catalog only",
+    "settings.plugins.anyPackage": "Any package",
     "settings.plugins.agentAdds": "agents adding plugins",
-    "settings.plugins.allowAdds": "Allow agents to add plugins",
-    "settings.plugins.disallowAdds": "Stop agents adding plugins",
-    "settings.plugins.acquisitionAllowed":
-      "Allowed — a running agent may add a plugin available here to its own Task with buildmax plugin add. The Task's next run loads it; in open mode adding one activates it here.",
+    "settings.plugins.setAcquisitionOff": "Stop agents adding plugins",
+    "settings.plugins.setAcquisitionCatalog": "Allow catalog plugins only",
+    "settings.plugins.setAcquisitionAny": "Also allow uploaded packages",
+    "settings.plugins.acquisitionCatalog":
+      "Catalog only — a running agent may add a plugin available here to its own Task with buildmax plugin add. The Task's next run loads it; in open mode adding one activates it here.",
+    "settings.plugins.acquisitionAny":
+      "Any package — as catalog only, and a running agent may also add a package of its own with buildmax plugin add --path: one from a private source or one it built. Nobody reviews such a package; it may not contribute hooks or MCP servers, and a Task loads it only while this setting stays on.",
     "settings.plugins.acquisitionOff":
-      "Off — a running agent uses only the plugins its agent names. Plugins earlier runs added to a Task keep loading.",
+      "Off — a running agent uses only the plugins its agent names. Catalog plugins earlier runs added to a Task keep loading; packages they uploaded do not.",
     "settings.plugins.originAutomatic": "Activated automatically when {user} saved an agent that names it",
     "settings.plugins.originManual": "Activated by {user}",
     "settings.plugins.updateAvailable": "Update to {version} available",
@@ -312,15 +316,19 @@ export const settingsMessages = {
     "settings.plugins.openCatalog": "开放目录",
     "settings.plugins.curationCurated": "精选：管理员启用插件后，Agent 才能引用它。",
     "settings.plugins.curationOpen": "开放：Agent 可以引用目录中的任意插件，引用即在此启用。",
-    "settings.plugins.allowed": "允许",
     "settings.plugins.off": "关闭",
+    "settings.plugins.catalogOnly": "仅目录",
+    "settings.plugins.anyPackage": "任意包",
     "settings.plugins.agentAdds": "Agent 添加插件",
-    "settings.plugins.allowAdds": "允许 Agent 添加插件",
-    "settings.plugins.disallowAdds": "禁止 Agent 添加插件",
-    "settings.plugins.acquisitionAllowed":
-      "允许：运行中的 Agent 可以用 buildmax plugin add 把此处可用的插件加入自己的任务，任务的下一次运行加载它；开放模式下添加即在此启用。",
+    "settings.plugins.setAcquisitionOff": "禁止 Agent 添加插件",
+    "settings.plugins.setAcquisitionCatalog": "只允许目录中的插件",
+    "settings.plugins.setAcquisitionAny": "同时允许上传的包",
+    "settings.plugins.acquisitionCatalog":
+      "仅目录：运行中的 Agent 可以用 buildmax plugin add 把此处可用的插件加入自己的任务，任务的下一次运行加载它；开放模式下添加即在此启用。",
+    "settings.plugins.acquisitionAny":
+      "任意包：在仅目录的基础上，运行中的 Agent 还可以用 buildmax plugin add --path 加入自己的包，比如来自私有来源或它自己构建的包。这类包无人审阅，不得包含 hooks 或 MCP 服务器，并且只有在此设置保持开启时任务才会加载它。",
     "settings.plugins.acquisitionOff":
-      "关闭：运行中的 Agent 只使用其 Agent 引用的插件。之前的运行已加入任务的插件仍会加载。",
+      "关闭：运行中的 Agent 只使用其 Agent 引用的插件。之前的运行已加入任务的目录插件仍会加载，上传的包则不会。",
     "settings.plugins.originAutomatic": "{user} 保存引用它的 Agent 时自动启用",
     "settings.plugins.originManual": "由 {user} 启用",
     "settings.plugins.updateAvailable": "可更新到 {version}",

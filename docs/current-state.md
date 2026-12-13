@@ -884,17 +884,20 @@ plugin inspect` read a Space's activation ceiling — the plugins its runs may u
 the release each would get, and what that release adds — for a member with
 `--space`, and for a worker run's own Space through the run bridge; neither
 changes anything ([ceiling](../internal/service/plugin/available.go)). When a
-Space admin allows it (the Space's `plugin_acquisition`, off by default), an
-Agent in a worker run can `buildmax plugin add <name>` a plugin from that
-ceiling to its own Task. The running process keeps its plugins; the addition is
+Space admin allows it (the Space's `plugin_acquisition`: `off` by default,
+`catalog`, or `any`), an Agent in a worker run can `buildmax plugin add <name>`
+a plugin from that ceiling to its own Task. The running process keeps its plugins; the addition is
 staged on the run, committed with its successful result checkpoint, and loaded
 by the Task's next Continue at the staged release while the plugin stays in the
 ceiling. With `--handoff` the Server instead starts that next run itself as
 soon as the run succeeds, in the transaction that commits its result, and
 announces only the successor's outcome; a Workflow step's run cannot hand off.
-Retry repeats the attempt without the addition. Only catalog releases can be
-added
+Retry repeats the attempt without the addition. Under `any` the Agent can also
+`buildmax plugin add --path` a package of its own, which passes the publication
+checks and the executable-content gate, is stored once per digest, and loads
+only while the Space still allows uploads
 ([acquisition](../internal/service/plugin/acquisition.go),
+[uploads](../internal/service/plugin/upload.go),
 [design §16](design/plugin-space-distribution.md#16-task-scoped-autonomous-acquisition)).
 
 ## Qualification And Operating Evidence

@@ -53,23 +53,38 @@ const (
 	// AcquisitionOff refuses every add. It is the default: a space has not
 	// granted its runs plugin-management authority until an admin says so.
 	AcquisitionOff Acquisition = "off"
-	// AcquisitionAllowed lets a run stage a plugin from the space's
-	// activation ceiling for its own Task.
-	AcquisitionAllowed Acquisition = "allowed"
+	// AcquisitionCatalog lets a run stage a plugin from the space's activation
+	// ceiling for its own Task: a release somebody published, and in a curated
+	// space one an admin activated.
+	AcquisitionCatalog Acquisition = "catalog"
+	// AcquisitionAny also lets a run upload a package of its own — one from a
+	// private source or one it built — which nobody published or reviewed.
+	// It is a separate value because allowing a choice from the catalog is not
+	// consent to unreviewed content.
+	AcquisitionAny Acquisition = "any"
 )
 
 // ValidAcquisition reports whether a is a value that may be stored.
 func ValidAcquisition(a Acquisition) bool {
-	return a == AcquisitionOff || a == AcquisitionAllowed
+	return a == AcquisitionOff || a == AcquisitionCatalog || a == AcquisitionAny
 }
 
-// NormalizeAcquisition reads a stored value. Anything but allowed is off.
+// NormalizeAcquisition reads a stored value. Anything unknown is off.
 func NormalizeAcquisition(s string) Acquisition {
-	if Acquisition(s) == AcquisitionAllowed {
-		return AcquisitionAllowed
+	if a := Acquisition(s); ValidAcquisition(a) {
+		return a
 	}
 	return AcquisitionOff
 }
+
+// AllowsCatalog reports whether a run may add a release from the activation
+// ceiling.
+func (a Acquisition) AllowsCatalog() bool {
+	return a == AcquisitionCatalog || a == AcquisitionAny
+}
+
+// AllowsUploads reports whether a run may add a package it uploaded.
+func (a Acquisition) AllowsUploads() bool { return a == AcquisitionAny }
 
 // ActivationOrigin says who put an activation there.
 type ActivationOrigin string

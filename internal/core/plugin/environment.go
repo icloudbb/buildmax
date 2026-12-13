@@ -62,6 +62,10 @@ type EnvironmentEntry struct {
 	// on a baseline entry, which the Agent revision and Space explain.
 	AddedBy          string `json:"added_by,omitempty"`
 	AddedInTaskRunID string `json:"added_in_task_run_id,omitempty"`
+	// Uploaded is true for a package the run uploaded rather than a catalog
+	// release: it lives in the uploaded-package store under its digest, and
+	// each later run loads it only while the space still allows uploads.
+	Uploaded bool `json:"uploaded,omitempty"`
 }
 
 // EntryInstaller says how an entry entered the revision.

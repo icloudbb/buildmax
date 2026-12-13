@@ -106,9 +106,9 @@ running in that Space can run the same two commands through Bash without
 ### Let an Agent add a plugin to its Task
 
 A running Agent may find that its plugins lack a capability the Task needs. If
-a Space admin turns on **Allow agents to add plugins** on the Space Plugins page,
-an Agent in a background run can add one from the Space's activation ceiling to
-its own Task:
+a Space admin allows **Catalog only** or **Any package** for agents adding
+plugins on the Space Plugins page, an Agent in a background run can add one from
+the Space's activation ceiling to its own Task:
 
 ```bash
 buildmax plugin add pdf-tools
@@ -136,11 +136,26 @@ adding one activates it, recorded against the Task's owner and the run. A plugin
 to that Task only and does not change the Agent; add it to the Agent's plugins
 to make it permanent.
 
-The setting is off by default. Turning it off stops new additions; plugins a
-Task already added keep loading while the Space still makes them available. If
-an admin suspends one, the Task's next run fails and names it. Retrying a run
-repeats it without what that run added. `plugin add` works only inside a worker
-run, and only catalog releases can be added.
+Under **Any package** an Agent can also add a package of its own — one from a
+private source, or one it built — by pointing at a plugin directory or a packed
+`.tar.gz`:
+
+```bash
+buildmax plugin add --path ./my-tools --handoff
+```
+
+Nobody reviews such a package, which is why it needs its own setting. The server
+applies the same checks as publishing: the manifest needs a version, and a
+name no catalog plugin uses; a package that contributes hooks or MCP servers is
+refused. The package is stored once and belongs only to the Task that added it.
+To change one a Task already has, give the new package another name.
+
+The setting is off by default. Narrowing it stops new additions. Catalog
+plugins a Task already added keep loading while the Space still makes them
+available; if an admin suspends one, the Task's next run fails and names it.
+Uploaded packages load only while the setting stays **Any package**: otherwise
+the Task's next run fails and names the package. Retrying a run repeats it
+without what that run added. `plugin add` works only inside a worker run.
 
 When a worker claims a run, the server resolves and records exact release pins.
 The worker downloads only those packages with its run credential and

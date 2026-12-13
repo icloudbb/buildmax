@@ -157,7 +157,14 @@ const (
 	WorkerAvailablePluginPath = "/api/worker/task-runs/%s/available-plugins/%s"
 	// WorkerTaskPluginsPath adds a plugin from that ceiling to the run's Task.
 	WorkerTaskPluginsPath = "/api/worker/task-runs/%s/task-plugins"
+	// WorkerTaskPluginUploadsPath adds a package the run uploads, the archive
+	// as the body, to the run's Task.
+	WorkerTaskPluginUploadsPath = "/api/worker/task-runs/%s/task-plugin-uploads"
 )
+
+// QueryHandoff asks an upload to hand off to a successor run, as
+// AddTaskPluginRequest.Handoff does for a catalog addition.
+const QueryHandoff = "handoff"
 
 // AddTaskPluginRequest names the plugin a run adds to its Task, and whether
 // the run hands off to a successor that loads it as soon as it ends.

@@ -9,15 +9,26 @@ function text(html: string): string {
 }
 
 describe("AcquisitionControl", () => {
-  it("says what an allowed run may do and offers an admin the way back", () => {
+  it("says what a catalog-only run may do and offers an admin both other policies", () => {
     const shown = text(
       renderToStaticMarkup(
-        <AcquisitionControl acquisition="allowed" canManage busy={false} error={null} onChange={noop} />,
+        <AcquisitionControl acquisition="catalog" canManage busy={false} error={null} onChange={noop} />,
       ),
     )
-    expect(shown).toContain("Allowed")
+    expect(shown).toContain("Catalog only")
     expect(shown).toContain("buildmax plugin add")
     expect(shown).toContain("Stop agents adding plugins")
+    expect(shown).toContain("Also allow uploaded packages")
+  })
+
+  it("warns that an uploaded package is unreviewed and loads only while allowed", () => {
+    const shown = text(
+      renderToStaticMarkup(<AcquisitionControl acquisition="any" canManage busy={false} error={null} onChange={noop} />),
+    )
+    expect(shown).toContain("Any package")
+    expect(shown).toContain("buildmax plugin add --path")
+    expect(shown).toContain("Nobody reviews such a package")
+    expect(shown).toContain("Allow catalog plugins only")
   })
 
   it("is off by default in what it says, and a member sees no control", () => {
@@ -28,6 +39,6 @@ describe("AcquisitionControl", () => {
     )
     expect(shown).toContain("Off")
     expect(shown).toContain("uses only the plugins its agent names")
-    expect(shown).not.toContain("Allow agents to add plugins")
+    expect(shown).not.toContain("Allow catalog plugins only")
   })
 })

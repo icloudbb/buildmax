@@ -263,16 +263,16 @@ func TestSetAcquisitionDefaultsOffAndNeedsAnAdmin(t *testing.T) {
 	if got := read(); got != coreplugin.AcquisitionOff {
 		t.Fatalf("default acquisition = %q, want off", got)
 	}
-	if rec := f.call(t, http.MethodPut, "u_member", "/plugin-acquisition", `{"acquisition":"allowed"}`); rec.Code != http.StatusForbidden {
+	if rec := f.call(t, http.MethodPut, "u_member", "/plugin-acquisition", `{"acquisition":"catalog"}`); rec.Code != http.StatusForbidden {
 		t.Fatalf("member status = %d, want 403", rec.Code)
 	}
 	if rec := f.call(t, http.MethodPut, "u_owner", "/plugin-acquisition", `{"acquisition":"sometimes"}`); rec.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("unknown policy status = %d, want 422", rec.Code)
 	}
-	if rec := f.call(t, http.MethodPut, "u_owner", "/plugin-acquisition", `{"acquisition":"allowed"}`); rec.Code != http.StatusOK {
+	if rec := f.call(t, http.MethodPut, "u_owner", "/plugin-acquisition", `{"acquisition":"catalog"}`); rec.Code != http.StatusOK {
 		t.Fatalf("owner status = %d: %s", rec.Code, rec.Body.String())
 	}
-	if got := read(); got != coreplugin.AcquisitionAllowed {
+	if got := read(); got != coreplugin.AcquisitionCatalog {
 		t.Fatalf("acquisition = %q, want allowed", got)
 	}
 }
