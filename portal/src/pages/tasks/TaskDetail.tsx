@@ -343,6 +343,9 @@ export function TaskDetail({ token, spaceId, taskId }: TaskDetailProps) {
       const run = await continueTask(spaceId, taskId, message, token, crypto.randomUUID())
       setRuns((current) => [...current, run])
       setInput("")
+      // The task's status and latest run moved with the new run; read them now
+      // rather than at the next poll.
+      void load(true)
     } catch (err) {
       setError(getErrorMessage(err, stableT("tasks.error.continue")))
     } finally {
@@ -370,7 +373,10 @@ export function TaskDetail({ token, spaceId, taskId }: TaskDetailProps) {
       .finally(() => setRetrying(false))
   }
 
-  const traceRun = task?.last_run_id ?? runs[runs.length - 1]?.id ?? null
+  // The runs list gains a Continue's run as soon as the request returns, while
+  // the task record catches up only at its next read, so the latest run comes
+  // from the list: opening the trace right after a Continue must show that run.
+  const traceRun = runs[runs.length - 1]?.id ?? task?.last_run_id ?? null
 
   if (loading) {
     return (
