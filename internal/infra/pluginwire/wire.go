@@ -159,20 +159,23 @@ const (
 	WorkerTaskPluginsPath = "/api/worker/task-runs/%s/task-plugins"
 )
 
-// AddTaskPluginRequest names the plugin a run adds to its Task.
+// AddTaskPluginRequest names the plugin a run adds to its Task, and whether
+// the run hands off to a successor that loads it as soon as it ends.
 type AddTaskPluginRequest struct {
 	PluginName string `json:"plugin_name"`
+	Handoff    bool   `json:"handoff,omitempty"`
 }
 
 // AddTaskPluginResponse is what adding did: staged, already_staged, or
 // already_loaded, the release the Task gets, and whether the add activated the
-// plugin in an open space.
+// plugin in an open space and whether the run will hand off.
 type AddTaskPluginResponse struct {
 	Outcome   string `json:"outcome"`
 	Name      string `json:"name"`
 	Version   string `json:"version"`
 	Digest    string `json:"digest"`
 	Activated bool   `json:"activated"`
+	Handoff   bool   `json:"handoff"`
 }
 
 // QuerySearch carries the search terms of an available-plugin search.

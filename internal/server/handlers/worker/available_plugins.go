@@ -117,11 +117,13 @@ func (h *Handler) addTaskPlugin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	got, err := h.cfg.Plugins.AddToTask(r.Context(), pluginsvc.AddToTaskInput{
-		SpaceID:     task.SpaceID,
-		TaskRunID:   run.ID,
-		PluginName:  req.PluginName,
-		PrincipalID: task.CreatedBy,
-		Loaded:      run.PluginPins,
+		SpaceID:      task.SpaceID,
+		TaskRunID:    run.ID,
+		PluginName:   req.PluginName,
+		PrincipalID:  task.CreatedBy,
+		Loaded:       run.PluginPins,
+		Handoff:      req.Handoff,
+		WorkflowStep: task.IsWorkflowStep(),
 	})
 	switch {
 	case err == nil:
@@ -131,9 +133,12 @@ func (h *Handler) addTaskPlugin(w http.ResponseWriter, r *http.Request) {
 			Version:   got.Entry.Version,
 			Digest:    got.Entry.Digest,
 			Activated: got.Activated,
+			Handoff:   got.Handoff,
 		})
 	case errors.Is(err, pluginsvc.ErrAcquisitionOff):
 		httputil.WriteJSONError(w, http.StatusForbidden, err.Error())
+	case errors.Is(err, pluginsvc.ErrHandoffInWorkflowStep):
+		httputil.WriteJSONError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, apierr.ErrNotFound):
 		httputil.WriteJSONError(w, http.StatusNotFound, "no plugin named "+req.PluginName+" is in the catalog")
 	case errors.Is(err, pluginsvc.ErrNotActivated),

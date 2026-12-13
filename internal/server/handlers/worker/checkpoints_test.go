@@ -8,9 +8,11 @@ import (
 	"strings"
 	"testing"
 
+	coreplugin "github.com/icloudbb/buildmax/internal/core/plugin"
 	coretask "github.com/icloudbb/buildmax/internal/core/task"
 	"github.com/icloudbb/buildmax/internal/infra/workerclient"
 	"github.com/icloudbb/buildmax/internal/mock"
+	"github.com/icloudbb/buildmax/internal/server/handlers/runterminal"
 	workspacesvc "github.com/icloudbb/buildmax/internal/service/workspace"
 )
 
@@ -261,4 +263,98 @@ func TestPatchTerminal_CommitsPartialCheckpointOnFailure(t *testing.T) {
 	if meta.got.Kind != coretask.CheckpointKindPartial {
 		t.Errorf("checkpoint kind = %q, want partial", meta.got.Kind)
 	}
+}
+
+// handoffMetadata stands in for the store's transaction: given a successor, it
+// starts it on the Task the way FinalizeWorkspaceCheckpoint does.
+type handoffMetadata struct {
+	runs *mock.MockTaskRunStore
+	got  coretask.FinalizeCheckpointInput
+}
+
+func (m *handoffMetadata) FinalizeWorkspaceCheckpoint(_ context.Context, in coretask.FinalizeCheckpointInput) (*coretask.WorkspaceCheckpoint, error) {
+	m.got = in
+	if in.Successor != nil {
+		prev := in.SourceTaskRunID
+		m.runs.Runs = append(m.runs.Runs, coretask.Run{
+			ID: "run-successor", TaskID: in.TaskID, Status: "PENDING", PreviousTaskRunID: &prev,
+			TriggerSource: in.Successor.TriggerSource, Input: in.Successor.Input,
+		})
+		next := "run-successor"
+		m.runs.TaskList[0].LastRunID = &next
+	}
+	return &coretask.WorkspaceCheckpoint{ID: "cp_result", Kind: in.Kind}, nil
+}
+
+// A run that staged a plugin with --handoff and succeeded hands its successor
+// to the commit, and its own outcome reaches no listener: the Issue, chat, or
+// Assistant hears the successor's. Without the successor it is announced as
+// usual.
+func TestPatchTerminal_AHandoffStartsTheSuccessorAndAnnouncesNothing(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		status        string
+		wantSuccessor bool
+	}{
+		{"succeeded", "SUCCEEDED", true},
+		{"failed", "FAILED", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			taskRunID := "run-handoff"
+			runs := runningRunAndTask(taskRunID, "t1", "tm_1")
+			runs.TaskList[0].LastRunID = &runs.Runs[0].ID
+			revision := 4
+			runs.Runs[0].AgentRevision = &revision
+			runs.Runs[0].PluginHandoff = true
+			runs.Runs[0].PluginEnvironmentPending = []coreplugin.EnvironmentEntry{{PluginName: "docs", Version: "1.0.0"}}
+			meta := &handoffMetadata{runs: runs}
+			var announced []string
+			h := New(Config{
+				JWTSecret: workerTestSecret, TaskRuns: runs,
+				Checkpoints: workspacesvc.New(meta, &seedPayloads{exists: true}),
+				OnTerminal: func(_ context.Context, info coretask.RunTerminalInfo) {
+					announced = append(announced, info.TaskRunID)
+				},
+				TerminalGroup: closedGroup(t),
+			})
+			mux := http.NewServeMux()
+			h.Register(mux)
+
+			body := `{"status":"` + tc.status + `","output":"ok","workspace_checkpoint":{"payload_format":"tar.zst.v1","payload_sha256":"` + seedDigest + `","size_bytes":10,"uncompressed_bytes":20,"entry_count":3}}`
+			req := httptest.NewRequest(http.MethodPatch, "/api/worker/task-runs/"+taskRunID, strings.NewReader(body))
+			req.Header.Set("Authorization", "Bearer "+runTokenFor(t, taskRunID, "t1"))
+			req.Header.Set("Content-Type", "application/json")
+			rec := httptest.NewRecorder()
+			mux.ServeHTTP(rec, req)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("status = %d; body = %s", rec.Code, rec.Body.String())
+			}
+			if got := meta.got.Successor != nil; got != tc.wantSuccessor {
+				t.Fatalf("successor passed = %t, want %t", got, tc.wantSuccessor)
+			}
+			if !tc.wantSuccessor {
+				if len(announced) != 1 {
+					t.Fatalf("announced %v, want the run itself", announced)
+				}
+				return
+			}
+			s := meta.got.Successor
+			if s.TriggerSource != coretask.RunTriggerSourcePluginHandoff || s.AgentRevision == nil || *s.AgentRevision != revision ||
+				!strings.Contains(s.Input, "docs@1.0.0") {
+				t.Errorf("successor = %+v", s)
+			}
+			if len(announced) != 0 {
+				t.Errorf("announced %v; a run that handed off must reach no listener", announced)
+			}
+		})
+	}
+}
+
+// closedGroup runs terminal callbacks inline, so a test reads what they did as
+// soon as the request returns.
+func closedGroup(t *testing.T) *runterminal.Group {
+	t.Helper()
+	g := runterminal.NewGroup()
+	g.Wait(t.Context())
+	return g
 }

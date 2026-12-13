@@ -36,10 +36,11 @@ const triggerText: Record<string, MessageKey> = {
   issue_agent_run: "runs.trigger.issue_agent_run",
   workflow_step: "runs.trigger.workflow_step",
   webhook: "runs.trigger.webhook",
+  plugin_handoff: "runs.trigger.plugin_handoff",
 }
 
 /** Origins where nobody typed anything, so no message can be quoted. */
-const messagelessTriggers = new Set(["task_retry", "workflow_step", "issue_agent_run"])
+const messagelessTriggers = new Set(["task_retry", "workflow_step", "issue_agent_run", "plugin_handoff"])
 
 export function describeOrigin(provenance: ApiRunProvenance, t: Translate<MessageKey>): OriginDescription {
   const trigger = provenance.trigger_source ?? ""
@@ -67,6 +68,7 @@ const nonHumanTrigger: Record<string, MessageKey> = {
   workflow_step: "runs.input.workflow",
   issue_agent_run: "runs.input.issue",
   webhook: "runs.input.webhook",
+  plugin_handoff: "runs.input.pluginHandoff",
 }
 
 /**

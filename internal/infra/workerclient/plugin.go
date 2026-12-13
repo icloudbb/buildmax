@@ -48,9 +48,10 @@ func getWorkerJSON(ctx context.Context, cfg WorkerAPIClientConfig, path string, 
 }
 
 // AddTaskPlugin asks to add a plugin from the run's space's activation ceiling
-// to the run's Task. The run keeps what it loaded; the Task's next run gets it.
-func AddTaskPlugin(ctx context.Context, cfg WorkerAPIClientConfig, taskRunID, name string) (*pluginwire.AddTaskPluginResponse, error) {
-	body, err := json.Marshal(pluginwire.AddTaskPluginRequest{PluginName: name})
+// to the run's Task. The run keeps what it loaded; the Task's next run gets it,
+// which with handoff is a successor the Server starts when this run succeeds.
+func AddTaskPlugin(ctx context.Context, cfg WorkerAPIClientConfig, taskRunID, name string, handoff bool) (*pluginwire.AddTaskPluginResponse, error) {
+	body, err := json.Marshal(pluginwire.AddTaskPluginRequest{PluginName: name, Handoff: handoff})
 	if err != nil {
 		return nil, err
 	}

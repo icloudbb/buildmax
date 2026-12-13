@@ -379,6 +379,9 @@ func (h *Handler) finalizeRunCheckpoint(ctx context.Context, taskRunID, status s
 		SourceTaskRunID:  taskRunID,
 		BaseCheckpointID: run.WorkspaceBaseCheckpointID,
 		Succeeded:        status == string(coretask.RunStatusSucceeded),
+		// A run that asked to hand off gets its successor in the transaction
+		// that commits its result and environment, or not at all (§16.1).
+		Successor: coretask.HandoffSuccessor(run),
 		Payload: workspacesvc.PayloadDescriptor{
 			Format:            desc.PayloadFormat,
 			SHA256:            desc.PayloadSHA256,

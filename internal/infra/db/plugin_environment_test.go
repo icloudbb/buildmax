@@ -187,7 +187,7 @@ func TestStagedPluginsCommitWithTheSuccessfulCheckpoint(t *testing.T) {
 	s, spaceID, taskID, run1 := seedTaskForCheckpoint(t)
 	ctx := t.Context()
 
-	if _, _, err := s.StageTaskRunPluginEntry(ctx, run1, stagedEntry("docs", "1.0.0", 'd')); !errors.Is(err, apierr.ErrNotFound) {
+	if _, _, err := s.StageTaskRunPluginEntry(ctx, run1, stagedEntry("docs", "1.0.0", 'd'), false); !errors.Is(err, apierr.ErrNotFound) {
 		t.Fatalf("staging on a run that is not executing = %v, want ErrNotFound", err)
 	}
 	seed, err := s.FinalizeWorkspaceCheckpoint(ctx, checkpointFor(spaceID, taskID, run1, nil, coretask.CheckpointKindSeed, 'a'))
@@ -209,10 +209,10 @@ func TestStagedPluginsCommitWithTheSuccessfulCheckpoint(t *testing.T) {
 	if err := s.RecordTaskRunPluginPins(ctx, run2.ID, []coreplugin.Pin{baseline}); err != nil {
 		t.Fatalf("RecordTaskRunPluginPins: %v", err)
 	}
-	if _, added, err := s.StageTaskRunPluginEntry(ctx, run2.ID, stagedEntry("docs", "1.0.0", 'd')); err != nil || !added {
+	if _, added, err := s.StageTaskRunPluginEntry(ctx, run2.ID, stagedEntry("docs", "1.0.0", 'd'), false); err != nil || !added {
 		t.Fatalf("stage = added %t, %v", added, err)
 	}
-	if got, added, err := s.StageTaskRunPluginEntry(ctx, run2.ID, stagedEntry("docs", "2.0.0", 'e')); err != nil || added || got.Version != "1.0.0" {
+	if got, added, err := s.StageTaskRunPluginEntry(ctx, run2.ID, stagedEntry("docs", "2.0.0", 'e'), false); err != nil || added || got.Version != "1.0.0" {
 		t.Fatalf("restage = %+v added %t, %v; want the first staging", got, added, err)
 	}
 	staged, err := s.GetTaskRun(ctx, run2.ID)
@@ -255,7 +255,7 @@ func TestStagedPluginsCommitWithTheSuccessfulCheckpoint(t *testing.T) {
 
 	// A partial commits nothing.
 	runningRun(t, s, run3.ID)
-	if _, _, err := s.StageTaskRunPluginEntry(ctx, run3.ID, stagedEntry("charts", "1.0.0", 'f')); err != nil {
+	if _, _, err := s.StageTaskRunPluginEntry(ctx, run3.ID, stagedEntry("charts", "1.0.0", 'f'), false); err != nil {
 		t.Fatalf("stage on run3: %v", err)
 	}
 	head := committed.WorkspaceResultCheckpointID
@@ -296,4 +296,123 @@ func reread(t *testing.T, s *Store, runID string) *coretask.Run {
 		t.Fatalf("GetTaskRun %s: %v", runID, err)
 	}
 	return run
+}
+
+// A run that staged with a handoff gets exactly one successor, started in the
+// transaction that commits its result and environment: based on both new
+// heads, carrying its Agent revision, and marked as a handoff. A repeated
+// report starts nothing more.
+func TestAHandoffStartsOneSuccessorWithTheCommit(t *testing.T) {
+	s, spaceID, taskID, run1 := seedTaskForCheckpoint(t)
+	ctx := t.Context()
+	seed, err := s.FinalizeWorkspaceCheckpoint(ctx, checkpointFor(spaceID, taskID, run1, nil, coretask.CheckpointKindSeed, 'a'))
+	if err != nil {
+		t.Fatalf("finalize seed: %v", err)
+	}
+	finishRun(t, s, ctx, run1)
+	revision := 3
+	run2, err := s.CreateTaskRun(ctx, coretask.CreateRunInput{TaskID: taskID, Input: "continue", CreatedBy: newTestUser(t, s, "ho2"), AgentRevision: &revision})
+	if err != nil {
+		t.Fatalf("CreateTaskRun: %v", err)
+	}
+	runningRun(t, s, run2.ID)
+	if _, _, err := s.StageTaskRunPluginEntry(ctx, run2.ID, stagedEntry("docs", "1.0.0", 'd'), false); err != nil {
+		t.Fatalf("stage: %v", err)
+	}
+	// A later repeat of the same add asks for the handoff; the request sticks.
+	if _, added, err := s.StageTaskRunPluginEntry(ctx, run2.ID, stagedEntry("docs", "1.0.0", 'd'), true); err != nil || added {
+		t.Fatalf("restage with handoff = added %t, %v", added, err)
+	}
+	finishRun(t, s, ctx, run2.ID)
+	finished := reread(t, s, run2.ID)
+	if !finished.PluginHandoff {
+		t.Fatal("the run's handoff request was not recorded")
+	}
+	successor := coretask.HandoffSuccessor(finished)
+	if successor == nil {
+		t.Fatal("HandoffSuccessor = nil for a succeeded run that asked to hand off")
+	}
+
+	in := checkpointFor(spaceID, taskID, run2.ID, &seed.ID, coretask.CheckpointKindSuccessful, 'c')
+	in.Successor = successor
+	result, err := s.FinalizeWorkspaceCheckpoint(ctx, in)
+	if err != nil {
+		t.Fatalf("finalize successful: %v", err)
+	}
+	task, err := s.GetTask(ctx, taskID)
+	if err != nil || task.LastRunID == nil || *task.LastRunID == run2.ID {
+		t.Fatalf("task last run = %v, %v; want a successor", task.LastRunID, err)
+	}
+	next := reread(t, s, *task.LastRunID)
+	if !coretask.HandsOffTo(finished, next) || next.CreatedByType != coretask.RunCreatedByTypeSystem {
+		t.Fatalf("successor = trigger %q previous %v by %q", next.TriggerSource, next.PreviousTaskRunID, next.CreatedByType)
+	}
+	if next.WorkspaceBaseCheckpointID == nil || *next.WorkspaceBaseCheckpointID != result.ID {
+		t.Errorf("successor workspace base = %v, want the result %q", next.WorkspaceBaseCheckpointID, result.ID)
+	}
+	if head := environmentHead(t, s, taskID); next.PluginEnvironmentBaseID == nil || *next.PluginEnvironmentBaseID != head {
+		t.Errorf("successor environment base = %v, want the new head %q", next.PluginEnvironmentBaseID, head)
+	}
+	if next.AgentRevision == nil || *next.AgentRevision != revision || next.Status != "PENDING" {
+		t.Errorf("successor = revision %v status %q, want revision %d PENDING", next.AgentRevision, next.Status, revision)
+	}
+
+	if _, err := s.FinalizeWorkspaceCheckpoint(ctx, in); err != nil {
+		t.Fatalf("repeat finalize: %v", err)
+	}
+	var runs int64
+	s.db.WithContext(ctx).Model(&taskRunRow{}).Where("task_id = (SELECT id FROM task WHERE public_id = ?)", taskID).Count(&runs)
+	if runs != 3 {
+		t.Fatalf("task has %d runs after a repeated report, want 3", runs)
+	}
+}
+
+// When the environment cannot be committed, nothing is: no workspace head
+// advance, no environment, and no successor. The run's outcome stands and a
+// person may Continue from the last durable head.
+func TestAFailedEnvironmentCommitStartsNoSuccessor(t *testing.T) {
+	s, spaceID, taskID, run1 := seedTaskForCheckpoint(t)
+	ctx := t.Context()
+	seed, err := s.FinalizeWorkspaceCheckpoint(ctx, checkpointFor(spaceID, taskID, run1, nil, coretask.CheckpointKindSeed, 'a'))
+	if err != nil {
+		t.Fatalf("finalize seed: %v", err)
+	}
+	finishRun(t, s, ctx, run1)
+	run2, err := s.CreateTaskRun(ctx, coretask.CreateRunInput{TaskID: taskID, Input: "continue", CreatedBy: newTestUser(t, s, "hof")})
+	if err != nil {
+		t.Fatalf("CreateTaskRun: %v", err)
+	}
+	runningRun(t, s, run2.ID)
+	if _, _, err := s.StageTaskRunPluginEntry(ctx, run2.ID, stagedEntry("docs", "1.0.0", 'd'), true); err != nil {
+		t.Fatalf("stage: %v", err)
+	}
+	finishRun(t, s, ctx, run2.ID)
+	// A base revision that no longer resolves makes the commit fail.
+	if err := s.db.WithContext(ctx).Model(&taskRunRow{}).Where("public_id = ?", run2.ID).
+		Update("plugin_environment_base_id", uint64(1<<62)).Error; err != nil {
+		t.Fatalf("break base: %v", err)
+	}
+	in := checkpointFor(spaceID, taskID, run2.ID, &seed.ID, coretask.CheckpointKindSuccessful, 'c')
+	in.Successor = coretask.HandoffSuccessor(reread(t, s, run2.ID))
+	if in.Successor == nil {
+		t.Fatal("HandoffSuccessor = nil")
+	}
+	if _, err := s.FinalizeWorkspaceCheckpoint(ctx, in); err == nil {
+		t.Fatal("finalize succeeded over an environment that cannot commit")
+	}
+	task, err := s.GetTask(ctx, taskID)
+	if err != nil {
+		t.Fatalf("GetTask: %v", err)
+	}
+	if task.LastRunID == nil || *task.LastRunID != run2.ID {
+		t.Errorf("task last run = %v, want run2 and no successor", task.LastRunID)
+	}
+	var head string
+	s.db.WithContext(ctx).Raw("SELECT c.public_id FROM task t JOIN workspace_checkpoint c ON c.id = t.workspace_head_checkpoint_id WHERE t.public_id = ?", taskID).Scan(&head)
+	if head != seed.ID {
+		t.Errorf("workspace head = %q, want the seed %q", head, seed.ID)
+	}
+	if head := environmentHead(t, s, taskID); head != "" {
+		t.Errorf("environment head = %q, want none", head)
+	}
 }

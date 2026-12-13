@@ -889,8 +889,11 @@ Agent in a worker run can `buildmax plugin add <name>` a plugin from that
 ceiling to its own Task. The running process keeps its plugins; the addition is
 staged on the run, committed with its successful result checkpoint, and loaded
 by the Task's next Continue at the staged release while the plugin stays in the
-ceiling. Retry repeats the attempt without it. The run does not yet hand off to
-a successor by itself, and only catalog releases can be added
+ceiling. With `--handoff` the Server instead starts that next run itself as
+soon as the run succeeds, in the transaction that commits its result, and
+announces only the successor's outcome; a Workflow step's run cannot hand off.
+Retry repeats the attempt without the addition. Only catalog releases can be
+added
 ([acquisition](../internal/service/plugin/acquisition.go),
 [design §16](design/plugin-space-distribution.md#16-task-scoped-autonomous-acquisition)).
 

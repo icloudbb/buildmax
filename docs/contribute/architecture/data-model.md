@@ -961,7 +961,7 @@ One execution attempt. This is the row quota and token accounting read.
 | `input` | `text` | no | Prompt for this attempt; a rerun may differ from the task's |
 | `created_by` | `varchar(64)` | yes | `user.id`, empty for system-triggered runs |
 | `created_by_type` | `varchar(32)` | yes | `user`, `webhook`, or `system` |
-| `trigger_source` | `varchar(64)` | yes | Source such as `task_create`, `task_retry`, `portal_conversation`, `issue_agent_run`, `workflow_step`, `schedule`, or `webhook`; constants live in `internal/core/task` |
+| `trigger_source` | `varchar(64)` | yes | Source such as `task_create`, `task_retry`, `portal_conversation`, `issue_agent_run`, `workflow_step`, `schedule`, `webhook`, or `plugin_handoff`; constants live in `internal/core/task` |
 | `status` | `varchar(32)` | no | Same `task.RunStatus` values as `task` |
 | `output` | `text` | yes | |
 | `structured` | `text` | yes | Validated structured result as JSON; `NULL` for free text |
@@ -1001,6 +1001,7 @@ One execution attempt. This is the row quota and token accounting read.
 | `plugin_environment_status` | `varchar(32)` | yes | `unchanged`, `pending`, `committed`, or `failed` |
 | `plugin_environment_error` | `text` | yes | Bounded installation or materialization reason |
 | `plugin_environment_pending` | `text` | yes | JSON array of the entries `buildmax plugin add` staged for the Task; committed into a revision with the run's successful result checkpoint |
+| `plugin_handoff` | `boolean` | no | Default `false`; set once any `buildmax plugin add --handoff` asked for a successor run started with the committed revision |
 | `created_at` | `datetime(6)` | yes | `autoCreateTime` |
 
 Indexes: PK `id`; index `cancel_requested_at`; index `created_by`; index

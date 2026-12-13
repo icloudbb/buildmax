@@ -14,6 +14,8 @@ type MockPluginEnvironmentStore struct {
 	mu           sync.Mutex
 	Staged       map[string][]coreplugin.EnvironmentEntry
 	Environments map[string]*coreplugin.PluginEnvironment
+	// Handoff records the runs that asked for an immediate handoff.
+	Handoff map[string]bool
 	// StageErr, when set, is what staging returns: a run that is no longer
 	// executing, say.
 	StageErr error
@@ -23,14 +25,18 @@ func NewMockPluginEnvironmentStore() *MockPluginEnvironmentStore {
 	return &MockPluginEnvironmentStore{
 		Staged:       map[string][]coreplugin.EnvironmentEntry{},
 		Environments: map[string]*coreplugin.PluginEnvironment{},
+		Handoff:      map[string]bool{},
 	}
 }
 
-func (m *MockPluginEnvironmentStore) StageTaskRunPluginEntry(_ context.Context, taskRunID string, entry coreplugin.EnvironmentEntry) (*coreplugin.EnvironmentEntry, bool, error) {
+func (m *MockPluginEnvironmentStore) StageTaskRunPluginEntry(_ context.Context, taskRunID string, entry coreplugin.EnvironmentEntry, handoff bool) (*coreplugin.EnvironmentEntry, bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.StageErr != nil {
 		return nil, false, m.StageErr
+	}
+	if handoff {
+		m.Handoff[taskRunID] = true
 	}
 	for _, e := range m.Staged[taskRunID] {
 		if e.PluginName == entry.PluginName {

@@ -22,6 +22,11 @@ var ErrAcquisitionOff = errors.New("this space does not let a running agent add 
 // space's activation ceiling since it was staged.
 var ErrAdditionUnavailable = errors.New("a plugin this Task added is no longer available in this space")
 
+// ErrHandoffInWorkflowStep means a Workflow step's run asked to hand off. Its
+// Workflow run decides what follows each of its runs, so the Server never
+// starts one behind it.
+var ErrHandoffInWorkflowStep = errors.New("a workflow step's run cannot hand off to a successor run, because its workflow decides what runs next; run the command without --handoff to stage the plugin for this Task")
+
 // AddOutcome says what adding a plugin to a Task did.
 type AddOutcome string
 
@@ -46,6 +51,11 @@ type AddToTaskInput struct {
 	// Loaded is what the run materialized, so asking for one of those adds
 	// nothing.
 	Loaded []coreplugin.Pin
+	// Handoff asks for a successor run that loads the addition as soon as this
+	// run ends successfully, instead of at the Task's next Continue.
+	Handoff bool
+	// WorkflowStep is true when a Workflow step dispatched the run's Task.
+	WorkflowStep bool
 }
 
 // AddToTaskResult is the entry the run now has staged, or the pin it already
@@ -56,6 +66,9 @@ type AddToTaskResult struct {
 	// Activated is true when the addition activated the plugin in an open-mode
 	// space, which every later run of the space can now name.
 	Activated bool
+	// Handoff is true when the run will hand off to a successor that loads
+	// its staged additions. A plugin the run already loaded needs none.
+	Handoff bool
 }
 
 // AddToTask stages a plugin from the space's activation ceiling for the run's
@@ -74,6 +87,9 @@ func (s *Service) AddToTask(ctx context.Context, in AddToTaskInput) (*AddToTaskR
 	}
 	if coreplugin.NormalizeAcquisition(string(space.PluginAcquisition)) != coreplugin.AcquisitionAllowed {
 		return nil, ErrAcquisitionOff
+	}
+	if in.Handoff && in.WorkflowStep {
+		return nil, ErrHandoffInWorkflowStep
 	}
 	for _, pin := range in.Loaded {
 		if pin.PluginName == in.PluginName {
@@ -116,12 +132,12 @@ func (s *Service) AddToTask(ctx context.Context, in AddToTaskInput) (*AddToTaskR
 		AddedBy:          in.PrincipalID,
 		AddedInTaskRunID: in.TaskRunID,
 	}
-	staged, added, err := s.Environments.StageTaskRunPluginEntry(ctx, in.TaskRunID, entry)
+	staged, added, err := s.Environments.StageTaskRunPluginEntry(ctx, in.TaskRunID, entry, in.Handoff)
 	if err != nil {
 		return nil, err
 	}
 	if !added {
-		return &AddToTaskResult{Outcome: AddAlreadyStaged, Entry: *staged, Activated: activated}, nil
+		return &AddToTaskResult{Outcome: AddAlreadyStaged, Entry: *staged, Activated: activated, Handoff: in.Handoff}, nil
 	}
 	s.Audit.Record(ctx, coreaudit.Event{
 		SpaceID:    in.SpaceID,
@@ -133,7 +149,7 @@ func (s *Service) AddToTask(ctx context.Context, in AddToTaskInput) (*AddToTaskR
 		TargetID:   releaseTarget(entry.PluginName, entry.Version),
 		Detail:     releaseDetail(entry.PluginName, entry.Version, entry.Digest),
 	})
-	return &AddToTaskResult{Outcome: AddStaged, Entry: *staged, Activated: activated}, nil
+	return &AddToTaskResult{Outcome: AddStaged, Entry: *staged, Activated: activated, Handoff: in.Handoff}, nil
 }
 
 // TaskAdditionPins resolves the Task-scoped additions a run is based on into

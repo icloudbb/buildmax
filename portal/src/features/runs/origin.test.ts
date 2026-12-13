@@ -32,6 +32,9 @@ describe("describeOrigin", () => {
     expect(describeOrigin(provenance({ trigger_source: "portal_conversation" }), t).text).toContain(
       "conversation"
     )
+    const handoff = describeOrigin(provenance({ trigger_source: "plugin_handoff", created_by_type: "system" }), t)
+    expect(handoff.text).toContain("plugins it added")
+    expect(handoff.quote).toBe("none-expected")
   })
 
   it("says an unrecorded path is unrecorded rather than inventing one", () => {
@@ -228,6 +231,9 @@ describe("runInputLabel", () => {
 
   it("names the runtime or an external caller instead of guessing a person", () => {
     expect(runInputLabel({ created_by_type: "system" }, t)).toBe("System")
+    expect(runInputLabel({ trigger_source: "plugin_handoff", created_by_type: "system" }, t)).toBe(
+      "Plugin handoff"
+    )
     expect(runInputLabel({ trigger_source: "webhook", created_by_type: "webhook" }, t)).toBe("Webhook")
   })
 

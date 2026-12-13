@@ -36,7 +36,7 @@ func (a *Announcer) Announce(ctx context.Context, taskRunID, status string, outp
 		return
 	}
 	a.Hub.Done(run.ID)
-	if task == nil {
+	if task == nil || a.handedOff(ctx, run, task) {
 		return
 	}
 	info := coretask.RunTerminalInfo{
@@ -57,4 +57,17 @@ func (a *Announcer) Announce(ctx context.Context, taskRunID, status string, outp
 			a.On(context.Background(), info)
 		}
 	})
+}
+
+// handedOff reports whether run ended by handing off to a successor that
+// continues the same objective. Its listeners hear the successor's outcome
+// instead, so an Issue, a chat, or an Assistant is told once, at the end. A
+// handoff whose successor was never started is announced like any run. See
+// docs/design/plugin-space-distribution.md §16.1.
+func (a *Announcer) handedOff(ctx context.Context, run *coretask.Run, task *coretask.Task) bool {
+	if !run.PluginHandoff || task.LastRunID == nil || *task.LastRunID == run.ID {
+		return false
+	}
+	next, err := a.Runs.GetTaskRun(ctx, *task.LastRunID)
+	return err == nil && coretask.HandsOffTo(run, next)
 }
