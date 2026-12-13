@@ -3,7 +3,7 @@ id: plugin-handoff-deployment-evidence
 title: Prove Task-scoped autonomous install end to end
 roadmap: R5
 source: docs/design/task-workspace-checkpoints.md#164-runtime-and-deployment-evidence
-depends_on: [86-plugin-capability-handoff-orchestration.md]
+depends_on: []
 verification: ["kind", "./make e2e local"]
 claim:
 ---
@@ -27,7 +27,9 @@ evidence the unit tests cannot provide.
 
 ## Out Of Scope
 
-- The orchestration itself (task 86); this task only proves it on a cluster.
+- The orchestration itself, which ships (`buildmax plugin add --handoff`,
+  `startHandoffSuccessorTx` in `internal/infra/db/workspace_checkpoint.go`); this
+  task only proves it on a cluster.
 
 ## Acceptance Criteria
 
@@ -45,6 +47,7 @@ evidence the unit tests cannot provide.
 ## Notes
 
 Create the ephemeral cluster on demand only for this task's boundary; use unit
-tests for everything task 86 already proves. Removing or adding routes must
+tests for everything the shipped orchestration's unit and MySQL tests already
+prove. Removing or adding routes must
 update both `tools/mk/deploy_smoke.go` and the Portal `e2e/*.spec.ts` files, a
 known source of main-red.

@@ -357,13 +357,14 @@
       },
       "AddTaskPluginResponse": {
         "type": "object",
-        "required": ["outcome", "name", "version", "digest", "activated"],
+        "required": ["outcome", "name", "version", "digest", "activated", "handoff"],
         "properties": {
           "outcome": {"type": "string", "enum": ["staged", "already_staged", "already_loaded"]},
           "name": {"type": "string"},
           "version": {"type": "string"},
           "digest": {"type": "string"},
-          "activated": {"type": "boolean", "description": "The add activated the plugin in an open space"}
+          "activated": {"type": "boolean", "description": "The add activated the plugin in an open space"},
+          "handoff": {"type": "boolean", "description": "The run hands off to a successor that loads its staged plugins when it succeeds"}
         }
       },
       "AvailablePlugin": {
@@ -1230,21 +1231,21 @@
     },
     "/api/worker/task-runs/{task_run_id}/task-plugins": {
       "post": {
-        "summary": "Add a plugin from this run's space's activation ceiling to the run's Task, for the Task's next run",
+        "summary": "Add a plugin from this run's space's activation ceiling to the run's Task, for the Task's next run; with handoff, that run is a successor the server starts when this one succeeds",
         "security": [{"runTokenAuth": []}],
         "parameters": [
           {"name": "task_run_id", "in": "path", "required": true, "schema": {"type": "string"}}
         ],
         "requestBody": {
           "required": true,
-          "content": {"application/json": {"schema": {"type": "object", "required": ["plugin_name"], "properties": {"plugin_name": {"type": "string"}}}}}
+          "content": {"application/json": {"schema": {"type": "object", "required": ["plugin_name"], "properties": {"plugin_name": {"type": "string"}, "handoff": {"type": "boolean", "description": "Continue in a successor run that loads the plugin as soon as this run ends successfully"}}}}}
         },
         "responses": {
           "200": {"description": "Staged, already staged, or already loaded", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AddTaskPluginResponse"}}}},
           "400": {"description": "No plugin named", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
           "403": {"description": "The space does not let a running agent add plugins", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
           "404": {"description": "No such plugin in the catalog", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
-          "409": {"description": "The run is not executing", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+          "409": {"description": "The run is not executing, or a workflow step's run asked to hand off", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
           "422": {"description": "Outside the space's activation ceiling", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         },
         "tags": ["worker"]

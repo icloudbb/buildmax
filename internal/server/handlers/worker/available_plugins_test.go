@@ -21,6 +21,11 @@ import (
 // activates one of its own, so a read that leaked across spaces would show it.
 func newCeilingFixture(t *testing.T, status coretask.RunStatus) (*http.ServeMux, *pluginsvc.Service) {
 	t.Helper()
+	return newCeilingFixtureFor(t, status, coretask.Task{ID: "tk_1", SpaceID: pluginTestSpace, CreatedBy: "u_1"})
+}
+
+func newCeilingFixtureFor(t *testing.T, status coretask.RunStatus, task coretask.Task) (*http.ServeMux, *pluginsvc.Service) {
+	t.Helper()
 	ctx := context.Background()
 	spaces := &mock.MockSpaceStore{Spaces: []corespace.Space{
 		{ID: pluginTestSpace, Name: "Run space", PluginCuration: coreplugin.CurationCurated},
@@ -49,7 +54,7 @@ func newCeilingFixture(t *testing.T, status coretask.RunStatus) (*http.ServeMux,
 	}
 	runs := &mock.MockTaskRunStore{
 		Runs:     []coretask.Run{{ID: pluginTestRun, TaskID: "tk_1", Status: string(status)}},
-		TaskList: []coretask.Task{{ID: "tk_1", SpaceID: pluginTestSpace, CreatedBy: "u_1"}},
+		TaskList: []coretask.Task{task},
 	}
 	h := New(Config{JWTSecret: workerTestSecret, TaskRuns: runs, Plugins: svc})
 	mux := http.NewServeMux()
@@ -171,5 +176,46 @@ func TestOnlyAnExecutingRunAddsAPlugin(t *testing.T) {
 	rec := postAsRun(t, mux, "/api/worker/task-runs/"+pluginTestRun+"/task-plugins", `{"plugin_name":"code-review"}`)
 	if rec.Code != http.StatusConflict {
 		t.Fatalf("finished run = %d, want 409", rec.Code)
+	}
+}
+
+// --handoff is recorded with the addition and echoed back, except in a
+// Workflow step's run: its Workflow decides what runs next.
+func TestARunAsksToHandOffUnlessItIsAWorkflowStep(t *testing.T) {
+	path := "/api/worker/task-runs/" + pluginTestRun + "/task-plugins"
+	allow := func(t *testing.T, svc *pluginsvc.Service) *mock.MockPluginEnvironmentStore {
+		t.Helper()
+		envs := mock.NewMockPluginEnvironmentStore()
+		svc.Environments = envs
+		if err := svc.Spaces.SetSpacePluginAcquisition(context.Background(), pluginTestSpace, coreplugin.AcquisitionAllowed); err != nil {
+			t.Fatalf("allow: %v", err)
+		}
+		return envs
+	}
+
+	mux, svc := newCeilingFixture(t, coretask.RunStatusRunning)
+	envs := allow(t, svc)
+	rec := postAsRun(t, mux, path, `{"plugin_name":"code-review","handoff":true}`)
+	var got pluginwire.AddTaskPluginResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || rec.Code != http.StatusOK {
+		t.Fatalf("add = %d %s", rec.Code, rec.Body.String())
+	}
+	if !got.Handoff || !envs.Handoff[pluginTestRun] {
+		t.Fatalf("handoff = response %t, stored %t; want both", got.Handoff, envs.Handoff[pluginTestRun])
+	}
+
+	step := coretask.Task{ID: "tk_1", SpaceID: pluginTestSpace, CreatedBy: "u_1",
+		Origin: &coretask.Origin{Kind: coretask.OriginWorkflow, ID: "wr_1"}}
+	mux, svc = newCeilingFixtureFor(t, coretask.RunStatusRunning, step)
+	envs = allow(t, svc)
+	rec = postAsRun(t, mux, path, `{"plugin_name":"code-review","handoff":true}`)
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "workflow") {
+		t.Fatalf("workflow step handoff = %d %s, want 409 naming the workflow", rec.Code, rec.Body.String())
+	}
+	if len(envs.Staged) != 0 {
+		t.Fatalf("a refused handoff staged %v", envs.Staged)
+	}
+	if rec := postAsRun(t, mux, path, `{"plugin_name":"code-review"}`); rec.Code != http.StatusOK {
+		t.Fatalf("workflow step add without handoff = %d %s", rec.Code, rec.Body.String())
 	}
 }

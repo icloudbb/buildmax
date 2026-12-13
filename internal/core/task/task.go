@@ -86,6 +86,10 @@ const (
 	// this run" points at a schedule rather than a person. See
 	// docs/design/scheduled-agent-execution.md.
 	RunTriggerSourceSchedule = "schedule"
+	// RunTriggerSourcePluginHandoff marks the successor the Server started
+	// because the previous run added a plugin and asked to continue with it.
+	// See docs/design/plugin-space-distribution.md §16.1.
+	RunTriggerSourcePluginHandoff = "plugin_handoff"
 )
 
 // Cancel reasons record why a run was canceled, so a canceled run explains
@@ -505,6 +509,9 @@ type Run struct {
 	// with its successful result into PluginEnvironmentResultID, or dropped if
 	// the run produced none.
 	PluginEnvironmentPending []coreplugin.EnvironmentEntry `json:"plugin_environment_pending,omitempty"`
+	// PluginHandoff is set when the run asked for its staged additions in a
+	// successor run as soon as it ends, rather than at the next Continue.
+	PluginHandoff bool `json:"plugin_handoff,omitempty"`
 }
 
 // RunTerminalInfo describes a task run that reached a terminal state.

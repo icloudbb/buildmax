@@ -41,9 +41,9 @@
   claim-time server resolution, pinned worker materialization, and Portal
   activation management and Agent plugin pickers. Of §16 Task-scoped autonomous
   acquisition, the search and inspection commands, the Space acquisition policy,
-  and catalog-release staging that the Task's next Continue loads have shipped.
-  The immediate capability handoff (§16.1 step 4), private or Agent-produced
-  packages, and D2 executable content remain unimplemented and are ordered as
+  catalog-release staging that the Task's next Continue loads, and the
+  immediate capability handoff (§16.1) have shipped. Private or Agent-produced
+  packages and D2 executable content remain unimplemented and are ordered as
   R5 items 2 and 3. D3 is tracked
   by [space-secrets.md](space-secrets.md): Phase 1 environment delivery is
   complete; file delivery and later phases are R5 items 1 and 4.
@@ -825,8 +825,10 @@ local form. It reaches a run-scoped worker route that takes the Space and the
 Task from the run, checks the Space's acquisition policy, resolves the name
 against the activation ceiling, and stages the resulting release on the run.
 The Agent is told that this run keeps its plugins and that the Task's next run
-loads the addition if this one succeeds. Adding a plugin the run already loaded,
-or one it already staged, changes nothing and says so.
+loads the addition if this one succeeds. With `--handoff` that next run is a
+successor the Server starts as soon as this one ends (§16.1), and the Agent is
+told to end its turn. Adding a plugin the run already loaded, or one it already
+staged, changes nothing and says so.
 
 The **activation ceiling** is the set a Space's runs may use and the exact
 release each would get. In curated mode it is the enabled activations at their
@@ -928,8 +930,29 @@ Server, not the worker:
    objective. Product UI may present the two runs as one continuous execution;
    the record keeps the boundary and its reason.
 
-Steps 1–3 are how every successful run that staged an addition ends today, so
-the next user Continue loads it; step 4 is not built yet.
+Steps 1–3 are how every successful run that staged an addition ends, so the
+next user Continue loads it. Step 4 happens only when the run asked for it with
+`buildmax plugin add --handoff`; the request sticks to the run once any add
+made it. The Server starts the successor inside the transaction of step 3, so
+the two heads and the successor appear together or not at all, and a repeated
+or late terminal report finds the checkpoint committed and starts nothing more.
+The successor carries the run's Agent revision and sandbox tiers, because it is
+the same execution continued; its plugin baseline is still re-derived at claim
+like any run's, and its input is a fixed Server message that names the plugins
+it now loads. It records `trigger_source=plugin_handoff`, is created by
+`system` on behalf of the run's principal, and is the Task's next run in its
+linear history. A run that ended on AskUser questions does not hand off: the
+person's answer is a Continue, which loads the additions anyway. A run that
+someone else's Continue already followed keeps that run instead. Quota is not
+asked when the successor is created; its model calls pass the gateway's quota
+check like any run's.
+
+The pre-handoff run's outcome is not announced. Its Issue comment, channel or
+Assistant reply, and task-status push are left to the successor, so the people
+watching hear once, at the end; a handoff whose successor was never started is
+announced like any run. A Workflow step's run may stage an addition but may not
+ask to hand off, because its Workflow run decides what follows each of its
+runs.
 
 Failure is fail-open and never silent. If the checkpoint or the environment
 commit fails, neither head advances, no successor is spawned, and the run's
@@ -942,8 +965,8 @@ Retry is unaffected: retrying the pre-handoff run reconstructs its base
 environment without the addition, because Retry repeats an attempt rather than
 resuming from its result. Whether a staged install requests an immediate
 successor or only advances the head for the next user Continue is a property of
-the install request, so an Agent that merely prepares future capability
-does not force an extra run.
+the install request (`--handoff`), so an Agent that merely prepares future
+capability does not force an extra run.
 
 Autonomous acquisition defaults to Task scope so one objective can improve its
 capability without silently changing every future use of the Agent. Promotion

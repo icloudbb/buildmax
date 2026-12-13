@@ -145,8 +145,14 @@ func (s *Store) FinalizeWorkspaceCheckpoint(ctx context.Context, in coretask.Fin
 		// The Plugin environment head moves with the workspace head it was
 		// staged against, or not at all.
 		if advanced && in.Kind == coretask.CheckpointKindSuccessful {
-			if err := commitPluginEnvironmentTx(ctx, tx, spaceKey, taskKey, runKey); err != nil {
+			committed, err := commitPluginEnvironmentTx(ctx, tx, spaceKey, taskKey, runKey)
+			if err != nil {
 				return err
+			}
+			if committed && in.Successor != nil {
+				if err := startHandoffSuccessorTx(ctx, tx, runKey, *in.Successor); err != nil {
+					return err
+				}
 			}
 		}
 
@@ -157,6 +163,32 @@ func (s *Store) FinalizeWorkspaceCheckpoint(ctx context.Context, in coretask.Fin
 		return nil, err
 	}
 	return out, nil
+}
+
+// startHandoffSuccessorTx starts the successor a run asked for with its
+// staged plugins, in the transaction that committed them: the heads and the
+// successor appear together or not at all. A run that did not ask starts
+// nothing. A run someone else already started on the Task wins; the committed
+// heads stand and the next run loads the additions anyway. Quota is not asked
+// here: the successor's model calls pass the gateway's quota check like any
+// run's.
+func startHandoffSuccessorTx(ctx context.Context, tx *gorm.DB, runKey uint64, in coretask.CreateRunInput) error {
+	var run taskRunRow
+	if err := tx.Select("id", "plugin_handoff").Where("id = ?", runKey).Take(&run).Error; err != nil {
+		return err
+	}
+	if !run.PluginHandoff {
+		return nil
+	}
+	taskID, ok := util.CanonicalPublicID(in.TaskID)
+	if !ok {
+		return apierr.ErrNotFound
+	}
+	_, err := createTaskRunTx(ctx, tx, taskID, in)
+	if errors.Is(err, coretask.ErrRunInProgress) {
+		return nil
+	}
+	return err
 }
 
 // linkRunCheckpoint points the source run at the checkpoint it produced and

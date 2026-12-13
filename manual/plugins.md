@@ -116,9 +116,23 @@ buildmax plugin add pdf-tools
 
 The run that adds it keeps the plugins it started with: its tools and skills
 were fixed when it began. If that run succeeds, the Task's next run — a
-Continue — loads the plugin at the release the add recorded. In a curated Space
-only an activated plugin can be added; in an open Space adding one activates it,
-recorded against the Task's owner and the run. A plugin added this way belongs
+Continue — loads the plugin at the release the add recorded. To carry on with
+the plugin without waiting for someone to continue the Task, the Agent adds
+`--handoff` and ends its turn:
+
+```bash
+buildmax plugin add pdf-tools --handoff
+```
+
+When that run succeeds, the server starts the next run itself, with the plugin
+loaded, and it continues the work. The Task's history shows the new run as
+continuing the previous one with the plugins it added. The Issue, chat, or
+Space Assistant that started the work hears only the final run's result, not
+the run that handed off. A run that ended asking questions waits for your
+answer instead, and a workflow step's run cannot hand off.
+
+In a curated Space only an activated plugin can be added; in an open Space
+adding one activates it, recorded against the Task's owner and the run. A plugin added this way belongs
 to that Task only and does not change the Agent; add it to the Agent's plugins
 to make it permanent.
 

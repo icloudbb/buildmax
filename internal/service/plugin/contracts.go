@@ -36,6 +36,6 @@ type ActivationStore interface {
 // is based on. Committing a revision is not here — it happens in the
 // transaction that advances the Task's workspace head.
 type EnvironmentStore interface {
-	StageTaskRunPluginEntry(ctx context.Context, taskRunID string, entry coreplugin.EnvironmentEntry) (*coreplugin.EnvironmentEntry, bool, error)
+	StageTaskRunPluginEntry(ctx context.Context, taskRunID string, entry coreplugin.EnvironmentEntry, handoff bool) (*coreplugin.EnvironmentEntry, bool, error)
 	GetPluginEnvironment(ctx context.Context, publicID string) (*coreplugin.PluginEnvironment, error)
 }

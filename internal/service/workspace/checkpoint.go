@@ -76,6 +76,9 @@ type FinalizeResultInput struct {
 	BaseCheckpointID *string
 	Succeeded        bool
 	Payload          PayloadDescriptor
+	// Successor is the immediate-handoff run to start with a successful
+	// result, when the run asked for one. See coretask.HandoffSuccessor.
+	Successor *coretask.CreateRunInput
 }
 
 // Service is the checkpoint finalizer. It is stateless beyond its two stores.
@@ -125,7 +128,17 @@ func (s *Service) FinalizeResult(ctx context.Context, in FinalizeResultInput) (*
 		SizeBytes:         in.Payload.SizeBytes,
 		UncompressedBytes: in.Payload.UncompressedBytes,
 		EntryCount:        in.Payload.EntryCount,
+		Successor:         successorIf(in.Succeeded, in.Successor),
 	})
+}
+
+// successorIf drops a successor from a partial: only a successful result hands
+// off.
+func successorIf(succeeded bool, in *coretask.CreateRunInput) *coretask.CreateRunInput {
+	if !succeeded {
+		return nil
+	}
+	return in
 }
 
 func (s *Service) finalize(ctx context.Context, in coretask.FinalizeCheckpointInput) (*coretask.WorkspaceCheckpoint, error) {

@@ -198,3 +198,33 @@ func autonomousEntry(name, version string) coreplugin.EnvironmentEntry {
 		Installer: coreplugin.EntryInstallerAutonomous, Scope: coreplugin.EntryScopeTask,
 	}
 }
+
+// A handoff request travels with the addition, is refused in a Workflow step's
+// run before anything is staged, and is moot for a plugin the run already has.
+func TestAddToTaskCarriesTheHandoffRequest(t *testing.T) {
+	s, catalog, envs, _ := newAcquisitionService(t, coreplugin.CurationOpen, coreplugin.AcquisitionAllowed)
+	publishInto(t, catalog, "docs", "1.0.0", skillOnly())
+	ctx := context.Background()
+
+	step := addInput("docs")
+	step.Handoff, step.WorkflowStep = true, true
+	if _, err := s.AddToTask(ctx, step); !errors.Is(err, ErrHandoffInWorkflowStep) {
+		t.Fatalf("workflow step handoff = %v, want ErrHandoffInWorkflowStep", err)
+	}
+	if len(envs.Staged[testRun]) != 0 {
+		t.Fatalf("a refused handoff staged %v", envs.Staged[testRun])
+	}
+
+	loaded := addInput("docs", coreplugin.Pin{PluginName: "docs", Version: "0.9.0"})
+	loaded.Handoff = true
+	if got, err := s.AddToTask(ctx, loaded); err != nil || got.Handoff || envs.Handoff[testRun] {
+		t.Fatalf("loaded = %+v, %v; a plugin the run has needs no handoff", got, err)
+	}
+
+	in := addInput("docs")
+	in.Handoff = true
+	got, err := s.AddToTask(ctx, in)
+	if err != nil || got.Outcome != AddStaged || !got.Handoff || !envs.Handoff[testRun] {
+		t.Fatalf("handoff add = %+v, %v; stored %t", got, err, envs.Handoff[testRun])
+	}
+}

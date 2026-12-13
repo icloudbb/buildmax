@@ -117,6 +117,9 @@ type taskRunRow struct {
 	// for its Task, committed into a revision with its successful result
 	// checkpoint. See docs/design/plugin-space-distribution.md §16.1.
 	PluginEnvironmentPending string `gorm:"column:plugin_environment_pending;type:text"`
+	// PluginHandoff is set when the run asked for a successor run that loads
+	// what it staged as soon as it ends.
+	PluginHandoff bool `gorm:"column:plugin_handoff;not null;default:false"`
 }
 
 func (taskRunRow) TableName() string { return "task_run" }
@@ -220,6 +223,7 @@ func toTaskRun(row *taskRunReadRow) *coretask.Run {
 		PluginEnvironmentStatus:        row.Row.PluginEnvironmentStatus,
 		PluginEnvironmentError:         row.Row.PluginEnvironmentError,
 		PluginEnvironmentPending:       decodeEnvironmentEntries(row.Row.PluginEnvironmentPending),
+		PluginHandoff:                  row.Row.PluginHandoff,
 	}
 	if row.Row.CancelRequestedBy != nil {
 		by := derefPublicID(row.CancelRequestedByPub)
@@ -585,8 +589,9 @@ func (s *Store) RecordTaskRunFailureCause(ctx context.Context, taskRunID string,
 // its Task. It returns the entry now staged under that name and whether this
 // call added it: a second add of the same plugin is the first one, not a
 // change. Only a RUNNING run stages; anything else is ErrNotFound, because a
-// run that has ended can no longer commit what it staged.
-func (s *Store) StageTaskRunPluginEntry(ctx context.Context, taskRunID string, entry coreplugin.EnvironmentEntry) (*coreplugin.EnvironmentEntry, bool, error) {
+// run that has ended can no longer commit what it staged. A handoff request
+// sticks: once any add asked for one, the run hands off.
+func (s *Store) StageTaskRunPluginEntry(ctx context.Context, taskRunID string, entry coreplugin.EnvironmentEntry, handoff bool) (*coreplugin.EnvironmentEntry, bool, error) {
 	id, ok := util.CanonicalPublicID(taskRunID)
 	if !ok {
 		return nil, false, apierr.ErrNotFound
@@ -596,7 +601,7 @@ func (s *Store) StageTaskRunPluginEntry(ctx context.Context, taskRunID string, e
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var run taskRunRow
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
-			Select("id", "status", "plugin_environment_pending").
+			Select("id", "status", "plugin_environment_pending", "plugin_handoff").
 			Where("public_id = ?", id).Take(&run).Error; err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				return apierr.ErrNotFound
@@ -610,6 +615,9 @@ func (s *Store) StageTaskRunPluginEntry(ctx context.Context, taskRunID string, e
 		for i := range staged {
 			if staged[i].PluginName == entry.PluginName {
 				out = &staged[i]
+				if handoff && !run.PluginHandoff {
+					return tx.Model(&taskRunRow{}).Where("id = ?", run.ID).Update("plugin_handoff", true).Error
+				}
 				return nil
 			}
 		}
@@ -621,6 +629,7 @@ func (s *Store) StageTaskRunPluginEntry(ctx context.Context, taskRunID string, e
 		if err := tx.Model(&taskRunRow{}).Where("id = ?", run.ID).Updates(map[string]any{
 			"plugin_environment_pending": string(encoded),
 			"plugin_environment_status":  string(coretask.PluginEnvironmentPending),
+			"plugin_handoff":             run.PluginHandoff || handoff,
 		}).Error; err != nil {
 			return err
 		}

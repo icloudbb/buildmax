@@ -127,6 +127,12 @@ type FinalizeCheckpointInput struct {
 	SizeBytes         int64
 	UncompressedBytes int64
 	EntryCount        int64
+
+	// Successor, when set, is started in the same transaction if this
+	// successful result commits a new Plugin environment for a run that asked
+	// for an immediate handoff. A duplicate report finds the checkpoint already
+	// committed and starts nothing.
+	Successor *CreateRunInput
 }
 
 // CheckpointPayloadRef is one checkpoint row's claim on its payload object, as

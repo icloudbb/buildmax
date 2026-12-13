@@ -678,7 +678,7 @@ Space 拥有的重复时间触发器。每次到期触发由 `executor_kind` 与
 | `input` | `text` | 否 | 本次尝试的提示词；重新运行时可与 Task 的提示词不同 |
 | `created_by` | `varchar(64)` | 是 | `user.id`，系统触发的运行为空 |
 | `created_by_type` | `varchar(32)` | 是 | `user`、`webhook` 或 `system` |
-| `trigger_source` | `varchar(64)` | 是 | 如 `task_create`、`task_retry`、`portal_conversation`、`issue_agent_run`、`workflow_step`、`schedule`、`webhook`；常量由 `internal/core/task` 定义 |
+| `trigger_source` | `varchar(64)` | 是 | 如 `task_create`、`task_retry`、`portal_conversation`、`issue_agent_run`、`workflow_step`、`schedule`、`webhook`、`plugin_handoff`；常量由 `internal/core/task` 定义 |
 | `status` | `varchar(32)` | 否 | 与 `task` 相同的 `task.RunStatus` 值 |
 | `output` | `text` | 是 | |
 | `structured` | `text` | 是 | 经校验的结构化 JSON 结果；自由文本时为 `NULL` |
@@ -718,6 +718,7 @@ Space 拥有的重复时间触发器。每次到期触发由 `executor_kind` 与
 | `plugin_environment_status` | `varchar(32)` | 是 | `unchanged`、`pending`、`committed` 或 `failed` |
 | `plugin_environment_error` | `text` | 是 | 长度受限的安装或物化原因 |
 | `plugin_environment_pending` | `text` | 是 | `buildmax plugin add` 为该 Task 暂存的条目 JSON 数组；随本次运行的成功结果检查点提交为一个修订 |
+| `plugin_handoff` | `boolean` | 否 | 默认 `false`；任何一次 `buildmax plugin add --handoff` 请求以已提交修订启动后继运行后置位 |
 | `created_at` | `datetime(6)` | 是 | `autoCreateTime` |
 
 索引：主键 `id`；索引 `cancel_requested_at`；索引 `created_by`；索引 `last_seen_at`；索引 `previous_task_run_id`；索引 `retry_of_task_run_id`；索引 `source_message_id`；(`task_id`, `created_at`) 上的索引 `idx_task_run_task_created`；(`status`, `created_at`) 上的索引 `idx_task_run_status_created`；(`failure_class`, `ended_at`) 上的索引 `idx_task_run_failure_ended`；唯一索引 `public_id`；(`task_id`, `idempotency_key`) 上的唯一索引 `idx_task_run_idempotency`。
