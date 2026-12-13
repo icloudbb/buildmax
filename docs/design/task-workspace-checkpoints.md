@@ -771,6 +771,10 @@ not an alternative source of truth.
 Capture and restore never follow a path outside `workspace/`. The extractor creates
 files with controlled APIs rather than invoking the system `tar` binary. It
 refuses unsupported entry types and strips privilege-bearing mode bits.
+Lexical checks alone cannot catch a chain of individually safe symlinks that
+routes a later entry outside the root, so the extractor refuses any entry
+beneath a symlink the archive created and writes only through an `os.Root`
+confined to the staging directory.
 
 The archive contains `workspace/` only. `buildmax-home/`, the expanded Plugin
 tree, OS home, archive staging, credentials, logs, traces, caches, and other
