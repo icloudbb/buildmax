@@ -178,11 +178,17 @@ func headerFor(name, fsPath string, info os.FileInfo) (*tar.Header, int64, error
 // applying the same validation independently and enforcing limits. destDir must
 // already exist and be empty; the caller extracts into a temporary directory
 // and renames it into place so the Agent never sees a half-extracted workspace.
+//
+// The per-entry checks are lexical, so a chain of individually safe symlinks
+// (x/y -> .., then x/y/l -> ..) could route a later entry outside destDir.
+// Entries beneath an archive symlink are refused (Create never emits them), and
+// every write goes through an os.Root as the filesystem-level backstop.
 func Extract(r io.Reader, destDir string, limits Limits) (Result, error) {
-	root, err := filepath.Abs(destDir)
+	root, err := os.OpenRoot(destDir)
 	if err != nil {
 		return Result{}, err
 	}
+	defer func() { _ = root.Close() }()
 	zr, err := zstd.NewReader(r)
 	if err != nil {
 		return Result{}, err
@@ -191,6 +197,7 @@ func Extract(r io.Reader, destDir string, limits Limits) (Result, error) {
 	tr := tar.NewReader(zr)
 
 	seen := map[string]bool{}
+	symlinks := map[string]bool{}
 	var res Result
 	for {
 		hdr, err := tr.Next()
@@ -208,12 +215,17 @@ func Extract(r io.Reader, destDir string, limits Limits) (Result, error) {
 			return Result{}, fmt.Errorf("%w: duplicate path %s", ErrUnsafeEntry, name)
 		}
 		seen[name] = true
+		for dir := path.Dir(name); dir != "."; dir = path.Dir(dir) {
+			if symlinks[dir] {
+				return Result{}, fmt.Errorf("%w: %s lies beneath symlink %s", ErrUnsafeEntry, name, dir)
+			}
+		}
 
-		target := filepath.Join(root, filepath.FromSlash(name))
+		target := filepath.FromSlash(name)
 		res.EntryCount++
 		switch hdr.Typeflag {
 		case tar.TypeDir:
-			if err := os.MkdirAll(target, os.FileMode(hdr.Mode).Perm()); err != nil {
+			if err := root.MkdirAll(target, os.FileMode(hdr.Mode).Perm()); err != nil {
 				return Result{}, err
 			}
 		case tar.TypeReg:
@@ -221,23 +233,24 @@ func Extract(r io.Reader, destDir string, limits Limits) (Result, error) {
 			if err := checkLimits(res, limits); err != nil {
 				return Result{}, err
 			}
-			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			if err := root.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 				return Result{}, err
 			}
-			if err := writeFile(target, tr, os.FileMode(hdr.Mode).Perm(), hdr.Size, limits); err != nil {
+			if err := writeFile(root, target, tr, os.FileMode(hdr.Mode).Perm(), hdr.Size); err != nil {
 				return Result{}, err
 			}
-			_ = os.Chtimes(target, hdr.ModTime, hdr.ModTime)
+			_ = root.Chtimes(target, hdr.ModTime, hdr.ModTime)
 		case tar.TypeSymlink:
 			if err := validateSymlink(name, hdr.Linkname); err != nil {
 				return Result{}, err
 			}
-			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			if err := root.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 				return Result{}, err
 			}
-			if err := os.Symlink(filepath.FromSlash(hdr.Linkname), target); err != nil {
+			if err := root.Symlink(filepath.FromSlash(hdr.Linkname), target); err != nil {
 				return Result{}, err
 			}
+			symlinks[name] = true
 		default:
 			return Result{}, fmt.Errorf("%w: unsupported tar type %d for %s", ErrUnsafeEntry, hdr.Typeflag, name)
 		}
@@ -250,8 +263,8 @@ func Extract(r io.Reader, destDir string, limits Limits) (Result, error) {
 
 // writeFile copies exactly size bytes, refusing an entry whose stream is longer
 // than its header claims — the decompression-bomb defense on the read side.
-func writeFile(target string, r io.Reader, perm os.FileMode, size int64, limits Limits) error {
-	f, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_EXCL, perm)
+func writeFile(root *os.Root, target string, r io.Reader, perm os.FileMode, size int64) error {
+	f, err := root.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_EXCL, perm)
 	if err != nil {
 		return err
 	}

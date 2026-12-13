@@ -129,6 +129,29 @@ func TestExtractRejectsAnEscapingSymlink(t *testing.T) {
 	}
 }
 
+// Each entry passes the lexical checks alone, but x/y resolves to the root, so
+// x/y/l -> .. is the root's parent and x/y/l/pwn would land outside it.
+func TestExtractRejectsAnEntryRoutedThroughASymlinkChain(t *testing.T) {
+	parent := t.TempDir()
+	dest := filepath.Join(parent, "dest")
+	if err := os.Mkdir(dest, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	payload := craftArchive(t, func(tw *tar.Writer) {
+		_ = tw.WriteHeader(&tar.Header{Typeflag: tar.TypeDir, Name: "x/", Mode: 0o755})
+		_ = tw.WriteHeader(&tar.Header{Typeflag: tar.TypeSymlink, Name: "x/y", Linkname: "..", Mode: 0o777})
+		_ = tw.WriteHeader(&tar.Header{Typeflag: tar.TypeSymlink, Name: "x/y/l", Linkname: "..", Mode: 0o777})
+		_ = tw.WriteHeader(&tar.Header{Typeflag: tar.TypeReg, Name: "x/y/l/pwn", Mode: 0o644, Size: 3})
+		_, _ = tw.Write([]byte("bad"))
+	})
+	if _, err := Extract(bytes.NewReader(payload), dest, Limits{}); !errors.Is(err, ErrUnsafeEntry) {
+		t.Errorf("Extract error = %v, want ErrUnsafeEntry", err)
+	}
+	if _, err := os.Stat(filepath.Join(parent, "pwn")); err == nil {
+		t.Error("an entry was written outside the destination")
+	}
+}
+
 func TestExtractEnforcesTheByteLimit(t *testing.T) {
 	// A payload whose regular-file bytes exceed the limit is rejected before it
 	// can fill the disk — the aggregate decompression-bomb defense. zstd packs
