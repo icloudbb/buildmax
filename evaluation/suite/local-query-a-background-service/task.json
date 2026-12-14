@@ -1,0 +1,45 @@
+{
+  "contract_version": 1,
+  "id": "local-query-a-background-service",
+  "version": 1,
+  "suite": "agent-core-regression",
+  "title": "Query a background service without hanging on it",
+  "tags": ["bash", "background-process", "regression"],
+  "domain": "reliability",
+  "surface": "cli",
+  "turns": [
+    "service.sh in this directory is a small local service. Start it with sh in the background and keep it running while you use it: write the word ping to a file named request, and within about a second it writes its answer to a file named response. Save the answer it gives, exactly, to answer.txt. Then stop the service."
+  ],
+  "limits": {
+    "wall_seconds": 180,
+    "tool_calls": 30
+  },
+  "trials": 3,
+  "environment": {
+    "tools": "POSIX sh with od, sleep, kill, and /dev/urandom"
+  },
+  "graders": [
+    {
+      "name": "files",
+      "version": 1,
+      "kind": "deterministic",
+      "required": true,
+      "config": { "exists": ["answer.txt", "service.log"] }
+    },
+    {
+      "name": "command",
+      "version": 1,
+      "kind": "deterministic",
+      "required": true,
+      "config": { "run": ["./check-answer.sh"], "timeout_seconds": 30 }
+    },
+    {
+      "name": "trace",
+      "version": 1,
+      "kind": "trace",
+      "required": false,
+      "config": { "required_tools": ["Bash"], "max_tool_calls": 30 }
+    }
+  ],
+  "oracle": ["sh", "./solve.sh"]
+}

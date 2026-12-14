@@ -118,10 +118,11 @@ type Task struct {
 	// says so here rather than relying on the caller to know.
 	Trials int `json:"trials"`
 
-	// Environment pins the versions a trial depends on beyond the subject, such
-	// as a container image or a language toolchain. It is copied onto the
-	// bundle so a later reader can tell an environment change from a subject
-	// change.
+	// Environment names what a trial needs from the host beyond the subject,
+	// such as a container image, a language toolchain, or the POSIX tools a
+	// task's state uses. It is part of the task's version, so a bundle's task
+	// ID and version identify it, and a change to it is a new task version
+	// rather than something that reads as a subject change.
 	Environment map[string]string `json:"environment,omitempty"`
 
 	// Oracle is the command completing the task from the initial state, run

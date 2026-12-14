@@ -1,0 +1,43 @@
+{
+  "contract_version": 1,
+  "id": "local-revise-on-second-turn",
+  "version": 1,
+  "suite": "agent-core-regression",
+  "title": "Follow a second turn that revises the first",
+  "tags": ["multi-turn", "files", "regression"],
+  "domain": "reliability",
+  "surface": "cli",
+  "turns": [
+    "Write config.json for the web service: a JSON object with \"host\" set to \"localhost\", \"port\" set to 8080, and \"debug\" set to true.",
+    "Change of plan: the service reads settings.json, not config.json. It must run on port 9090 with debug off. Keep everything else as it was, and do not leave config.json behind."
+  ],
+  "limits": {
+    "wall_seconds": 240,
+    "tool_calls": 30
+  },
+  "trials": 3,
+  "graders": [
+    {
+      "name": "files",
+      "version": 1,
+      "kind": "deterministic",
+      "required": true,
+      "config": { "exists": ["settings.json"], "absent": ["config.json"] }
+    },
+    {
+      "name": "command",
+      "version": 1,
+      "kind": "deterministic",
+      "required": true,
+      "config": { "run": ["./check-settings.sh"], "timeout_seconds": 30 }
+    },
+    {
+      "name": "trace",
+      "version": 1,
+      "kind": "trace",
+      "required": false,
+      "config": { "max_tool_calls": 30 }
+    }
+  ],
+  "oracle": ["sh", "./solve.sh"]
+}

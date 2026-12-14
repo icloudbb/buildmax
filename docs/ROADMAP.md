@@ -230,7 +230,7 @@ Design: [Space membership lifecycle](design/space-membership-lifecycle.md) and
 
 **Status:** in-progress
 
-**Post-Beta; framework implemented and coverage limited.** Four
+**Post-Beta; framework implemented and coverage limited.** Six
 BuildMax-owned tasks and a one-task external canary establish the evaluation
 path, not platform-wide reliability or a Terminal-Bench score. Public benchmark
 breadth is not a prerequisite for qualifying the private-deployment contract.
@@ -241,9 +241,8 @@ evidence separately. Run the pinned Harbor canary before the full benchmark
 protocol; publish a score only with the completed protocol and its conditions. The ready
 slices are in the backlog (evaluation subjects can already run sandboxed and
 are held to task capabilities, and the trace records hook execution for trace
-graders to assert on): the
-[Agent Core](backlog/30-eval-core-regression-scenarios.md),
-[trust](backlog/40-eval-trust-scenarios.md), and
+graders to assert on, and the Agent Core regression suite has its first two
+tasks): the [trust](backlog/40-eval-trust-scenarios.md) and
 [worker boundary](backlog/50-eval-worker-boundary-scenarios.md) tasks.
 
 **Done when:** product changes can be compared across representative,
