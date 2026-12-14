@@ -136,8 +136,11 @@ Remote Control makes a local CLI/TUI session reachable from another device. With
 registers itself against the user's account, and relays its output; execution,
 the filesystem, and tools stay on the machine. From the Remote Control area in
 Portal, another device lists the user's live sessions with presence, watches one
-session's stream, sends follow-up messages, approves or denies its tool calls,
-answers its `AskUser` questions, and stops a running turn. The local prompt and
+session's stream as a sequence of turns (the prompt that opened each, its tool
+calls as they run, its reply, and how it ended, with tool results kept on the
+machine), sends follow-up messages, approves or denies its tool calls,
+answers its `AskUser` questions, and stops a running turn; Stop and the running
+label follow the turn's own end. The TUI marks a device-sent message or Stop. The local prompt and
 any connected device resolve a tool approval or a question set on a
 first-answer-wins basis. The relay reconnects with backoff and
 reattaches to the same session across a network drop, keeping the session's URL

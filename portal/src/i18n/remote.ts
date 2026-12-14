@@ -35,7 +35,9 @@ export const remoteMessages = {
     "remote.sending": "Sending…",
     "remote.send": "Send",
     "remote.status.offline": "offline",
-    "remote.status.live": "live",
+    "remote.status.running": "running",
+    "remote.status.idle": "idle",
+    "remote.turn.event": "Background event: {title}",
     "remote.status.connecting": "connecting…",
 
     "remote.error.stream": "Remote Control stream failed",
@@ -75,7 +77,9 @@ export const remoteMessages = {
     "remote.sending": "发送中…",
     "remote.send": "发送",
     "remote.status.offline": "离线",
-    "remote.status.live": "实时",
+    "remote.status.running": "运行中",
+    "remote.status.idle": "空闲",
+    "remote.turn.event": "后台事件：{title}",
     "remote.status.connecting": "连接中…",
 
     "remote.error.stream": "远程控制数据流失败",

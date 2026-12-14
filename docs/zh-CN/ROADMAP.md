@@ -207,9 +207,8 @@ tab 中只读实时查看页面；worker 在出口沙箱问题解决前保持关
 同类产品已发货此工作流。
 
 [Remote Control](design/远程控制.md) 已交付前四个阶段：以 `--remote-control` 启用的
-本地 CLI/TUI Session 可以在另一台设备上通过 Portal 观察、发送提示、审批并停止，
-而执行始终留在本机。带逐设备信任的推送通知、Desktop 与 print 模式启用，以及
-[流可观测性](../backlog/92-remote-control-stream-observability.md)仍待完成。
+本地 CLI/TUI Session 可以在另一台设备上通过 Portal 按 turn 逐个观察、发送提示、审批并
+停止，而执行始终留在本机。带逐设备信任的推送通知以及 Desktop 与 print 模式启用仍待完成。
 
 条件触发的安全加固也属于这里，而不是 Beta 门槛：只有部署证据或更强的威胁模型提出
 要求时，才选择 Pod 级目的地策略、专用出口代理或 gVisor 这类外层 runtime。

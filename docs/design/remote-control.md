@@ -172,9 +172,27 @@ type ([durable run trace](durable-run-trace.md)): it already maps every persiste
 event kind to a bounded, secret-redacted, snake_case JSON line, and it already
 handles the awkward parts of a runtime event (the error value, oversized fields).
 Reusing it means the relay is redacted and bounded by construction and produces
-the same shape the trace already emits. Token-by-token deltas, which the trace
-record deliberately omits, ride a debounced delta path reusing the worker stream
-sender's batching, so live typing survives without a write per token.
+the field names the trace already uses. The relay carries what a device needs to
+read the session as a sequence of turns rather than one growing string:
+
+- `turn_start` — the prompt that opened the turn, or the title of the background
+  event it answers, sent once the prompt has entered the conversation;
+- `delta` — assistant text as it streams, which the trace record deliberately
+  omits;
+- `tool_start`, `tool_end`, `tool_denied` — each tool call's name, arguments,
+  duration, and failure or denial reason, but never its result, which stays on
+  the machine;
+- `user_input` — a message added while the turn ran;
+- `turn_end` — `succeeded`, `failed` with the redacted error, or `canceled`.
+
+The turn boundaries are emitted at the run-turn boundary in `internal/agentapp`,
+not on the model `StreamSink`, which sees only one model call at a time. They are
+what a device's running state and Stop control follow, so the relay never lets a
+full outbound buffer drop one: a boundary evicts the oldest queued frame instead,
+while a delta or tool event is dropped. The server keeps only the known fields,
+refuses an unknown type, caps each text field again, and appends every event as
+one newline-terminated JSON line, so a viewer replaying a buffer the hub trimmed
+from the front loses at most one partial line.
 
 **Tee point.** The relay attaches at the single runtime chokepoint where events
 already fan to the trace recorder and the caller's sink. Instrumenting there means
@@ -188,7 +206,8 @@ server keys the existing buffered `StreamHub` by the session id: `agent.event`
 appends, and an SSE endpoint subscribes with buffer replay then live deltas until
 done — the same mechanism and multi-replica behavior as Task output streaming. A
 plain HTTP list endpoint returns the caller's sessions with presence for the
-session list. This reuses the Portal streaming-chat render path unchanged.
+session list. Portal folds the replay and the live frames through one reducer
+into turns, so a reload rebuilds the same view.
 
 ## 7. Opt-In, Trust, And Kill Switch
 
@@ -230,7 +249,8 @@ Phase 5 (§8).
 4. **Cancel and reconnect hardening** — shipped (#708 cancel, #709 reconnect and
    reattach, #720 SSE keep-alive): inbound cancel; the relay buffers outbound
    frames and reconnects with backoff to the same session across brief
-   disconnects.
+   disconnects. The stream later gained turn boundaries, tool calls, and
+   mid-turn messages, and the TUI marks what a device sent or stopped.
 5. **Notification and per-device trust** — open: the first outbound push
    mechanism and a device credential plus Trusted-Devices step-up, alongside the
    unbuilt kill switch and remote end-reachability control (§7).

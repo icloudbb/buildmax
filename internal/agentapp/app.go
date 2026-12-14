@@ -1273,7 +1273,7 @@ func (a *AgentApp) RunBackgroundEvent(ctx context.Context, sess *SessionContext,
 	return a.runTurn(ctx, sess, "", &ev, opts)
 }
 
-func (a *AgentApp) runTurn(ctx context.Context, sess *SessionContext, prompt string, event *BackgroundEvent, opts RunPromptOpts) (RunResult, error) {
+func (a *AgentApp) runTurn(ctx context.Context, sess *SessionContext, prompt string, event *BackgroundEvent, opts RunPromptOpts) (_ RunResult, runErr error) {
 	sess, modelName, client, err := a.resolveRunContext(sess)
 	if err != nil {
 		return RunResult{}, err
@@ -1377,6 +1377,12 @@ func (a *AgentApp) runTurn(ctx context.Context, sess *SessionContext, prompt str
 	if err := sess.Append(turnMsg); err != nil {
 		return RunResult{}, err
 	}
+	// From here the prompt is part of the conversation, so a watching device
+	// sees it open a turn, and sees that turn end however this function returns.
+	if a.remoteRelay != nil {
+		a.remoteRelay.SendEvent(a.relayTurnStart(prompt, event))
+		defer func() { a.remoteRelay.SendEvent(a.relayTurnEnd(ctx, runErr)) }()
+	}
 
 	// No compaction block here: RunLoop reads the stored summary through
 	// CompactionHistory and renders it itself. Appending it here as well put two
@@ -1411,7 +1417,7 @@ func (a *AgentApp) runTurn(ctx context.Context, sess *SessionContext, prompt str
 		Checkpointer:     NewNoteCheckpointer(client),
 		Invariants:       agent.ExtractInvariants(extraPrompt),
 		Memory:           memory,
-		EventSink:        teeEventSink(recorder.Record, opts.EventSink),
+		EventSink:        teeEventSink(recorder.Record, a.relayEventSink(opts.EventSink)),
 		Hooks:            a.hooks,
 		SessionID:        sess.ID(),
 		Workspace:        a.workspace.Root(),

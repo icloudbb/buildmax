@@ -118,11 +118,53 @@ func TestRelayRegistersAndRelays(t *testing.T) {
 		if m.typ != typeAgentEvent {
 			t.Fatalf("relayed message = %q, want event", m.typ)
 		}
-		if m.payload["delta"] != "hello from the laptop" {
-			t.Errorf("relayed delta = %v", m.payload["delta"])
+		if m.payload["type"] != EventDelta || m.payload["content"] != "hello from the laptop" {
+			t.Errorf("relayed delta = %+v", m.payload)
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("delta never relayed")
+	}
+
+	// A turn boundary and a tool call travel as typed run events.
+	r.SendEvent(Event{Type: EventToolStart, Tool: "Bash", ToolCallID: "c1", Args: `{"command":"ls"}`})
+	r.SendEvent(Event{Type: EventTurnEnd, Status: TurnSucceeded})
+	for _, want := range []string{EventToolStart, EventTurnEnd} {
+		select {
+		case m := <-got:
+			if m.typ != typeAgentEvent || m.payload["type"] != want {
+				t.Fatalf("relayed %q %+v, want event %q", m.typ, m.payload, want)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatalf("%s never relayed", want)
+		}
+	}
+}
+
+// A full buffer drops a delta but not a turn boundary: the boundary evicts the
+// oldest queued frame, so a device still learns the turn ended.
+func TestRelayTurnBoundarySurvivesFullBuffer(t *testing.T) {
+	r := &Relay{out: make(chan []byte, 2)}
+	r.OnDelta("one")
+	r.OnDelta("two")
+	r.OnDelta("dropped")
+	r.SendEvent(Event{Type: EventToolStart, Tool: "Bash"})
+	r.SendEvent(Event{Type: EventTurnEnd, Status: TurnCanceled})
+
+	var types []string
+	for len(r.out) > 0 {
+		var env envelope
+		if err := json.Unmarshal(<-r.out, &env); err != nil {
+			t.Fatal(err)
+		}
+		var ev Event
+		if err := json.Unmarshal(env.Payload, &ev); err != nil {
+			t.Fatal(err)
+		}
+		types = append(types, ev.Type+":"+ev.Content+ev.Status)
+	}
+	want := []string{"delta:two", "turn_end:canceled"}
+	if fmt.Sprint(types) != fmt.Sprint(want) {
+		t.Fatalf("queued %v, want %v", types, want)
 	}
 }
 
@@ -338,6 +380,7 @@ func TestNewInertWithoutServer(t *testing.T) {
 	var r *Relay
 	r.Start(t.Context())
 	r.OnDelta("x")
+	r.SendEvent(Event{Type: EventTurnEnd})
 	_ = r.Close()
 }
 

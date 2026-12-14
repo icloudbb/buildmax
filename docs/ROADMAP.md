@@ -279,10 +279,10 @@ portable cross-platform delivery and the trust boundaries in that record, not
 demand — peers already ship the workflow.
 
 [Remote Control](design/remote-control.md) ships its first four phases: a local
-CLI/TUI session opted in with `--remote-control` can be watched, prompted,
-approved, and stopped from Portal on another device while execution stays local.
-Push notifications with per-device trust, Desktop and print-mode opt-in, and
-[stream observability](backlog/92-remote-control-stream-observability.md) remain.
+CLI/TUI session opted in with `--remote-control` can be watched turn by turn,
+prompted, approved, and stopped from Portal on another device while execution
+stays local. Push notifications with per-device trust and Desktop and print-mode
+opt-in remain.
 
 Conditional security hardening also belongs here rather than in the Beta gate:
 Pod-wide destination policy, a dedicated egress proxy, and an outer runtime such

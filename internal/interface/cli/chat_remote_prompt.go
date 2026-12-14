@@ -55,29 +55,34 @@ func (s *remotePromptSink) send(msg tea.Msg) {
 	}
 }
 
-// handleRemotePrompt treats a remote prompt exactly as a locally typed message:
-// enqueued if a run is active — the running turn picks it up at its next
-// iteration boundary and the injection is shown like any mid-run message — or
-// started as a new turn if idle.
+// handleRemotePrompt treats a remote prompt like a locally typed message —
+// enqueued if a run is active, so the running turn picks it up at its next
+// iteration boundary, or started as a new turn if idle — but says in the
+// transcript that a device sent it, so the person at this terminal can tell it
+// from their own typing.
 func handleRemotePrompt(m *Model, text string) (tea.Model, tea.Cmd) {
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return m, nil
 	}
 	if m.busy {
-		if _, err := m.queue.Enqueue(text); err != nil {
+		pos, err := m.queue.Enqueue(text)
+		if err != nil {
 			m.err = fmt.Sprintf("remote prompt dropped: %v", err)
+			return m, nil
 		}
-		return m, nil
+		return m, tea.Println(formatRemoteQueuedMsgForScrollback(text, pos) + "\n")
 	}
-	return m, startRun(m, text)
+	return m, tea.Sequence(tea.Println(formatRemoteNotice("prompt from a remote device")), startRun(m, text))
 }
 
 // handleRemoteCancel stops the current foreground run when a device presses Stop.
-// It interrupts just this turn; the TUI stays usable.
+// It interrupts just this turn; the TUI stays usable. The transcript names the
+// device as the cause, so a stop nobody here asked for is not a mystery.
 func handleRemoteCancel(m *Model) (tea.Model, tea.Cmd) {
-	if m.runCancel != nil {
-		m.runCancel()
+	if m.runCancel == nil {
+		return m, nil
 	}
-	return m, nil
+	m.runCancel()
+	return m, tea.Println(formatRemoteNotice("run stopped from a remote device") + "\n")
 }

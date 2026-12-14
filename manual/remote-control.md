@@ -27,7 +27,9 @@ a managed server. It is off unless you pass the flag.
 Open **Remote Control** in Portal on the other device. You will see your live
 sessions, each with an online dot. Open one to:
 
-- **Watch its output** stream as it happens.
+- **Watch it work**, turn by turn: each turn shows the message that started it,
+  the tool calls it makes as they run and finish, and the reply as it streams.
+  The header says whether a turn is running or the session is idle.
 - **Send a follow-up message** — it is delivered into the running turn, or starts
   a new one if the session is idle, exactly as if you had typed it at the
   terminal.
@@ -36,13 +38,18 @@ sessions, each with an online dot. Open one to:
 - **Answer the agent's questions** when it asks you to decide something: pick an
   option, check several, or type your own answer, one question at a time. As
   with approvals, the first answer from either side wins.
-- **Stop a running turn** with the Stop button. It interrupts that turn; the
-  session stays usable.
+- **Stop a running turn** with the Stop button, shown only while a turn is
+  running. It interrupts that turn; the session stays usable.
+
+At the terminal, a message or Stop that came from another device is marked
+`⇄` in the transcript, so you can tell it from your own typing.
 
 ## What stays on your machine
 
 Execution, the filesystem, and tools never leave your computer. The server
-relays messages and the session's output; it is the bridge, not the runtime.
+relays messages and the session's output; it is the bridge, not the runtime. A
+tool call is relayed by name and arguments, never its result, and relayed text
+is redacted and shortened the way the session's run trace is.
 Because the server is your own BuildMax deployment, that relayed traffic stays on
 infrastructure you control.
 
