@@ -417,3 +417,96 @@ func TestHook_NilRunnerIsAllowed(t *testing.T) {
 		t.Fatalf("RunLoop with nil hooks: reply=%q err=%v", reply, err)
 	}
 }
+
+// reportingHookRunner reports one hook run per event, the way HookManager does.
+type reportingHookRunner struct{ out HookOutput }
+
+func (r reportingHookRunner) Run(_ context.Context, in HookInput) HookOutput {
+	out := r.out
+	run := HookRun{Event: in.Event, Type: "command", Hook: "./gate", Decision: out.Decision, Reason: out.Reason}
+	out.Runs = []HookRun{run}
+	return out
+}
+
+// Each hook that ran reaches the event stream, naming the call a tool event's
+// hook concerned, and the denial it caused names the hook as its source.
+func TestHook_RunsReachTheEventStream(t *testing.T) {
+	mock := &mockLLMClient{responses: []mockResponse{
+		{toolCalls: []llm.ToolCall{{ID: "c1", Name: "writefile", Arguments: `{"path":"x"}`}}},
+		{content: "stopped"},
+	}}
+	sess := newTestBuffer()
+	if err := sess.Append(llm.Message{Role: "user", Content: "write"}); err != nil {
+		t.Fatal(err)
+	}
+	var runs []Event
+	var denials []string
+	_, _, _, err := RunLoop(context.Background(), RunLoopOpts{
+		LLMClient:    mock,
+		SystemPrompt: testSystemPrompt,
+		ToolRegistry: newTestToolRegistry(&mockTool{name: "writefile", result: "ok"}),
+		MaxIter:      5,
+		History:      sess,
+		Hooks:        reportingHookRunner{out: HookOutput{Decision: HookDecisionBlock, Reason: "no"}},
+		EventSink: func(e Event) {
+			switch e.Kind {
+			case EventHookRun:
+				runs = append(runs, e)
+			case EventToolDenied:
+				denials = append(denials, e.DenyReason)
+			}
+		},
+	})
+	if err != nil {
+		t.Fatalf("RunLoop: %v", err)
+	}
+	var pre *Event
+	for i := range runs {
+		if runs[i].Hook.Event == HookPreToolUse {
+			pre = &runs[i]
+		}
+	}
+	if pre == nil {
+		t.Fatalf("no PreToolUse hook run on the event stream: %+v", runs)
+	}
+	if pre.ToolName != "writefile" || pre.ToolCallID != "c1" || pre.Hook.Decision != HookDecisionBlock {
+		t.Errorf("PreToolUse run = %+v / %+v", pre, pre.Hook)
+	}
+	if len(denials) != 1 || denials[0] != DenyReasonHook {
+		t.Errorf("denials = %v, want one from the hook", denials)
+	}
+}
+
+// A call the user refused at the approval prompt is denied with the user as
+// its source, apart from a policy refusal.
+func TestDenial_UserRefusalNamesTheUser(t *testing.T) {
+	mock := &mockLLMClient{responses: []mockResponse{
+		{toolCalls: []llm.ToolCall{{ID: "c1", Name: "ask-tool", Arguments: "{}"}}},
+		{content: "stopped"},
+	}}
+	sess := newTestBuffer()
+	if err := sess.Append(llm.Message{Role: "user", Content: "go"}); err != nil {
+		t.Fatal(err)
+	}
+	var denials []string
+	_, _, _, err := RunLoop(context.Background(), RunLoopOpts{
+		LLMClient:    mock,
+		SystemPrompt: testSystemPrompt,
+		ToolRegistry: newTestToolRegistry(&mockTool{name: "ask-tool", result: "ok"}),
+		MaxIter:      5,
+		History:      sess,
+		Policy:       askAlwaysPolicy{},
+		Approval:     denyAlwaysApproval{},
+		EventSink: func(e Event) {
+			if e.Kind == EventToolDenied {
+				denials = append(denials, e.DenyReason)
+			}
+		},
+	})
+	if err != nil {
+		t.Fatalf("RunLoop: %v", err)
+	}
+	if len(denials) != 1 || denials[0] != DenyReasonUser {
+		t.Errorf("denials = %v, want one from the user", denials)
+	}
+}

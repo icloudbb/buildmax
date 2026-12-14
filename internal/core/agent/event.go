@@ -49,6 +49,11 @@ const (
 	// message. Content holds the message and DenyReason the hook's reason; the
 	// message is not appended to the history.
 	EventUserInputBlocked
+
+	// EventHookRun fires once for each configured hook that executed, whether
+	// it allowed, blocked, or failed open. Hook carries the execution; ToolName
+	// and ToolCallID name the call a tool event's hook concerned.
+	EventHookRun
 )
 
 // Deny reason labels for EventToolDenied.
@@ -117,6 +122,9 @@ type Event struct {
 
 	// EventToolDenied, EventUserInputBlocked
 	DenyReason string
+
+	// EventHookRun
+	Hook *HookRun
 
 	// EventContextCompacted
 	//

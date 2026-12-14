@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"regexp"
 	"sync"
+	"time"
 
 	"github.com/icloudbb/buildmax/internal/core/agent"
 	corehook "github.com/icloudbb/buildmax/internal/core/hook"
@@ -62,7 +63,10 @@ func (m *HookManager) Run(ctx context.Context, in agent.HookInput) agent.HookOut
 	if len(entries) == 0 {
 		return agent.HookOutput{}
 	}
-	var decision agent.HookOutput
+	var (
+		decision agent.HookOutput
+		runs     []agent.HookRun
+	)
 	for _, entry := range entries {
 		if !m.matches(entry.Matcher, in.ToolName) {
 			continue
@@ -76,12 +80,45 @@ func (m *HookManager) Run(ctx context.Context, in agent.HookInput) agent.HookOut
 			)
 			continue
 		}
+		start := time.Now()
 		out := driver.Run(ctx, entry, in)
+		runs = append(runs, agent.HookRun{
+			Event:    in.Event,
+			Type:     driverType,
+			Matcher:  entry.Matcher,
+			Hook:     hookIdentity(entry),
+			Decision: out.Decision,
+			Reason:   out.Reason,
+			Duration: time.Since(start),
+			Error:    out.Error,
+		})
 		if !decision.Blocked() && out.Blocked() {
 			decision = out
 		}
 	}
+	decision.Error = ""
+	decision.Runs = runs
 	return decision
+}
+
+// hookIdentity names a configured hook in its run record: the field an
+// operator would recognize it by in their own configuration.
+func hookIdentity(entry corehook.Entry) string {
+	switch entry.ResolvedType() {
+	case corehook.TypeCommand:
+		return entry.Command
+	case corehook.TypeHTTP:
+		return entry.URL
+	case corehook.TypeMCP:
+		return entry.Server + "/" + entry.Tool
+	case corehook.TypePrompt:
+		if entry.Model != "" {
+			return "prompt (" + entry.Model + ")"
+		}
+		return "prompt"
+	default:
+		return ""
+	}
 }
 
 // Refresh swaps the merged config without rebuilding driver instances. The

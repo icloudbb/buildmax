@@ -99,7 +99,7 @@ func compactOnce(ctx context.Context, opts RunLoopOpts, s *RunStats, iter int, p
 	pre := baseHookInput(opts, HookPreCompact)
 	pre.Summarized = len(toSummarize)
 	pre.Kept = len(toKeep)
-	if preOut := runHook(ctx, opts.Hooks, pre); preOut.Blocked() {
+	if preOut := runHook(ctx, opts, pre); preOut.Blocked() {
 		reason := preOut.Reason
 		if reason == "" {
 			reason = "blocked by a PreCompact hook"
@@ -146,7 +146,7 @@ func compactOnce(ctx context.Context, opts RunLoopOpts, s *RunStats, iter int, p
 	post.Summarized = len(toSummarize)
 	post.Kept = len(toKeep)
 	post.Summary = summary
-	runHook(ctx, opts.Hooks, post)
+	runHook(ctx, opts, post)
 
 	return toKeep, CompactResult{
 		Summarized: len(toSummarize),

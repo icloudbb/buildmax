@@ -156,8 +156,21 @@ type Record struct {
 	// command exiting non-zero is a successful Bash call here.
 	ErrorKind string `json:"error_kind,omitempty"`
 
-	// tool_denied
+	// tool_denied: who blocked the call — policy, user, loop_guard, hook, or
+	// unknown_tool. user_input_blocked: the hook's reason.
 	DenyReason string `json:"deny_reason,omitempty"`
+
+	// hook_run, one per configured hook that executed. tool and tool_call_id
+	// name the call a tool event's hook concerned, duration_ms how long it
+	// took. Decision is allow or block, written even for allow so a hook that
+	// let the action through reads as a decision; a hook that failed open
+	// decided nothing, so it has error instead of a decision.
+	HookEvent string `json:"hook_event,omitempty"`
+	HookType  string `json:"hook_type,omitempty"`
+	Matcher   string `json:"matcher,omitempty"`
+	Hook      string `json:"hook,omitempty"`
+	Decision  string `json:"decision,omitempty"`
+	Reason    string `json:"reason,omitempty"`
 
 	// context_compacted
 	//
@@ -259,6 +272,16 @@ var recordTypes = map[agent.EventKind]string{
 	agent.EventRunEnd:           "run_end",
 	agent.EventUserInput:        "user_input",
 	agent.EventUserInputBlocked: "user_input_blocked",
+	agent.EventHookRun:          "hook_run",
+}
+
+// HookDecisionLabel is how a hook_run record names a decision. The runtime's
+// allow is the empty value, which a reader would take for "not recorded".
+func HookDecisionLabel(d agent.HookDecision) string {
+	if d == agent.HookDecisionAllow {
+		return "allow"
+	}
+	return string(d)
 }
 
 // EventRecord is the record a trace would write for e, with every free-text
@@ -342,6 +365,25 @@ func recordFromEvent(e agent.Event, maxField int, red *secretscan.Redactor) (Rec
 		r.Iter = e.Iter
 		r.Content = bound(red.Redact(e.Content), maxField)
 		r.DenyReason = red.Redact(e.DenyReason)
+	case agent.EventHookRun:
+		if e.Hook == nil {
+			return Record{}, false
+		}
+		h := e.Hook
+		r.Tool = e.ToolName
+		r.ToolCallID = e.ToolCallID
+		r.HookEvent = string(h.Event)
+		r.HookType = h.Type
+		r.Matcher = h.Matcher
+		// A hook's command or URL is configuration an operator wrote, and it is
+		// where a token ends up when one is pasted in.
+		r.Hook = bound(red.Redact(h.Hook), maxField)
+		if h.Error == "" {
+			r.Decision = HookDecisionLabel(h.Decision)
+		}
+		r.Reason = bound(red.Redact(h.Reason), maxField)
+		r.DurationMS = h.Duration.Milliseconds()
+		r.Error = bound(red.Redact(h.Error), maxField)
 	case agent.EventRunEnd:
 		r.ToolCalls = e.Stats.ToolCalls
 		r.PromptTokens = e.Stats.PromptTokens

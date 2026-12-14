@@ -139,3 +139,33 @@ func TestHookManager_StatusReportsCounts(t *testing.T) {
 		t.Errorf("Types = %v", st.Types)
 	}
 }
+
+// Every hook that ran is reported, with what it decided and why one failed,
+// including the ones whose decision did not win.
+func TestHookManager_ReportsEveryRun(t *testing.T) {
+	failing := &trackingDriver{typeName: corehook.TypeCommand, output: agent.HookOutput{Error: "exited with code 3"}}
+	blocking := &trackingDriver{typeName: corehook.TypeHTTP, output: agent.HookOutput{Decision: agent.HookDecisionBlock, Reason: "no"}}
+	m := NewHookManager(corehook.Config{
+		PreToolUse: []corehook.Entry{
+			{Type: corehook.TypeCommand, Matcher: "^Bash$", Command: "./check.sh"},
+			{Type: corehook.TypeHTTP, Matcher: "^Bash$", URL: "https://hooks.example/gate"},
+			{Type: corehook.TypeCommand, Matcher: "^Read$", Command: "./never"},
+		},
+	}, map[string]hook.Driver{corehook.TypeCommand: failing, corehook.TypeHTTP: blocking})
+
+	out := m.Run(context.Background(), agent.HookInput{Event: agent.HookPreToolUse, ToolName: "Bash"})
+	if !out.Blocked() || out.Error != "" {
+		t.Fatalf("out = %+v, want the block and no aggregate error", out)
+	}
+	if len(out.Runs) != 2 {
+		t.Fatalf("runs = %+v, want the two matching hooks", out.Runs)
+	}
+	first, second := out.Runs[0], out.Runs[1]
+	if first.Hook != "./check.sh" || first.Type != corehook.TypeCommand || first.Matcher != "^Bash$" ||
+		first.Error != "exited with code 3" || first.Decision != agent.HookDecisionAllow || first.Event != agent.HookPreToolUse {
+		t.Errorf("first run = %+v", first)
+	}
+	if second.Hook != "https://hooks.example/gate" || second.Decision != agent.HookDecisionBlock || second.Reason != "no" {
+		t.Errorf("second run = %+v", second)
+	}
+}

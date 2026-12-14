@@ -457,7 +457,7 @@ func injectPendingInput(ctx context.Context, opts RunLoopOpts, iter int) error {
 		}
 		in := baseHookInput(opts, HookUserPromptSubmit)
 		in.Prompt = text
-		if out := runHook(ctx, opts.Hooks, in); out.Blocked() {
+		if out := runHook(ctx, opts, in); out.Blocked() {
 			reason := out.Reason
 			if reason == "" {
 				reason = "prompt blocked by hook"
@@ -521,7 +521,7 @@ func fireRunEndHook(ctx context.Context, opts RunLoopOpts, stats RunStats, err e
 	if err != nil {
 		in.Error = err.Error()
 	}
-	runHook(ctx, opts.Hooks, in)
+	runHook(ctx, opts, in)
 }
 
 // callLLM dispatches to streaming or blocking LLM call based on whether a StreamSink is set.
@@ -871,7 +871,7 @@ func gateCall(ctx context.Context, opts RunLoopOpts, policy ToolPolicy, guard *l
 	pre.ToolName = name
 	pre.ToolCallID = callID
 	pre.ToolArgs = c.args
-	if preOut := runHook(ctx, opts.Hooks, pre); preOut.Blocked() {
+	if preOut := runHook(ctx, opts, pre); preOut.Blocked() {
 		reason := preOut.Reason
 		if reason == "" {
 			reason = "blocked by hook"
@@ -977,7 +977,7 @@ func firePostHook(ctx context.Context, opts RunLoopOpts, c *pendingCall) {
 	} else {
 		in.ToolResult = c.result
 	}
-	runHook(ctx, opts.Hooks, in)
+	runHook(ctx, opts, in)
 }
 
 // fireNotification emits a HookNotification event tied to a tool/approval
@@ -992,7 +992,7 @@ func fireNotification(ctx context.Context, opts RunLoopOpts, kind, toolName, cal
 	in.ToolName = toolName
 	in.ToolCallID = callID
 	in.ToolArgs = args
-	runHook(ctx, opts.Hooks, in)
+	runHook(ctx, opts, in)
 }
 
 // resolveAction applies the layered policy resolution for one tool call.

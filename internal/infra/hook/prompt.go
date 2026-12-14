@@ -32,17 +32,17 @@ func (PromptDriver) Type() string { return corehook.TypePrompt }
 func (d *PromptDriver) Run(ctx context.Context, entry corehook.Entry, in agent.HookInput) agent.HookOutput {
 	if d == nil || d.caller == nil {
 		componentLog().Warn("prompt driver has no caller; failing open", "event", in.Event)
-		return agent.HookOutput{}
+		return failOpen("no model is available to prompt hooks")
 	}
 	if entry.Prompt == "" {
 		componentLog().Warn("prompt entry missing prompt", "event", in.Event)
-		return agent.HookOutput{}
+		return failOpen("the hook has no prompt")
 	}
 
 	payload, err := json.Marshal(in)
 	if err != nil {
 		componentLog().Warn("marshal prompt arguments failed; failing open", "event", in.Event, "err", err)
-		return agent.HookOutput{}
+		return failOpen("encode hook input: %v", err)
 	}
 	prompt := strings.ReplaceAll(entry.Prompt, "$ARGUMENTS", string(payload))
 
@@ -56,7 +56,7 @@ func (d *PromptDriver) Run(ctx context.Context, entry corehook.Entry, in agent.H
 			"model", entry.Model,
 			"err", err,
 		)
-		return agent.HookOutput{}
+		return failOpen("model call failed: %v", err)
 	}
 
 	out, ok := parseHookOutput([]byte(resp))

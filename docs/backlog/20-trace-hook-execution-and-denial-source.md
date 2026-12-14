@@ -5,7 +5,7 @@ roadmap: R4
 source: docs/design/evaluation-system.md#182-trace-evidence-audit
 depends_on: []
 verification: [go, portal, docs]
-claim:
+claim: gougoujiang 2026-12-14
 pr:
 ---
 
