@@ -504,7 +504,7 @@ remote MCP 仍是 Experimental 配置，不会静默继承或阻塞 Beta 承诺�
 [Beta 就绪记录](deploy/beta-readiness.md)。
 
 评估契约、构建产物驱动的本地和 worker 适配器、grader、重复/配对实验及固定版本的
-Harbor 适配器均已实现。[evaluation/suite](../../evaluation/suite)包含三个自有任务。
+Harbor 适配器均已实现。[evaluation/suite](../../evaluation/suite)包含四个自有任务。
 这个范围不能验证所有受支持界面。历史 oracle/canary 报告不是当前修订的基准结果；
 本次未运行真实模型评估或 Terminal-Bench 协议，不报告分数。
 

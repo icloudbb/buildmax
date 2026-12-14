@@ -922,7 +922,7 @@ The complete contract and evidence matrix are in the
 
 The evaluation contract, built-binary local and worker adapters, graders,
 repeated and paired experiments, and pinned Harbor adapter are implemented.
-[`evaluation/suite`](../evaluation/suite) contains three product-owned tasks.
+[`evaluation/suite`](../evaluation/suite) contains four product-owned tasks.
 That scope cannot qualify all supported surfaces. Historical oracle/canary
 reports are not a benchmark result for this revision; this review ran neither
 real-model evaluation nor a Terminal-Bench protocol and reports no score.
