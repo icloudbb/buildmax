@@ -182,6 +182,18 @@ func formatQueuedMsgForScrollback(text string, position int) string {
 	return queuedPrefixedLines(fmt.Sprintf("⏸ queued #%d ", position), text)
 }
 
+// formatRemoteQueuedMsgForScrollback formats a prompt a Remote Control device
+// sent while a run was in flight: queued like a typed message, marked as remote.
+func formatRemoteQueuedMsgForScrollback(text string, position int) string {
+	return queuedPrefixedLines(fmt.Sprintf("⇄ remote, queued #%d ", position), text)
+}
+
+// formatRemoteNotice formats a one-line note that a Remote Control device acted
+// on this session.
+func formatRemoteNotice(text string) string {
+	return queuedMessageStyle.Render("⇄ " + text)
+}
+
 // formatBlockedMsgForScrollback formats a queued message a hook refused.
 func formatBlockedMsgForScrollback(text, reason string) string {
 	return queuedPrefixedLines("⨯ blocked ("+reason+") ", text)

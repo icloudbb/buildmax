@@ -261,6 +261,21 @@ var recordTypes = map[agent.EventKind]string{
 	agent.EventUserInputBlocked: "user_input_blocked",
 }
 
+// EventRecord is the record a trace would write for e, with every free-text
+// field redacted and bounded to maxField bytes. Remote Control relays run
+// events in this shape so what leaves the machine is redacted and bounded by
+// the same rules as the trace (docs/design/remote-control.md §6).
+func EventRecord(e agent.Event, maxField int, red *secretscan.Redactor) (Record, bool) {
+	return recordFromEvent(e, maxField, red)
+}
+
+// BoundRedacted redacts and bounds free text the way a record's fields are,
+// for relayed text that does not come from a runtime event, such as a turn's
+// prompt.
+func BoundRedacted(s string, maxField int, red *secretscan.Redactor) string {
+	return bound(red.Redact(s), maxField)
+}
+
 // recordFromEvent maps a runtime event to a trace Record, applying bounding and
 // redaction to free-text fields. It returns ok=false for events that are not
 // persisted (e.g. EventLLMDelta).

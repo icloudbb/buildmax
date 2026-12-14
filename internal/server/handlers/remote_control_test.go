@@ -136,10 +136,10 @@ func TestAgentWSRegisterRelayAndDisconnect(t *testing.T) {
 	// A relayed event reaches the session's stream.
 	events, unsub := h.hub.Subscribe(reg.SessionID)
 	defer unsub()
-	sendEnvelope(t, conn, wsconn.TypeAgentEvent, wsconn.AgentEvent{Delta: "hello from the laptop"})
+	sendEnvelope(t, conn, wsconn.TypeAgentEvent, wsconn.AgentEvent{Type: wsconn.AgentEventDelta, Content: "hello from the laptop"})
 	select {
 	case msg := <-events:
-		if msg != "hello from the laptop" {
+		if msg != `{"type":"delta","content":"hello from the laptop"}`+"\n" {
 			t.Errorf("relayed delta = %q", msg)
 		}
 	case <-time.After(2 * time.Second):
@@ -630,5 +630,64 @@ func TestForwardedQuestionAnswerReachesSocket(t *testing.T) {
 	var qr wsconn.AgentQuestionResponse
 	if env.Type != wsconn.TypeAgentQuestionResponse || json.Unmarshal(env.Payload, &qr) != nil || qr.ID != "q9" {
 		t.Fatalf("forwarded answer = %q %s", env.Type, env.Payload)
+	}
+}
+
+// The session stream carries a turn as typed lines: what opened it, its tool
+// calls, and its end. An unknown type is refused rather than relayed, and an
+// oversized field is capped.
+func TestAgentWSRelaysTurnEvents(t *testing.T) {
+	store := &fakeRemoteStore{}
+	h := NewHandler(Config{JWTSecret: wsTestSecret, CORSOrigin: "*", RemoteSessionStore: store})
+	mux := http.NewServeMux()
+	h.Register(mux)
+	server := httptest.NewServer(mux)
+	defer server.Close()
+
+	conn := dialAgentWS(t, server, testsupport.SignJWT("u1", wsTestSecret))
+	defer conn.Close()
+	sendEnvelope(t, conn, wsconn.TypeAgentRegister, wsconn.AgentRegister{Platform: "cli"})
+	var reg wsconn.AgentRegistered
+	if err := json.Unmarshal(readEnvelope(t, conn).Payload, &reg); err != nil {
+		t.Fatal(err)
+	}
+
+	events, unsub := h.hub.Subscribe(reg.SessionID)
+	defer unsub()
+	for _, ev := range []wsconn.AgentEvent{
+		{Type: wsconn.AgentEventTurnStart, Content: "list the files"},
+		{Type: "run_secret_dump", Content: "refused"},
+		{Type: wsconn.AgentEventToolStart, Tool: "Bash", ToolCallID: "c1", Args: strings.Repeat("a", 20000)},
+		{Type: wsconn.AgentEventToolEnd, Tool: "Bash", ToolCallID: "c1", DurationMS: 12},
+		{Type: wsconn.AgentEventTurnEnd, Status: "succeeded"},
+	} {
+		sendEnvelope(t, conn, wsconn.TypeAgentEvent, ev)
+	}
+
+	var got []wsconn.AgentEvent
+	for len(got) < 4 {
+		select {
+		case msg := <-events:
+			if !strings.HasSuffix(msg, "\n") || strings.Count(msg, "\n") != 1 {
+				t.Fatalf("stream frame is not one line: %q", msg)
+			}
+			var ev wsconn.AgentEvent
+			if err := json.Unmarshal([]byte(msg), &ev); err != nil {
+				t.Fatalf("stream frame is not JSON: %v", err)
+			}
+			got = append(got, ev)
+		case <-time.After(2 * time.Second):
+			t.Fatalf("stream carried %d events, want 4", len(got))
+		}
+	}
+	types := []string{got[0].Type, got[1].Type, got[2].Type, got[3].Type}
+	if strings.Join(types, ",") != "turn_start,tool_start,tool_end,turn_end" {
+		t.Fatalf("stream types = %v", types)
+	}
+	if got[0].Content != "list the files" || got[3].Status != "succeeded" {
+		t.Errorf("turn boundary lost its prompt or status: %+v %+v", got[0], got[3])
+	}
+	if n := len(got[1].Args); n > 8<<10 {
+		t.Errorf("tool args were not capped: %d bytes", n)
 	}
 }

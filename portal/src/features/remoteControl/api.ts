@@ -3,6 +3,7 @@ import { authHeaders, jsonHeaders } from "../../lib/api/common"
 import { readSSEStream } from "../../lib/api/sse"
 import { detectLocale, type Question, type QuestionAnswer } from "@buildmax/gui"
 import { translate, type MessageKey } from "../../i18n"
+import type { RunFrame } from "./turns"
 
 /** One live, device-resident session the signed-in user has made reachable. */
 export interface RemoteSession {
@@ -36,6 +37,8 @@ export interface ApprovalFrame {
 }
 
 interface FrameStreamCallbacks<T> {
+  /** The server accepted the stream; its replay and live frames follow. */
+  onOpen?: () => void
   onFrame: (frame: T) => void
   onDone: () => void
   onError: (err: Error) => void
@@ -43,13 +46,13 @@ interface FrameStreamCallbacks<T> {
 }
 
 /**
- * Read one of a session's prompt streams. Each SSE payload carries one or more
- * newline-separated JSON frames; a frame with resolved=true dismisses the one
- * with the same id.
+ * Read one of a session's streams. Each SSE payload carries one or more
+ * newline-separated JSON frames. A replayed buffer the server trimmed from the
+ * front can start mid-frame; that partial line fails to parse and is skipped.
  */
-async function streamPromptFrames<T>(
+async function streamFrames<T>(
   sessionId: string,
-  stream: "approval-stream" | "question-stream",
+  stream: "stream" | "approval-stream" | "question-stream",
   failure: MessageKey,
   token: string,
   callbacks: FrameStreamCallbacks<T>,
@@ -61,6 +64,7 @@ async function streamPromptFrames<T>(
     callbacks.onError(new Error(await parseErrorResponse(res, translate(detectLocale(), failure))))
     return
   }
+  callbacks.onOpen?.()
   await readSSEStream(res, {
     onData: (data) => {
       if (data === "done") {
@@ -94,7 +98,7 @@ export function streamRemoteApprovals(
   callbacks: FrameStreamCallbacks<ApprovalFrame>,
   options?: { signal?: AbortSignal }
 ): Promise<void> {
-  return streamPromptFrames(sessionId, "approval-stream", "remote.error.approvalStream", token, callbacks, options)
+  return streamFrames(sessionId, "approval-stream", "remote.error.approvalStream", token, callbacks, options)
 }
 
 /** One frame on a session's question stream: a pending AskUser set or its dismissal. */
@@ -111,7 +115,7 @@ export function streamRemoteQuestions(
   callbacks: FrameStreamCallbacks<QuestionFrame>,
   options?: { signal?: AbortSignal }
 ): Promise<void> {
-  return streamPromptFrames(sessionId, "question-stream", "remote.error.questionStream", token, callbacks, options)
+  return streamFrames(sessionId, "question-stream", "remote.error.questionStream", token, callbacks, options)
 }
 
 /** Answer a pending AskUser question set: one answer per question, or a dismissal. */
@@ -165,42 +169,15 @@ export async function sendRemotePrompt(sessionId: string, content: string, token
 }
 
 /**
- * Stream a session's relayed output over server-sent events: buffered replay
- * then live deltas until the session ends. Read-only — the same shape the Task
- * output stream uses, so `done` ends it and `draining` means reopen elsewhere.
+ * Stream a session's run events over server-sent events: buffered replay then
+ * live frames, each one run event. Read-only — `done` ends it and `draining`
+ * means reopen elsewhere.
  */
-export async function streamRemoteSession(
+export function streamRemoteSession(
   sessionId: string,
   token: string,
-  callbacks: {
-    onDelta: (delta: string) => void
-    onDone: () => void
-    onError: (err: Error) => void
-    onDraining?: () => void
-  },
+  callbacks: FrameStreamCallbacks<RunFrame>,
   options?: { signal?: AbortSignal }
 ): Promise<void> {
-  const url = `${getApiBase()}/api/remote-control/sessions/${encodeURIComponent(sessionId)}/stream`
-  const res = await apiFetch(url, { headers: authHeaders(token), signal: options?.signal })
-  if (!res.ok) {
-    callbacks.onError(new Error(await parseErrorResponse(res, translate(detectLocale(), "remote.error.stream"))))
-    return
-  }
-  await readSSEStream(res, {
-    onData: (data) => {
-      if (data === "done") {
-        callbacks.onDone()
-        return false
-      }
-      callbacks.onDelta(data)
-    },
-    onEvent: (name) => {
-      if (name === "draining") {
-        callbacks.onDraining?.()
-        return false
-      }
-    },
-    onDone: callbacks.onDone,
-    onError: callbacks.onError,
-  })
+  return streamFrames(sessionId, "stream", "remote.error.stream", token, callbacks, options)
 }

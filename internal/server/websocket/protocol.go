@@ -80,12 +80,36 @@ type AgentRegister struct {
 	Host        string `json:"host,omitempty"`
 }
 
-// AgentEvent is the payload for TypeAgentEvent: one relayed run event. Phase 1
-// carries a content delta (matching the Task output stream); richer structured
-// records are a later enrichment.
+// AgentEvent is the payload for TypeAgentEvent: one relayed run event, in the
+// run-trace record's field names. The session redacts and bounds it before it
+// leaves the machine; the server keeps only these fields, refuses an unknown
+// Type, and caps each text field again (see AppendAgentEvent).
 type AgentEvent struct {
-	Delta string `json:"delta,omitempty"`
+	Type       string `json:"type"`
+	Content    string `json:"content,omitempty"`
+	Source     string `json:"source,omitempty"`
+	Tool       string `json:"tool,omitempty"`
+	ToolCallID string `json:"tool_call_id,omitempty"`
+	Args       string `json:"args,omitempty"`
+	DurationMS int64  `json:"duration_ms,omitempty"`
+	ErrorKind  string `json:"error_kind,omitempty"`
+	DenyReason string `json:"deny_reason,omitempty"`
+	Status     string `json:"status,omitempty"`
+	Error      string `json:"error,omitempty"`
 }
+
+// The run events a session stream carries. A viewer groups deltas and tool
+// calls under the turn_start before them, and shows the session as running
+// until turn_end.
+const (
+	AgentEventDelta      = "delta"
+	AgentEventTurnStart  = "turn_start"
+	AgentEventTurnEnd    = "turn_end"
+	AgentEventToolStart  = "tool_start"
+	AgentEventToolEnd    = "tool_end"
+	AgentEventToolDenied = "tool_denied"
+	AgentEventUserInput  = "user_input"
+)
 
 // AgentApproval is the payload for TypeAgentApproval: a tool-approval prompt the
 // session raised, to be shown on connected devices so one of them can answer.

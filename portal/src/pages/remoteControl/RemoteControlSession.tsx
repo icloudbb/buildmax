@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { QuestionForm, type QuestionAnswer, type Translate, Button, DetailHeader } from "@buildmax/gui"
+import { QuestionForm, type QuestionAnswer, type Translate, Button, DetailHeader, StatusLabel } from "@buildmax/gui"
 import { useT, type MessageKey } from "../../i18n"
 import { navigate } from "../../router"
 import {
@@ -15,13 +15,14 @@ import {
   type QuestionFrame,
   type RemoteSession,
 } from "../../features/remoteControl/api"
+import { applyFrame, isRunning, type Turn, type TurnItem } from "../../features/remoteControl/turns"
 
 interface RemoteControlSessionProps {
   token: string | null
   sessionId: string
 }
 
-type StreamStatus = "connecting" | "streaming"
+export type StreamStatus = "connecting" | "streaming"
 
 /**
  * Open a stream and reopen it whenever it ends, until the signal aborts. A
@@ -67,13 +68,14 @@ function abortableSleep(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 /**
- * Read-only view of one live session's relayed output. Execution stays on the
- * user's machine; this is a window onto its stream. Phase 1 relays assistant
- * content deltas, so this renders the accumulated text and does not steer.
+ * View of one live session. Execution stays on the user's machine; this is a
+ * window onto its stream, read as a sequence of turns — the prompt that opened
+ * each, its tool calls and reply, and how it ended — plus the controls a device
+ * may use to steer it.
  */
 export function RemoteControlSession({ token, sessionId }: RemoteControlSessionProps) {
   const t = useT()
-  const [text, setText] = useState("")
+  const [turns, setTurns] = useState<Turn[]>([])
   const [status, setStatus] = useState<StreamStatus>("connecting")
   const [meta, setMeta] = useState<RemoteSession | null>(null)
   const [draft, setDraft] = useState("")
@@ -111,21 +113,19 @@ export function RemoteControlSession({ token, sessionId }: RemoteControlSessionP
   useEffect(() => {
     if (!token) return
     const controller = new AbortController()
-    setText("")
+    setTurns([])
     setStatus("connecting")
     void reconnectingStream(controller.signal, async () => {
       // Each fresh connection replays the session's whole buffer before any live
-      // delta, so start from empty and let the replay rebuild the text. Appending
-      // to what a previous connection left would double the replayed content.
-      setText("")
+      // frame, so start from empty and let the replay rebuild the turns. Folding
+      // it into what a previous connection left would double every turn.
+      setTurns([])
       await streamRemoteSession(
         sessionId,
         token,
         {
-          onDelta: (delta) => {
-            setStatus("streaming")
-            setText((prev) => prev + delta)
-          },
+          onOpen: () => setStatus("streaming"),
+          onFrame: (frame) => setTurns((prev) => applyFrame(prev, frame)),
           onDone: () => {},
           onError: () => {},
           onDraining: () => {},
@@ -197,9 +197,10 @@ export function RemoteControlSession({ token, sessionId }: RemoteControlSessionP
   useEffect(() => {
     const el = bodyRef.current
     if (el) el.scrollTop = el.scrollHeight
-  }, [text])
+  }, [turns])
 
   const online = meta?.status === "online"
+  const running = status === "streaming" && isRunning(turns)
   const title = meta?.display_name || meta?.host || sessionId
 
   async function stopRun() {
@@ -252,13 +253,13 @@ export function RemoteControlSession({ token, sessionId }: RemoteControlSessionP
     <div className="rc-page rc-session">
       <DetailHeader
         title={title}
-        meta={[meta?.platform, meta?.host, connectionLabel(status, online, t)].filter(Boolean).join(" · ")}
+        meta={[meta?.platform, meta?.host, connectionLabel(status, online, running, t)].filter(Boolean).join(" · ")}
         actions={
           <>
             <Button variant="tertiary" onClick={() => navigate({ name: "remoteControl" })}>
               {t("remote.back")}
             </Button>
-            {online && status === "streaming" ? (
+            {canStop(online, status, turns) ? (
               <Button variant="danger" onClick={() => void stopRun()}>
                 {t("remote.stop")}
               </Button>
@@ -268,8 +269,8 @@ export function RemoteControlSession({ token, sessionId }: RemoteControlSessionP
       />
 
       <div className="rc-stream" ref={bodyRef}>
-        {text ? (
-          <pre className="rc-stream__body">{text}</pre>
+        {turns.length ? (
+          <TurnList turns={turns} />
         ) : (
           <p className="rc-stream__empty">
             {online ? t("remote.waiting") : t("remote.offlineBody")}
@@ -339,9 +340,80 @@ export function RemoteControlSession({ token, sessionId }: RemoteControlSessionP
   )
 }
 
-// The live stream's connection, not a work status: it has no place in the
-// shared status vocabulary.
-function connectionLabel(status: StreamStatus, online: boolean, t: Translate<MessageKey>): string {
+/**
+ * Whether Stop applies: the session is reachable and its stream says a turn is
+ * under way. Driven by the turn's own end, not by whether output arrived — a
+ * turn can run silently through tool calls, and a finished one has nothing to
+ * stop.
+ */
+export function canStop(online: boolean, status: StreamStatus, turns: Turn[]): boolean {
+  return online && status === "streaming" && isRunning(turns)
+}
+
+/** The session's stream as turns, oldest first. */
+export function TurnList({ turns }: { turns: Turn[] }) {
+  const t = useT()
+  return (
+    <ol className="rc-turns">
+      {turns.map((turn, index) => (
+        <TurnView key={index} turn={turn} t={t} />
+      ))}
+    </ol>
+  )
+}
+
+/** One turn: what opened it, what it did in order, and how it ended if not plainly. */
+function TurnView({ turn, t }: { turn: Turn; t: Translate<MessageKey> }) {
+  return (
+    <li className="rc-turn" data-status={turn.status}>
+      {turn.source ? (
+        <div className="rc-turn__prompt rc-turn__prompt--event">{t("remote.turn.event", { title: turn.prompt ?? "" })}</div>
+      ) : turn.prompt ? (
+        <div className="rc-turn__prompt">{turn.prompt}</div>
+      ) : null}
+      {turn.items.map((item, index) => (
+        <TurnItemView key={index} item={item} />
+      ))}
+      {turn.status === "failed" || turn.status === "canceled" ? (
+        <div className="rc-turn__end">
+          <StatusLabel status={turn.status} />
+          {turn.error ? <span className="rc-turn__error">{turn.error}</span> : null}
+        </div>
+      ) : null}
+    </li>
+  )
+}
+
+function TurnItemView({ item }: { item: TurnItem }) {
+  if (item.kind === "text") return <pre className="rc-stream__body">{item.text}</pre>
+  if (item.kind === "input") return <div className="rc-turn__prompt rc-turn__prompt--input">{item.text}</div>
+  // A denied call never ran; "blocked" is the shared word for that.
+  const status = item.state === "denied" ? "blocked" : item.state
+  return (
+    <div className="rc-tool" data-state={item.state}>
+      <code className="rc-tool__name">{item.tool}</code>
+      {item.args ? (
+        <span className="rc-tool__args" title={item.args}>
+          {item.args}
+        </span>
+      ) : null}
+      <StatusLabel status={status} className="rc-tool__state" />
+      {item.detail ? <span className="rc-tool__detail">{item.detail}</span> : null}
+      {item.durationMs !== undefined && item.state !== "running" ? (
+        <span className="rc-tool__duration">{formatDuration(item.durationMs)}</span>
+      ) : null}
+    </div>
+  )
+}
+
+function formatDuration(ms: number): string {
+  return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`
+}
+
+// The session's presence and whether a turn is under way. Presence is the
+// connection, not a work status, so it is plain text rather than a status label.
+function connectionLabel(status: StreamStatus, online: boolean, running: boolean, t: Translate<MessageKey>): string {
   if (!online) return t("remote.status.offline")
-  return status === "streaming" ? t("remote.status.live") : t("remote.status.connecting")
+  if (status !== "streaming") return t("remote.status.connecting")
+  return running ? t("remote.status.running") : t("remote.status.idle")
 }

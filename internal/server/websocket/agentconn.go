@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"time"
+	"unicode/utf8"
 
 	coreremote "github.com/icloudbb/buildmax/internal/core/remotesession"
 
@@ -152,7 +153,9 @@ func (ac *agentConn) handleClientEvent(ctx context.Context, env Envelope) {
 		if err != nil {
 			return
 		}
-		ac.deps.Hub.Append(ac.sessionID, p.Delta)
+		if line, ok := agentEventLine(p); ok {
+			ac.deps.Hub.Append(ac.sessionID, line)
+		}
 	case TypeAgentApproval:
 		if ac.sessionID == "" {
 			return
@@ -230,6 +233,49 @@ func (ac *agentConn) handleRegister(ctx context.Context, p AgentRegister) {
 	ac.deps.Registry.Register(id, ac)
 	componentLog().Info("agent registered", "user_id", ac.userID, "session_id", id)
 	ac.sendEvent(TypeAgentRegistered, AgentRegistered{SessionID: id})
+}
+
+// maxAgentEventField caps each text field of a relayed event on the server.
+// The session already bounds what it sends; this keeps one misbehaving client
+// from filling the stream buffer with a single frame.
+const maxAgentEventField = 8 << 10
+
+var agentEventTypes = map[string]bool{
+	AgentEventDelta: true, AgentEventTurnStart: true, AgentEventTurnEnd: true,
+	AgentEventToolStart: true, AgentEventToolEnd: true, AgentEventToolDenied: true,
+	AgentEventUserInput: true,
+}
+
+// agentEventLine encodes a relayed event as one newline-terminated JSON line of
+// the session stream. Every event is a whole line, so a viewer replaying a
+// buffer the hub trimmed from the front discards at most one partial line.
+func agentEventLine(p AgentEvent) (string, bool) {
+	if !agentEventTypes[p.Type] {
+		return "", false
+	}
+	if p.Type == AgentEventDelta && p.Content == "" {
+		return "", false
+	}
+	for _, f := range []*string{&p.Content, &p.Source, &p.Tool, &p.ToolCallID, &p.Args, &p.ErrorKind, &p.DenyReason, &p.Status, &p.Error} {
+		*f = capField(*f)
+	}
+	js, err := json.Marshal(p)
+	if err != nil {
+		return "", false
+	}
+	return string(js) + "\n", true
+}
+
+// capField truncates s to maxAgentEventField bytes on a rune boundary.
+func capField(s string) string {
+	if len(s) <= maxAgentEventField {
+		return s
+	}
+	cut := maxAgentEventField
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return s[:cut]
 }
 
 // appendApprovalFrame publishes one approval frame onto the session's approval

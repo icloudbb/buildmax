@@ -67,9 +67,47 @@ type registerPayload struct {
 	Host        string `json:"host,omitempty"`
 }
 
-type eventPayload struct {
-	Delta string `json:"delta,omitempty"`
+// Event is one relayed run event, the agent.event payload. Its fields carry
+// the run-trace record's names and are filled from a redacted, bounded trace
+// record, so a device reads the same shape the trace stores. Type is one of
+// the Event* constants; fields that do not apply to it are empty.
+type Event struct {
+	Type string `json:"type"`
+	// Content is the text of a delta, the prompt that opened a turn, or a
+	// message the user added while the turn ran.
+	Content string `json:"content,omitempty"`
+	// Source marks a turn opened by a background event rather than a prompt;
+	// Content is then the event's title.
+	Source     string `json:"source,omitempty"`
+	Tool       string `json:"tool,omitempty"`
+	ToolCallID string `json:"tool_call_id,omitempty"`
+	Args       string `json:"args,omitempty"`
+	DurationMS int64  `json:"duration_ms,omitempty"`
+	ErrorKind  string `json:"error_kind,omitempty"`
+	DenyReason string `json:"deny_reason,omitempty"`
+	// Status is how a turn ended: succeeded, failed, or canceled.
+	Status string `json:"status,omitempty"`
+	Error  string `json:"error,omitempty"`
 }
+
+// Event types. A device groups deltas and tool calls under the turn_start
+// before them and treats the session as running until turn_end.
+const (
+	EventDelta      = "delta"
+	EventTurnStart  = "turn_start"
+	EventTurnEnd    = "turn_end"
+	EventToolStart  = "tool_start"
+	EventToolEnd    = "tool_end"
+	EventToolDenied = "tool_denied"
+	EventUserInput  = "user_input"
+)
+
+// Turn end statuses.
+const (
+	TurnSucceeded = "succeeded"
+	TurnFailed    = "failed"
+	TurnCanceled  = "canceled"
+)
 
 type registeredPayload struct {
 	SessionID string `json:"session_id"`
@@ -379,7 +417,22 @@ func (r *Relay) OnDelta(delta string) {
 	if r == nil || delta == "" {
 		return
 	}
-	r.enqueue(typeAgentEvent, eventPayload{Delta: delta})
+	r.enqueue(typeAgentEvent, Event{Type: EventDelta, Content: delta})
+}
+
+// SendEvent relays one run event. A turn boundary is never the frame that is
+// lost: when the buffer is full it evicts the oldest queued frame instead, so
+// a device that missed some text still learns the turn ended. Anything else is
+// dropped like a delta.
+func (r *Relay) SendEvent(ev Event) {
+	if r == nil || ev.Type == "" {
+		return
+	}
+	if ev.Type == EventTurnStart || ev.Type == EventTurnEnd {
+		r.enqueueEvicting(typeAgentEvent, ev)
+		return
+	}
+	r.enqueue(typeAgentEvent, ev)
 }
 
 // SendApprovalRequest relays a pending tool-approval prompt so another device can
@@ -421,18 +474,47 @@ func (r *Relay) SendQuestionResolved(id string) {
 // enqueue marshals a frame and queues it for the write loop, dropping it rather
 // than blocking the run if the buffer is full.
 func (r *Relay) enqueue(typ string, payload any) {
-	raw, err := json.Marshal(payload)
-	if err != nil {
-		return
-	}
-	frame, err := json.Marshal(envelope{Type: typ, Payload: raw})
-	if err != nil {
+	frame, ok := encodeFrame(typ, payload)
+	if !ok {
 		return
 	}
 	select {
 	case r.out <- frame:
 	default:
 	}
+}
+
+// enqueueEvicting queues a frame that must not be the one dropped, making room
+// by discarding the oldest queued frame. It never blocks: when the write loop
+// or another producer takes the freed slot first, it gives up.
+func (r *Relay) enqueueEvicting(typ string, payload any) {
+	frame, ok := encodeFrame(typ, payload)
+	if !ok {
+		return
+	}
+	for range 2 {
+		select {
+		case r.out <- frame:
+			return
+		default:
+		}
+		select {
+		case <-r.out:
+		default:
+		}
+	}
+}
+
+func encodeFrame(typ string, payload any) ([]byte, bool) {
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return nil, false
+	}
+	frame, err := json.Marshal(envelope{Type: typ, Payload: raw})
+	if err != nil {
+		return nil, false
+	}
+	return frame, true
 }
 
 // Close stops the relay and waits for its goroutine to finish.

@@ -6045,11 +6045,11 @@
     "/api/remote-control/sessions/{session_id}/stream": {
       "parameters": [{"name": "session_id", "in": "path", "required": true, "schema": {"type": "string"}}],
       "get": {
-        "summary": "Watch a Remote Control session's relayed output",
-        "description": "Server-Sent Events: buffered replay then live deltas until the session ends. Only the owning account may watch.",
+        "summary": "Watch a Remote Control session's run events",
+        "description": "Server-Sent Events: buffered replay then live frames until the session ends. Each payload carries one or more newline-separated JSON run events whose type is delta, turn_start, turn_end, tool_start, tool_end, tool_denied, or user_input, with run-trace field names; a turn runs from its turn_start to its turn_end. A replay may begin with a partial line, which a reader skips. Only the owning account may watch.",
         "security": [{"bearerAuth": []}],
         "responses": {
-          "200": {"description": "An event stream of the session's output"},
+          "200": {"description": "An event stream of the session's run events"},
           "401": {"description": "Missing or invalid token"},
           "404": {"description": "No such session, or not owned by the caller"},
           "503": {"description": "Remote control is not configured"}
