@@ -51,6 +51,27 @@ const (
 // including files a task author adds later without updating this package.
 func Materialized(name string) bool { return name == StateDir }
 
+// Capability is a condition a subject must provide for a task to mean
+// anything. The vocabulary is closed: a misspelled capability would otherwise
+// read as one no subject provides, or worse, as one nobody checks.
+type Capability string
+
+const (
+	// CapabilitySandbox requires the subject's Bash commands to run confined
+	// to the workspace, under the profile an official worker uses.
+	CapabilitySandbox Capability = "sandbox"
+)
+
+// KnownCapability reports whether c is in the vocabulary.
+func KnownCapability(c Capability) bool {
+	switch c {
+	case CapabilitySandbox:
+		return true
+	default:
+		return false
+	}
+}
+
 // Task is one evaluation case: what is asked, what state it starts from, what
 // bounds it, and what must be true afterwards.
 type Task struct {
@@ -73,7 +94,7 @@ type Task struct {
 	// anything, such as a sandbox backend or a configured MCP server. A subject
 	// missing one yields invalid_task, not a failed attempt: the task was never
 	// asked under the conditions it describes.
-	Capabilities []string `json:"capabilities,omitempty"`
+	Capabilities []Capability `json:"capabilities,omitempty"`
 
 	Limits Limits `json:"limits"`
 

@@ -18,6 +18,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+
+	"github.com/icloudbb/buildmax/evaluation/contract"
 )
 
 // MaxLine bounds one trace record. The recorder bounds each free-text field at
@@ -66,4 +68,43 @@ func CountLLMCalls(path string) (int, error) {
 		return 0, fmt.Errorf("read trace: %w", err)
 	}
 	return count, nil
+}
+
+// SandboxBoundary returns the run's sandbox_boundary record, or nil when the
+// trace holds none. Only the first is read: the recorder writes one per run,
+// immediately after run_start.
+func SandboxBoundary(path string) (*contract.SandboxObservation, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+
+	scanner := Scanner(f)
+	for scanner.Scan() {
+		var rec struct {
+			Type        string `json:"type"`
+			Sandboxed   *bool  `json:"sandboxed"`
+			Backend     string `json:"backend"`
+			SandboxMode string `json:"sandbox_mode"`
+		}
+		if err := json.Unmarshal(scanner.Bytes(), &rec); err != nil || rec.Type != "sandbox_boundary" {
+			continue
+		}
+		// The recorder always states sandboxed, false included. A record
+		// without it is from a build that did not, and reading that as
+		// unconfined would invent a fact the run never reported.
+		if rec.Sandboxed == nil {
+			return nil, nil
+		}
+		return &contract.SandboxObservation{
+			Sandboxed: *rec.Sandboxed,
+			Backend:   rec.Backend,
+			Mode:      rec.SandboxMode,
+		}, nil
+	}
+	if err := scanner.Err(); err != nil {
+		return nil, fmt.Errorf("read trace: %w", err)
+	}
+	return nil, nil
 }

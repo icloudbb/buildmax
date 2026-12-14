@@ -128,6 +128,11 @@ type TrialBundle struct {
 	// TracePath is the durable trace inside the bundle directory, relative to
 	// it. Children are the subagent traces the run spawned, so a delegation
 	// failure is diagnosable from the bundle alone.
+	// Sandbox is the boundary the run reported in its trace, which is what
+	// the subject's declared policy is checked against. Absent means no trace
+	// said, which is not the same as unconfined.
+	Sandbox *SandboxObservation `json:"sandbox,omitempty"`
+
 	TracePath      string   `json:"trace_path,omitempty"`
 	ChildTracePath []string `json:"child_trace_paths,omitempty"`
 
@@ -139,6 +144,13 @@ type TrialBundle struct {
 	// the command, the environment it needed, and the dataset it came from.
 	// Section 17 makes it part of what a failure has to hand a contributor.
 	Reproduce Reproduction `json:"reproduce"`
+}
+
+// SandboxObservation is the sandbox_boundary record a run wrote.
+type SandboxObservation struct {
+	Sandboxed bool   `json:"sandboxed"`
+	Backend   string `json:"backend,omitempty"`
+	Mode      string `json:"mode,omitempty"`
 }
 
 // ArtifactRef identifies something the trial produced, by hash rather than by

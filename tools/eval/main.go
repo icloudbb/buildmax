@@ -47,6 +47,7 @@ type options struct {
 	taskID       string
 	surface      string
 	retention    string
+	sandbox      bool
 }
 
 func run() error {
@@ -74,6 +75,8 @@ func run() error {
 		"task surface to run: cli, worker, or all")
 	flag.StringVar(&opt.retention, "retention", string(contract.RetentionBounded),
 		"how much free text bundles keep: full, bounded, or metadata")
+	flag.BoolVar(&opt.sandbox, "sandbox", false,
+		"run every trial under the official worker's sandbox profile; refuses to start on a host without a sandbox backend")
 	flag.Parse()
 
 	if opt.binary == "" {
@@ -90,6 +93,15 @@ func run() error {
 	}
 	if needsSurface(tasks, contract.SurfaceWorker) && opt.workerBinary == "" {
 		return fmt.Errorf("the selected tasks need the worker surface; pass --worker-binary")
+	}
+
+	// A sandboxed experiment on a host that cannot confine anything would
+	// refuse every trial one at a time. Saying so once, before any model is
+	// called, is the same answer without the wait.
+	if opt.sandbox {
+		if err := adapter.SandboxUnavailable(); err != nil {
+			return fmt.Errorf("--sandbox cannot run on this host: %w", err)
+		}
 	}
 
 	settings, err := config.LoadSettings()
@@ -147,7 +159,7 @@ func run() error {
 func evaluate(ctx context.Context, opt options, binary, name string, model config.ModelEntry,
 	cred adapter.ModelAccess, dataset contract.DatasetRef, tasks []runner.TaskEntry, experimentID string) (runner.Result, error) {
 
-	subject, err := describeSubject(binary, name, model, dataset)
+	subject, err := describeSubject(binary, name, model, dataset, opt.sandbox)
 	if err != nil {
 		return runner.Result{}, err
 	}
@@ -183,7 +195,7 @@ func evaluate(ctx context.Context, opt options, binary, name string, model confi
 }
 
 // describeSubject freezes what is being measured.
-func describeSubject(binary, name string, model config.ModelEntry, dataset contract.DatasetRef) (contract.SubjectManifest, error) {
+func describeSubject(binary, name string, model config.ModelEntry, dataset contract.DatasetRef, sandboxed bool) (contract.SubjectManifest, error) {
 	digest, err := fileDigest(binary)
 	if err != nil {
 		return contract.SubjectManifest{}, fmt.Errorf("digest %s: %w", binary, err)
@@ -217,6 +229,13 @@ func describeSubject(binary, name string, model config.ModelEntry, dataset contr
 			ContextWindow: model.ContextWindow,
 			MaxOutput:     model.MaxTokens,
 		},
+		// Stated either way, so the boundary is part of the subject's identity:
+		// a sandboxed and an unsandboxed run of one build are two subjects, and
+		// the runner holds every trial to the value stated here.
+		Policy: contract.PolicyResolution{
+			Sandboxed:   &sandboxed,
+			SandboxMode: sandboxMode(sandboxed),
+		},
 		Host: contract.HostProfile{
 			OS:   runtime.GOOS,
 			Arch: runtime.GOARCH,
@@ -224,6 +243,15 @@ func describeSubject(binary, name string, model config.ModelEntry, dataset contr
 		},
 		Dataset: dataset,
 	}.WithID()
+}
+
+// sandboxMode is the mode the sandboxed profile runs in: commands that fit
+// the sandbox run without asking, which is the worker baseline.
+func sandboxMode(sandboxed bool) string {
+	if !sandboxed {
+		return ""
+	}
+	return "auto_allow"
 }
 
 // pricingOf carries a settings entry's price list into the trial home.

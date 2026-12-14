@@ -239,8 +239,8 @@ breadth is not a prerequisite for qualifying the private-deployment contract.
 deployment scenarios from observed failures. Collect performance and soak
 evidence separately. Run the pinned Harbor canary before the full benchmark
 protocol; publish a score only with the completed protocol and its conditions. The ready
-slices are in the backlog: the evaluation subject's
-[sandbox and capabilities](backlog/10-eval-subject-sandbox-and-capabilities.md),
+slices are in the backlog (evaluation subjects can already run sandboxed and
+are held to task capabilities):
 [hook execution and denial source](backlog/20-trace-hook-execution-and-denial-source.md)
 in the trace, and the
 [Agent Core](backlog/30-eval-core-regression-scenarios.md),

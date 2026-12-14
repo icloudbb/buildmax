@@ -176,8 +176,7 @@ canary 只能证明评估链路成立，不能证明平台整体可靠，也不�
 
 **下一步：** 根据观察到的失败扩充产品自有的本地、worker、Conversation、信任边界
 与部署场景，单独采集性能与长时间运行证据。先运行固定版本的 Harbor canary，再运行
-完整基准协议；只有完成协议并披露条件后，才能发布分数。已拆好的切片在 backlog 中：评测 subject 的
-[沙箱与能力声明](../backlog/10-eval-subject-sandbox-and-capabilities.md)、trace 中的
+完整基准协议；只有完成协议并披露条件后，才能发布分数。评测 subject 已可在沙箱下运行并核对能力声明；其余已拆好的切片在 backlog 中：trace 中的
 [hook 执行与拒绝来源](../backlog/20-trace-hook-execution-and-denial-source.md)，以及
 [Agent Core](../backlog/30-eval-core-regression-scenarios.md)、
 [信任边界](../backlog/40-eval-trust-scenarios.md)与

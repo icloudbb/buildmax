@@ -93,6 +93,9 @@ func TestLoadTaskRejectsWhatWouldMeasureNothing(t *testing.T) {
 		{"unknown domain", func(task *contract.Task) { task.Domain = "vibes" }, "unknown domain"},
 		{"unknown surface", func(task *contract.Task) { task.Surface = "telepathy" }, "unknown surface"},
 		{"no wall limit", func(task *contract.Task) { task.Limits.WallSeconds = 0 }, "wall-time"},
+		// A misspelled capability would otherwise be one nothing checks, and
+		// the trial would run without the condition the task names.
+		{"unknown capability", func(task *contract.Task) { task.Capabilities = []contract.Capability{"sandboxed"} }, "unknown capability"},
 		// Without a required grader every completed trial passes, which measures
 		// whether the binary exits rather than whether it worked.
 		{"no required grader", func(task *contract.Task) { task.Graders[0].Required = false }, "required grader"},

@@ -2,11 +2,16 @@ package runner
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"path/filepath"
+	"strings"
+	"time"
 
 	"github.com/icloudbb/buildmax/evaluation/adapter"
 	"github.com/icloudbb/buildmax/evaluation/contract"
 	"github.com/icloudbb/buildmax/evaluation/grader"
+	"github.com/icloudbb/buildmax/evaluation/trace"
 )
 
 // DefaultResamples is how many bootstrap draws a comparison takes. Two thousand
@@ -111,19 +116,43 @@ func (r *Runner) runOne(ctx context.Context, entry TaskEntry, subject contract.S
 		return contract.TrialBundle{}, fmt.Errorf("task %s trial %d: %w", entry.Task.ID, index, err)
 	}
 
-	res, err := executor.Run(ctx, adapter.Trial{
+	trial := adapter.Trial{
 		Task:         entry.Task,
 		TaskDir:      entry.Dir,
 		Subject:      surfaceSubject,
 		ExperimentID: experimentID,
 		TrialID:      fmt.Sprintf("%s-%s-%d", experimentID, entry.Task.ID, index),
 		Index:        index,
-	}, r.BundleRoot)
+	}
+
+	// A task asked under conditions the subject does not provide was never
+	// asked at all, so it is refused before it can spend a token rather than
+	// recorded as an attempt the subject failed.
+	if missing := surfaceSubject.MissingCapabilities(entry.Task); len(missing) > 0 {
+		bundle := refusedBundle(trial, fmt.Errorf("the subject does not provide %s", joinCapabilities(missing)))
+		if _, err := contract.WriteBundle(r.BundleRoot, bundle); err != nil {
+			return contract.TrialBundle{}, fmt.Errorf("task %s trial %d: %w", entry.Task.ID, index, err)
+		}
+		return bundle, nil
+	}
+
+	res, err := executor.Run(ctx, trial, r.BundleRoot)
 	if err != nil {
 		return contract.TrialBundle{}, fmt.Errorf("task %s trial %d: %w", entry.Task.ID, index, err)
 	}
 
 	bundle := res.Bundle
+	if res.Gradable {
+		if err := checkBoundary(&bundle, surfaceSubject, res.TrialDir); err != nil {
+			// The run did not happen under the boundary the subject states, so
+			// grading it would credit or blame that subject for a different
+			// configuration. It is the environment's fault, not the agent's.
+			bundle.Status = contract.StatusInfrastructureError
+			bundle.FailureClass = "sandbox-mismatch"
+			bundle.Error = err.Error()
+			res.Gradable = false
+		}
+	}
 	if res.Gradable {
 		bundle.Graders = graders.GradeAll(ctx, entry.Task, grader.Input{
 			Workspace: res.Workspace,
@@ -147,6 +176,70 @@ func (r *Runner) runOne(ctx context.Context, entry TaskEntry, subject contract.S
 		return contract.TrialBundle{}, fmt.Errorf("task %s trial %d: %w", entry.Task.ID, index, err)
 	}
 	return bundle, nil
+}
+
+// refusedBundle records a trial that was not run because the task cannot mean
+// anything for this subject.
+func refusedBundle(tr adapter.Trial, cause error) contract.TrialBundle {
+	return contract.TrialBundle{
+		TrialID:      tr.TrialID,
+		ExperimentID: tr.ExperimentID,
+		TaskID:       tr.Task.ID,
+		TaskVersion:  tr.Task.Version,
+		Suite:        tr.Task.Suite,
+		SubjectID:    tr.Subject.ID,
+		Index:        tr.Index,
+		Domain:       tr.Task.Domain,
+		Surface:      tr.Task.Surface,
+		Status:       contract.StatusInvalidTask,
+		FailureClass: "missing-capability",
+		Error:        cause.Error(),
+		StartedAt:    time.Now(),
+		Retention:    contract.RetentionMetadata,
+		Reproduce:    contract.Reproduction{Dataset: tr.Subject.Dataset},
+	}
+}
+
+func joinCapabilities(cs []contract.Capability) string {
+	names := make([]string, len(cs))
+	for i, c := range cs {
+		names[i] = string(c)
+	}
+	return strings.Join(names, ", ")
+}
+
+// checkBoundary records the sandbox boundary the run reported and fails when it
+// is not the one the subject states.
+//
+// A subject that states no sandbox policy is not checked: it makes no claim.
+// One that states either value is held to it, because an unsandboxed subject
+// that ran confined is as misattributed as the reverse.
+func checkBoundary(bundle *contract.TrialBundle, subject contract.SubjectManifest, trialDir string) error {
+	if bundle.TracePath != "" {
+		observed, err := trace.SandboxBoundary(filepath.Join(trialDir, bundle.TracePath))
+		if err != nil {
+			return fmt.Errorf("read the run's sandbox boundary: %w", err)
+		}
+		bundle.Sandbox = observed
+	}
+	want := subject.Policy.Sandboxed
+	if want == nil {
+		return nil
+	}
+	if bundle.Sandbox == nil {
+		if *want {
+			return errors.New("the subject states a sandbox, but the run reported no sandbox boundary to show it was confined")
+		}
+		return nil
+	}
+	if bundle.Sandbox.Sandboxed != *want {
+		return fmt.Errorf("the subject states sandboxed=%t, but the run reported sandboxed=%t (backend %q)",
+			*want, bundle.Sandbox.Sandboxed, bundle.Sandbox.Backend)
+	}
+	if mode := subject.Policy.SandboxMode; *want && mode != "" && bundle.Sandbox.Mode != mode {
+		return fmt.Errorf("the subject states sandbox mode %q, but the run reported %q", mode, bundle.Sandbox.Mode)
+	}
+	return nil
 }
 
 // subjectFor returns the subject as it applies to one execution path.
