@@ -98,6 +98,16 @@ test("running an Agent directly reaches a Task with no Conversation, and Continu
   await page.getByRole("button", { name: "Continue" }).click()
   await expect(history.locator(".bm-chat-thread__row--user")).toHaveCount(2)
 
+  // The trace a reviewer opens from Details right away is the continued
+  // run's, with the input that run was given, not the Task's first input.
+  await page.getByRole("button", { name: "Details" }).click()
+  await page.getByRole("button", { name: "View trace" }).click()
+  const trace = page.getByRole("dialog", { name: "Run details" })
+  await expect(trace).toBeVisible()
+  await expect(trace.locator(".run-trace__quote").last()).toHaveText(followUp)
+  await page.keyboard.press("Escape")
+  await expect(trace).toHaveCount(0)
+
   const afterContinue = await getJSON<{ runs: { id: string; input: string; previous_task_run_id?: string | null }[] }>(
     page,
     `${current.space}/tasks/${encodeURIComponent(taskId)}/runs`,
