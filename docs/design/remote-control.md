@@ -176,9 +176,10 @@ the field names the trace already uses. The relay carries what a device needs to
 read the session as a sequence of turns rather than one growing string:
 
 - `turn_start` — the prompt that opened the turn, or the title of the background
-  event it answers, sent once the prompt has entered the conversation;
+  event it answers, sent as the turn begins, so a turn that fails before
+  reaching the model still opens and ends on the device;
 - `delta` — assistant text as it streams, which the trace record deliberately
-  omits;
+  omits, or the reason a hook gave for blocking the prompt;
 - `tool_start`, `tool_end`, `tool_denied` — each tool call's name, arguments,
   duration, and failure or denial reason, but never its result, which stays on
   the machine;

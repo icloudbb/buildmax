@@ -1274,6 +1274,13 @@ func (a *AgentApp) RunBackgroundEvent(ctx context.Context, sess *SessionContext,
 }
 
 func (a *AgentApp) runTurn(ctx context.Context, sess *SessionContext, prompt string, event *BackgroundEvent, opts RunPromptOpts) (_ RunResult, runErr error) {
+	// A watching device sees every turn it asked for open and end, including one
+	// that fails before reaching the model — a prompt sent from a phone that
+	// silently goes nowhere is the failure this exists to prevent.
+	if a != nil && a.remoteRelay != nil {
+		a.remoteRelay.SendEvent(a.relayTurnStart(prompt, event))
+		defer func() { a.remoteRelay.SendEvent(a.relayTurnEnd(ctx, runErr)) }()
+	}
 	sess, modelName, client, err := a.resolveRunContext(sess)
 	if err != nil {
 		return RunResult{}, err
@@ -1360,6 +1367,8 @@ func (a *AgentApp) runTurn(ctx context.Context, sess *SessionContext, prompt str
 				reason = "prompt blocked by hook"
 			}
 			recorder.RecordRunEnd("blocked by hook: " + reason)
+			// The reason is this turn's reply; a device sees it where a reply goes.
+			a.remoteRelay.OnDelta(reason)
 			// Zero stats, because a blocked prompt never reached the model:
 			// the turn spent nothing, and the session totals below are what
 			// earlier turns already cost.
@@ -1376,12 +1385,6 @@ func (a *AgentApp) runTurn(ctx context.Context, sess *SessionContext, prompt str
 	turnStart := len(sess.Messages())
 	if err := sess.Append(turnMsg); err != nil {
 		return RunResult{}, err
-	}
-	// From here the prompt is part of the conversation, so a watching device
-	// sees it open a turn, and sees that turn end however this function returns.
-	if a.remoteRelay != nil {
-		a.remoteRelay.SendEvent(a.relayTurnStart(prompt, event))
-		defer func() { a.remoteRelay.SendEvent(a.relayTurnEnd(ctx, runErr)) }()
 	}
 
 	// No compaction block here: RunLoop reads the stored summary through
