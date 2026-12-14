@@ -230,7 +230,7 @@ Design: [Space membership lifecycle](design/space-membership-lifecycle.md) and
 
 **Status:** in-progress
 
-**Post-Beta; framework implemented and coverage limited.** Three
+**Post-Beta; framework implemented and coverage limited.** Four
 BuildMax-owned tasks and a one-task external canary establish the evaluation
 path, not platform-wide reliability or a Terminal-Bench score. Public benchmark
 breadth is not a prerequisite for qualifying the private-deployment contract.
@@ -238,7 +238,14 @@ breadth is not a prerequisite for qualifying the private-deployment contract.
 **Next:** expand product-owned local, worker, Conversation, trust-boundary, and
 deployment scenarios from observed failures. Collect performance and soak
 evidence separately. Run the pinned Harbor canary before the full benchmark
-protocol; publish a score only with the completed protocol and its conditions.
+protocol; publish a score only with the completed protocol and its conditions. The ready
+slices are in the backlog: the evaluation subject's
+[sandbox and capabilities](backlog/10-eval-subject-sandbox-and-capabilities.md),
+[hook execution and denial source](backlog/20-trace-hook-execution-and-denial-source.md)
+in the trace, and the
+[Agent Core](backlog/30-eval-core-regression-scenarios.md),
+[trust](backlog/40-eval-trust-scenarios.md), and
+[worker boundary](backlog/50-eval-worker-boundary-scenarios.md) tasks.
 
 **Done when:** product changes can be compared across representative,
 reproducible scenarios, with uncertainty, failures, and limits reported
