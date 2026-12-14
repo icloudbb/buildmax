@@ -306,6 +306,13 @@ The profile derives from `FSConfig` + `NetConfig` + `EnvConfig`,
 using `(allow file-read*)`, `(allow file-write*)`,
 `(deny network-outbound)` plus targeted allows for the proxy port.
 
+Seatbelt matches a path rule against the resolved path, and macOS puts
+`/tmp`, `/var`, and `/etc` behind symlinks. Every path a rule names — the
+workspace and each configured allow or deny entry — is therefore written
+both as configured and with its symlinks resolved. Otherwise a workspace
+under the temporary directory is unwritable, and a deny rule naming such
+a path is never enforced.
+
 `enable_weaker_network_isolation` opens `com.apple.trustd.agent` so
 Go CLIs (`gh`, `gcloud`, `terraform`) can verify TLS through MITM
 proxies — same trade-off Claude Code documents.
