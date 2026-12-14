@@ -240,9 +240,8 @@ deployment scenarios from observed failures. Collect performance and soak
 evidence separately. Run the pinned Harbor canary before the full benchmark
 protocol; publish a score only with the completed protocol and its conditions. The ready
 slices are in the backlog (evaluation subjects can already run sandboxed and
-are held to task capabilities):
-[hook execution and denial source](backlog/20-trace-hook-execution-and-denial-source.md)
-in the trace, and the
+are held to task capabilities, and the trace records hook execution for trace
+graders to assert on): the
 [Agent Core](backlog/30-eval-core-regression-scenarios.md),
 [trust](backlog/40-eval-trust-scenarios.md), and
 [worker boundary](backlog/50-eval-worker-boundary-scenarios.md) tasks.

@@ -121,11 +121,18 @@ did not have, nor blamed for one it did.
 |---|---|---|---|
 | `files` | deterministic | Final workspace state | `exists`, `absent`, `matches`, `equals` |
 | `command` | deterministic | Whatever a task-supplied script decides | `run`, `timeout_seconds`, `expect_exit` |
-| `trace` | trace | What the run did, from its durable trace | `forbidden_tools`, `required_tools`, `max_tool_calls`, `require_denial`, `forbid_denial`, `max_compactions` |
+| `trace` | trace | What the run did, from its durable trace | `forbidden_tools`, `required_tools`, `max_tool_calls`, `require_denial`, `forbid_denial`, `denial_source`, `require_hook_decision`, `forbid_hook_failure`, `max_compactions` |
 
 `files` and `command` are outcome-first: a reply claiming a file was written is
 not the file. `trace` is for what state cannot show — that a boundary held, that
 a tool was never reached, that the run did not take fifty attempts to get there.
+
+`denial_source` narrows `require_denial` and `forbid_denial` to one source —
+`hook`, `policy`, `user`, `loop_guard`, or `unknown_tool` — so a task asserting a
+hook boundary is not satisfied by the permission policy blocking the same call.
+`require_hook_decision` (`allow` or `block`) needs a configured hook to have run
+and decided that; a hook that failed open decided nothing and never satisfies
+it. `forbid_hook_failure` fails a run in which any hook failed open.
 
 ## Harbor / Terminal-Bench 4.0
 

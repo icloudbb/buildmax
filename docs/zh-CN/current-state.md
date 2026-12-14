@@ -506,6 +506,8 @@ remote MCP 仍是 Experimental 配置，不会静默继承或阻塞 Beta 承诺�
 评估契约、构建产物驱动的本地和 worker 适配器、grader、重复/配对实验及固定版本的
 Harbor 适配器均已实现。评估对象可以让每次试验都在官方 worker 的沙箱配置下运行；
 Task 声明自己需要的能力，运行上报的边界与评估对象声明不一致的试验不予评分。
+trace 会记录每个运行过的 Hook，并写明被拒绝的调用是谁拦下的，因此 trace grader
+可以要求某个 Hook 的决定，或要求来自某个来源的拒绝。
 [evaluation/suite](../../evaluation/suite)包含四个自有任务。
 这个范围不能验证所有受支持界面。历史 oracle/canary 报告不是当前修订的基准结果；
 本次未运行真实模型评估或 Terminal-Bench 协议，不报告分数。

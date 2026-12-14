@@ -172,8 +172,24 @@ omitted.
 {"ts":"…","type":"tool_end","tool":"writefile","tool_call_id":"call_1",
  "result":"ok","duration_ms":12}
 
-// tool_denied (EventToolDenied)
+// tool_denied (EventToolDenied) — deny_reason names who blocked the call:
+// policy, user (refused at the approval prompt), hook, loop_guard, or
+// unknown_tool. It is a closed label, not free text; a hook's own explanation
+// is in its hook_run record and in the result the model received.
 {"ts":"…","type":"tool_denied","tool":"bash","deny_reason":"policy"}
+
+// hook_run    (EventHookRun) — one per configured hook that executed, from the
+// hook manager through the event stream, so every surface records it. hook
+// (the command, URL, server/tool, or prompt model), reason, and error are
+// bounded + redacted. decision is allow or block, written even for allow; a
+// hook that failed open decided nothing, so it has error and no decision.
+// tool and tool_call_id are set for a tool event's hook.
+{"ts":"…","type":"hook_run","hook_event":"PreToolUse","hook_type":"command",
+ "matcher":"^Bash$","hook":"./check.sh","tool":"Bash","tool_call_id":"call_2",
+ "decision":"block","reason":"not in this directory","duration_ms":41}
+{"ts":"…","type":"hook_run","hook_event":"PreToolUse","hook_type":"http",
+ "hook":"https://hooks.example/gate","duration_ms":10003,
+ "error":"request failed: context deadline exceeded"}
 
 // context_compacted (EventContextCompacted)
 {"ts":"…","type":"context_compacted","summarized":3,"kept":5}
@@ -284,9 +300,9 @@ agentapp.RunPrompt(ctx, sess, prompt, stream, approval, eventSink)
 
 - Activity-view UI in TUI/Desktop (§3.4) — reads these files later.
 - `buildmax trace` CLI inspector / list / export.
-- Hook-execution and approval-grant records: only `tool_denied`
-  (reason=`hook`/`user`) is visible from today's event stream. Dedicated
-  `hook_*` / `approval_*` records need new events and are deferred.
+- Approval-grant records: a refusal is visible as `tool_denied`
+  (`deny_reason=user`), but a grant is not recorded. Hook execution is
+  recorded as `hook_run` (§3.2).
 - File-change records, sandbox-decision records, retry records — deferred until
   the event stream surfaces them.
 - Distinguishing *why* a run failed. `run_end.error` carries a message, but a
@@ -339,7 +355,7 @@ misleading unlinked child, preserving fail-open behavior.
 
 - Activity views read traces (§3.4).
 - `buildmax trace` inspector.
-- Hook/approval/file-change/sandbox records (need new events).
+- Approval-grant, file-change, and sandbox-decision records (need new events).
 - Retention policy.
 
 ## 9. Acceptance
