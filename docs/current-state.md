@@ -922,6 +922,9 @@ The complete contract and evidence matrix are in the
 
 The evaluation contract, built-binary local and worker adapters, graders,
 repeated and paired experiments, and pinned Harbor adapter are implemented.
+A subject can run every trial under the official worker's sandbox profile;
+tasks declare the capabilities they need, and a trial whose run reported a
+different boundary than its subject states is not graded.
 [`evaluation/suite`](../evaluation/suite) contains four product-owned tasks.
 That scope cannot qualify all supported surfaces. Historical oracle/canary
 reports are not a benchmark result for this revision; this review ran neither

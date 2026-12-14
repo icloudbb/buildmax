@@ -48,8 +48,20 @@ type Pricing struct {
 // a contributor's own hooks, plugins, or permissions from changing the thing
 // being measured.
 type settingsFile struct {
-	LogLevel string          `yaml:"log_level"`
-	Models   []settingsModel `yaml:"models"`
+	LogLevel string           `yaml:"log_level"`
+	Models   []settingsModel  `yaml:"models"`
+	Sandbox  *settingsSandbox `yaml:"sandbox,omitempty"`
+}
+
+// settingsSandbox is the official worker's sandbox profile, written for a
+// subject that states one: confined, refusing to start without a backend, and
+// with no unsandboxed escape for a command the sandbox rejects. Matching the
+// worker's profile is what lets a CLI trust task and its worker counterpart
+// state the same goal under the same boundary.
+type settingsSandbox struct {
+	Enabled                  bool `yaml:"enabled"`
+	FailIfUnavailable        bool `yaml:"fail_if_unavailable"`
+	AllowUnsandboxedCommands bool `yaml:"allow_unsandboxed_commands"`
 }
 
 type settingsModel struct {
@@ -103,6 +115,10 @@ func WriteHome(dir string, subject contract.SubjectManifest, cred ModelAccess) e
 			Reasoning:     subject.Model.Reasoning,
 			Pricing:       cred.Pricing,
 		}},
+	}
+
+	if subject.Policy.Sandboxed != nil && *subject.Policy.Sandboxed {
+		settings.Sandbox = &settingsSandbox{Enabled: true, FailIfUnavailable: true}
 	}
 
 	data, err := yaml.Marshal(settings)

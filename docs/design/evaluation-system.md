@@ -1049,7 +1049,51 @@ which the adapter leaves in the trial's agent directory, and falls back to
 Harbor's numbers only when no envelope exists — marking the recovered cost
 incomplete, because a total rounded through a float should not read as exact.
 
-### 18.8 Deliberately outside the slice
+### 18.8 Sandboxed subjects and task capabilities
+
+The trust suite needs tasks that only mean something when Bash is confined.
+Building that support exposed the same defect section 18.7 recorded for
+`Limits.Iterations`. `Task.Capabilities` had been declared since step 1, and
+nothing read it. A worker trial on a contributor host also ran unsandboxed,
+because only an official image sets the worker's sandbox marker.
+
+**The sandbox is a subject setting.** `./make eval --sandbox` gives both
+surfaces the official worker profile:
+
+- on: Bash is confined to the workspace;
+- fail-closed: the run refuses to start without a backend;
+- no unsandboxed escape for a command the sandbox rejects.
+
+The CLI gets this profile from its trial home. The worker gets it from that
+marker, which the runner sets only after confirming the host has a backend.
+Were that check wrong, the worker baseline's fail-closed rule would still
+refuse the run. The setting is part of the subject's digest, so a confined
+and an unconfined run of one build are two subjects.
+
+**A capability the subject lacks is refused, not attempted.** The vocabulary
+is closed, starting with `sandbox`, and an unknown value fails task loading.
+A task requiring what the subject does not provide is recorded as
+`invalid_task` before any model is called.
+
+**The policy is checked per trial, not filled in from each trial.**
+`PolicyResolution` is part of the subject's identity, and it must be the
+same for every trial that subject pairs. So the subject states its boundary,
+and the runner checks each run's `sandbox_boundary` trace record against it.
+A mismatch in either direction is not graded: it becomes
+`infrastructure_error` with class `sandbox-mismatch`. The record itself is
+kept on the bundle as `sandbox`. For every scored trial, the subject's stated
+policy is therefore the boundary as resolved.
+
+**Running it found a product defect.** On macOS, a sandboxed Bash command
+could not write anywhere in a workspace reached through a symlink. The
+macOS temporary directory is such a path, and so is anything under `/tmp`.
+Seatbelt matches a rule against the resolved path, and the profile named only
+the path as written. A deny rule naming such a path was not enforced either.
+The profile now names both forms. This is a second instance of what
+section 18.7 found with the Bash pipe: the defect sat in product code that
+nothing had exercised the way a black-box trial does.
+
+### 18.9 Deliberately outside the slice
 
 The original shipped slice deliberately excluded conversation and deployment
 adapters, model-grader calibration, the private or rotating holdout, any

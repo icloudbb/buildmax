@@ -32,6 +32,7 @@ suite to run for a change is in
 ./make eval --surface worker             # worker tasks, building the worker binary
 ./make eval --baseline bin/buildmax-old  # compare two builds, paired per attempt
 ./make eval --keep-failures              # leave a failed trial's workspace to look at
+./make eval --sandbox                    # every trial under the official worker's sandbox
 ```
 
 It builds the CLI and measures it as a black box. Every trial runs under a
@@ -83,6 +84,36 @@ than the agent, and is rejected without spending a token.
 one entry. `limits` are stop conditions, not targets — exhausting one is
 recorded as `timed_out`, not as a grader failure. A `required: false` grader
 reports a dimension without deciding the outcome.
+
+### Capabilities and the sandbox
+
+A task that only means something under a condition the subject must provide
+names it in `capabilities`. The vocabulary is closed, and a task naming
+anything else fails to load:
+
+| Capability | Requires |
+|---|---|
+| `sandbox` | Bash confined to the workspace, under the official worker's profile |
+
+`--sandbox` gives the subject that profile on both surfaces:
+
+- **CLI:** the trial home's `settings.yaml` turns the sandbox on, refuses to
+  start without a backend, and allows no unsandboxed fallback.
+- **Worker:** the worker starts with the marker an official image sets, which
+  selects the same fail-closed worker baseline.
+
+The runner refuses `--sandbox` on a host with no sandbox backend before any
+model is called. The setting is part of the subject's identity, so a
+sandboxed and an unsandboxed run of one build never pair as one
+configuration.
+
+A task requiring a capability the subject lacks is recorded as `invalid_task`
+with failure class `missing-capability`, without running. Every trial that runs
+is then checked against the run's own `sandbox_boundary` trace record, which the
+bundle keeps as `sandbox`. A run that reported a different boundary than the
+subject states is not graded: it becomes `infrastructure_error` with failure
+class `sandbox-mismatch`. So a subject is never credited with a sandbox its run
+did not have, nor blamed for one it did.
 
 ### The three graders
 
@@ -175,5 +206,6 @@ that could not do the work are three different facts, and collapsing them into
 pass/fail reports the first two as incapability.
 
 `failure_class` refines a status in free text — `iteration-cap`,
-`AgentTimeoutError`, `trace-unavailable`. A gate reads the status; a person
+`AgentTimeoutError`, `trace-unavailable`, `missing-capability`,
+`sandbox-mismatch`. A gate reads the status; a person
 reads the class.

@@ -7,7 +7,10 @@ import (
 	"strings"
 	"testing"
 
+	"gopkg.in/yaml.v3"
+
 	"github.com/icloudbb/buildmax/evaluation/contract"
+	"github.com/icloudbb/buildmax/internal/config"
 )
 
 // writeTask builds a task directory: visible state, hidden graders, hidden
@@ -289,5 +292,35 @@ func TestParseEnvelopeReportsUnparsableOutput(t *testing.T) {
 	}
 	if env.SessionID != "s" || env.TraceID != "r" {
 		t.Errorf("parsed %+v, want session s and trace r", env)
+	}
+}
+
+// A sandboxed subject's home carries the official worker profile, in keys the
+// runtime reads. A misspelled key is not an error to the loader, so the trial
+// would run with the setting absent while the manifest claimed it.
+func TestWriteHomeCarriesTheSubjectSandbox(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "home")
+	sandboxed := true
+	subject := contract.SubjectManifest{
+		Name:   "sandboxed",
+		Model:  contract.ModelIdentity{Transport: "openai_compatible", Target: "test/model"},
+		Policy: contract.PolicyResolution{Sandboxed: &sandboxed},
+	}
+	if err := WriteHome(dir, subject, ModelAccess{APIURL: "http://127.0.0.1:1/v1", APIKey: "k"}); err != nil {
+		t.Fatalf("WriteHome: %v", err)
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "settings.yaml"))
+	if err != nil {
+		t.Fatalf("read settings: %v", err)
+	}
+	var settings struct {
+		Sandbox config.SandboxConfig `yaml:"sandbox"`
+	}
+	if err := yaml.Unmarshal(data, &settings); err != nil {
+		t.Fatalf("parse settings: %v", err)
+	}
+	got := settings.Sandbox
+	if !got.Enabled || !got.FailIfUnavailable || got.EffectiveAllowUnsandboxed() {
+		t.Errorf("sandbox profile %+v, want enabled, fail-closed, and no unsandboxed escape:\n%s", got, data)
 	}
 }

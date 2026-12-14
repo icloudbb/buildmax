@@ -91,7 +91,9 @@ func buildSeatbeltProfile(p WrapParams) string {
 	b.WriteString("(deny file-write*)\n")
 
 	// Workspace is always writable.
-	fmt.Fprintf(&b, "(allow file-write* (subpath %s))\n", quoteSeatbelt(p.Workspace))
+	for _, w := range seatbeltPathForms(p.Workspace) {
+		fmt.Fprintf(&b, "(allow file-write* (subpath %s))\n", quoteSeatbelt(w))
+	}
 	// Additional writable paths from settings.
 	for _, w := range expandSeatbeltPaths(p.Cfg.Filesystem.AllowWrite) {
 		fmt.Fprintf(&b, "(allow file-write* (subpath %s))\n", quoteSeatbelt(w))
@@ -156,9 +158,43 @@ func expandSeatbeltPaths(in []string) []string {
 		} else if p == "~" && home != "" {
 			p = home
 		}
-		out = append(out, p)
+		out = append(out, seatbeltPathForms(p)...)
 	}
 	return out
+}
+
+// seatbeltPathForms returns a path as written and, when it differs, with its
+// symlinks resolved. Seatbelt matches a rule against the resolved path, and
+// macOS puts /tmp, /var, and /etc behind symlinks, so a rule naming only the
+// written form never matches: a workspace under one was unwritable to every
+// sandboxed command, and a deny rule under one was never enforced.
+//
+// A path that does not exist yet, such as an allow_write directory a build
+// will create, resolves through its deepest existing ancestor.
+func seatbeltPathForms(p string) []string {
+	if p == "" {
+		return nil
+	}
+	resolved := resolveExisting(filepath.Clean(p))
+	if resolved == "" || resolved == p {
+		return []string{p}
+	}
+	return []string{p, resolved}
+}
+
+func resolveExisting(p string) string {
+	if r, err := filepath.EvalSymlinks(p); err == nil {
+		return r
+	}
+	parent := filepath.Dir(p)
+	if parent == p {
+		return ""
+	}
+	base := resolveExisting(parent)
+	if base == "" {
+		return ""
+	}
+	return filepath.Join(base, filepath.Base(p))
 }
 
 // _ keeps the config import live.

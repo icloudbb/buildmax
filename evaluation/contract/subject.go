@@ -102,9 +102,12 @@ type ExtensionInputs struct {
 	Subagent []string `json:"subagents,omitempty"`
 }
 
-// PolicyResolution is the boundary the subject ran under, as resolved rather
-// than as configured. What a settings file requested and what the runtime
-// granted differ, and only the second describes the trial.
+// PolicyResolution is the boundary the subject runs under. A subject states
+// it, and every trial checks it against what the run itself reported: a trial
+// whose observed boundary differs is not graded (see TrialBundle.Sandbox), so
+// for every scored trial this is the boundary as resolved, not merely as
+// configured. It cannot be filled from each run instead, because the subject's
+// identity is its digest and must be the same for every trial it pairs.
 type PolicyResolution struct {
 	Permissions string `json:"permissions"`
 	// Sandboxed is a pointer so an unsandboxed subject records false rather
@@ -115,6 +118,28 @@ type PolicyResolution struct {
 	Sandboxed   *bool    `json:"sandboxed"`
 	SandboxMode string   `json:"sandbox_mode,omitempty"`
 	Hooks       []string `json:"hooks,omitempty"`
+}
+
+// Provides reports whether the subject meets a task capability.
+func (m SubjectManifest) Provides(c Capability) bool {
+	switch c {
+	case CapabilitySandbox:
+		return m.Policy.Sandboxed != nil && *m.Policy.Sandboxed
+	default:
+		return false
+	}
+}
+
+// MissingCapabilities lists what a task requires and the subject does not
+// provide, in the task's order.
+func (m SubjectManifest) MissingCapabilities(t Task) []Capability {
+	var missing []Capability
+	for _, c := range t.Capabilities {
+		if !m.Provides(c) {
+			missing = append(missing, c)
+		}
+	}
+	return missing
 }
 
 // HostProfile is the machine the trial ran on. It separates a regression from

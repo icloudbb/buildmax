@@ -102,6 +102,13 @@ func validateTask(task contract.Task) error {
 	default:
 		return fmt.Errorf("has unknown surface %q", task.Surface)
 	}
+	for _, c := range task.Capabilities {
+		if !contract.KnownCapability(c) {
+			// An unknown capability is a typo or a condition nothing checks;
+			// either way a trial would run without the condition it names.
+			return fmt.Errorf("requires unknown capability %q", c)
+		}
+	}
 	if task.Limits.WallSeconds <= 0 {
 		return fmt.Errorf("has no wall-time limit, so a stuck trial would consume the experiment")
 	}

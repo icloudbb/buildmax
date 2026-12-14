@@ -4,6 +4,9 @@ package sandbox
 
 import (
 	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -127,5 +130,83 @@ func TestSeatbeltWrap_ProcessLimitsPrefixTheCommand(t *testing.T) {
 	}
 	if !strings.HasSuffix(last, "id") {
 		t.Errorf("-c argument = %q, want the user's own command last", last)
+	}
+}
+
+// A workspace reached through a symlink must stay writable, and a deny rule
+// through one must still bind: Seatbelt matches the resolved path, and the
+// macOS temporary directory is under /var -> /private/var.
+func TestSeatbeltProfile_RulesCoverTheResolvedPath(t *testing.T) {
+	real := t.TempDir()
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(real, link); err != nil {
+		t.Fatalf("symlink: %v", err)
+	}
+	resolved, err := filepath.EvalSymlinks(real)
+	if err != nil {
+		t.Fatalf("resolve: %v", err)
+	}
+	p := WrapParams{
+		Workspace: link,
+		Cfg: config.SandboxConfig{
+			Enabled: true,
+			Filesystem: config.SandboxFSConfig{
+				DenyRead:   []string{filepath.Join(link, "secret")},
+				AllowWrite: []string{filepath.Join(link, "not-yet", "built")},
+			},
+		},
+	}
+	got := buildSeatbeltProfile(p)
+	for _, want := range []string{
+		`(allow file-write* (subpath "` + link + `"))`,
+		`(allow file-write* (subpath "` + resolved + `"))`,
+		`(deny file-read* (subpath "` + filepath.Join(resolved, "secret") + `"))`,
+		`(allow file-write* (subpath "` + filepath.Join(resolved, "not-yet", "built") + `"))`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("profile missing %q:\n---\n%s\n---", want, got)
+		}
+	}
+}
+
+// End to end against sandbox-exec: a command run in a workspace named through
+// a symlink can write there and still cannot write outside it.
+func TestSeatbeltWritesThroughASymlinkedWorkspace(t *testing.T) {
+	if _, err := exec.LookPath("sandbox-exec"); err != nil {
+		t.Skip("sandbox-exec not available")
+	}
+	real := t.TempDir()
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(real, link); err != nil {
+		t.Fatalf("symlink: %v", err)
+	}
+	outside := t.TempDir()
+
+	backend, err := newBackend("seatbelt")
+	if err != nil {
+		t.Fatalf("backend: %v", err)
+	}
+	defer func() { _ = backend.Close() }()
+
+	run := func(command string) error {
+		name, args, err := backend.Wrap(context.Background(), WrapParams{
+			Command: command, Shell: "/bin/bash", Workspace: link,
+			Cfg: config.SandboxConfig{Enabled: true},
+		})
+		if err != nil {
+			t.Fatalf("wrap: %v", err)
+		}
+		cmd := exec.Command(name, args...)
+		cmd.Dir = link
+		return cmd.Run()
+	}
+	if err := run("echo hi > inside.txt"); err != nil {
+		t.Errorf("writing inside a symlinked workspace failed: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(real, "inside.txt")); err != nil {
+		t.Errorf("inside.txt was not written: %v", err)
+	}
+	if err := run("echo hi > " + filepath.Join(outside, "outside.txt")); err == nil {
+		t.Error("a write outside the workspace succeeded")
 	}
 }

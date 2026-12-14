@@ -17,6 +17,7 @@ import (
 
 	"github.com/icloudbb/buildmax/evaluation/contract"
 	"github.com/icloudbb/buildmax/evaluation/trace"
+	"github.com/icloudbb/buildmax/internal/config"
 	"github.com/icloudbb/buildmax/internal/infra/workerclient"
 )
 
@@ -154,7 +155,11 @@ func (w *Worker) Run(ctx context.Context, tr Trial, bundleRoot string) (Result, 
 		"storage.*_backend":  "local_fs",
 	}
 
-	execErr := w.exec(runCtx, layout, token, args)
+	sandboxed := tr.Subject.Policy.Sandboxed != nil && *tr.Subject.Policy.Sandboxed
+	if sandboxed {
+		bundle.Reproduce.Environment[config.EnvKeyBuildmaxSandboxBackendInstalled] = "1"
+	}
+	execErr := w.exec(runCtx, layout, token, args, sandboxed)
 
 	// The outcome is what the worker reported to its server, never its exit
 	// code. A worker's exit status is a dispatch-level signal — a run that
@@ -401,7 +406,7 @@ func (w *Worker) writeServerConfig(layout workerLayout, controlPlaneURL string, 
 }
 
 // exec dispatches the worker the way a scheduler does.
-func (w *Worker) exec(ctx context.Context, layout workerLayout, token string, args []string) error {
+func (w *Worker) exec(ctx context.Context, layout workerLayout, token string, args []string, sandboxed bool) error {
 	// CommandContext kills rather than signalling, and that is deliberate. A
 	// worker asked to stop politely reports FAILED with "the worker was shut
 	// down", which is true of the process but not of the subject: a stop the
@@ -418,6 +423,15 @@ func (w *Worker) exec(ctx context.Context, layout workerLayout, token string, ar
 		"HOME=" + layout.home,
 		"PATH=" + os.Getenv("PATH"),
 		"BUILDMAX_RUN_TOKEN=" + token,
+	}
+	if sandboxed {
+		// The marker an official worker image sets, which selects the
+		// worker's own fail-closed sandbox baseline. It is set only for a
+		// subject that states a sandbox, after SandboxUnavailable has
+		// confirmed this host can confine one; were that wrong, the baseline's
+		// fail_if_unavailable refuses the run rather than letting it go
+		// unconfined, and the runner checks the boundary the run reports.
+		cmd.Env = append(cmd.Env, config.EnvKeyBuildmaxSandboxBackendInstalled+"=1")
 	}
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
