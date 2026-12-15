@@ -14,6 +14,56 @@ Unreleased entries live one per file under
 touch the same line. `./make changelog` prints what they currently say, and
 release preparation folds them into a dated section here.
 
+## [0.2.0-alpha.29] - 2026-12-15
+
+### Added
+
+- `buildmax plugin add --handoff` lets an Agent in a worker run continue with
+  the plugin it just added: when the run succeeds, the server starts the Task's
+  next run itself with the plugin loaded, and the Issue, chat, or Space
+  Assistant that started the work hears only the final result.
+
+- An Agent in a worker run can `buildmax plugin add` a plugin its Space allows to
+  its own Task, which the Task's next Continue loads, once a Space admin turns
+  on "Allow agents to add plugins" on the Space Plugins page.
+
+- `buildmax plugin add --path` lets an Agent in a worker run add a plugin
+  package of its own, from a private source or one it built, to its Task when
+  the Space's agents-adding-plugins setting is **Any package**; the package
+  passes the same checks as publishing and loads only while the setting stays.
+
+- `buildmax plugin search` and `buildmax plugin inspect` show the plugins a
+  Space lets its runs use and what a release would add, read-only; an Agent in a
+  worker run uses them through Bash for its own Space.
+
+- Remote Control in Portal shows a session turn by turn — the message that
+  started each, its tool calls as they run, and its reply — and offers Stop
+  only while a turn is running; the TUI marks a message or Stop from a device.
+
+### Changed
+
+- The Space setting for agents adding plugins is now **Off**, **Catalog only**,
+  or **Any package** (`plugin_acquisition` `off`, `catalog`, `any`); a Space
+  that had it set to `allowed` reads as off until an admin chooses again.
+
+### Fixed
+
+- A Task's **View trace** opened right after a Continue now shows the run that
+  Continue started, with its own input, instead of the previous run.
+
+- On macOS, sandboxed Bash commands can now write in a workspace under `/tmp`
+  or another symlinked path; before, every write there was denied.
+
+### Security
+
+- Restoring a workspace checkpoint refuses an archive whose symlinks chain an
+  entry outside the restore directory, and every restore write is now confined
+  to that directory at the filesystem level.
+
+- On macOS, a sandbox `deny_read` or `deny_write` rule naming a path under a
+  symlink, such as `/tmp` or `/etc`, is now enforced; before, Seatbelt never
+  matched it.
+
 ## [0.2.0-alpha.28] - 2026-12-12
 
 ### Changed
@@ -4276,7 +4326,8 @@ its Portal image exists. This version replaces it.
 - Linux, macOS, and Windows archives with checksums and third-party notices.
 - Multi-architecture Linux container image published to GHCR.
 
-[Unreleased]: https://github.com/icloudbb/buildmax/compare/v0.2.0-alpha.28...HEAD
+[Unreleased]: https://github.com/icloudbb/buildmax/compare/v0.2.0-alpha.29...HEAD
+[0.2.0-alpha.29]: https://github.com/icloudbb/buildmax/compare/v0.2.0-alpha.28...v0.2.0-alpha.29
 [0.2.0-alpha.28]: https://github.com/icloudbb/buildmax/compare/v0.2.0-alpha.27...v0.2.0-alpha.28
 [0.2.0-alpha.27]: https://github.com/icloudbb/buildmax/compare/v0.2.0-alpha.26...v0.2.0-alpha.27
 [0.2.0-alpha.26]: https://github.com/icloudbb/buildmax/compare/v0.2.0-alpha.25...v0.2.0-alpha.26
