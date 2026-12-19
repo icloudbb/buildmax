@@ -1361,6 +1361,11 @@ func (a *AgentApp) runTurn(ctx context.Context, sess *SessionContext, prompt str
 			Workspace: a.workspace.Root(),
 			Prompt:    prompt,
 		})
+		// This hook runs before RunLoop, so its executions are put in the
+		// run's trace here rather than by the loop's own hook dispatch.
+		for _, e := range agent.HookRunEvents(agent.HookInput{Event: agent.HookUserPromptSubmit}, promptHook) {
+			recorder.Record(e)
+		}
 		if promptHook.Blocked() {
 			reason := promptHook.Reason
 			if reason == "" {

@@ -3,6 +3,7 @@ package hook
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"time"
 
 	"github.com/icloudbb/buildmax/internal/core/agent"
@@ -50,4 +51,11 @@ func truncate(s string, max int) string {
 		return s
 	}
 	return s[:max] + "..."
+}
+
+// failOpen is the result of a hook that decided nothing because it could not
+// run or answer. The action goes ahead, and the reason travels with the result
+// so a run's trace records the hook as failed rather than as having allowed it.
+func failOpen(format string, args ...any) agent.HookOutput {
+	return agent.HookOutput{Error: fmt.Sprintf(format, args...)}
 }

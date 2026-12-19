@@ -33,18 +33,18 @@ func (MCPDriver) Type() string { return corehook.TypeMCP }
 func (d *MCPDriver) Run(ctx context.Context, entry corehook.Entry, in agent.HookInput) agent.HookOutput {
 	if d == nil || d.caller == nil {
 		componentLog().Warn("mcp_tool driver has no caller; failing open", "event", in.Event)
-		return agent.HookOutput{}
+		return failOpen("no MCP connection is available to hooks")
 	}
 	if entry.Server == "" || entry.Tool == "" {
 		componentLog().Warn("mcp_tool entry missing server or tool",
 			"event", in.Event, "server", entry.Server, "tool", entry.Tool)
-		return agent.HookOutput{}
+		return failOpen("the hook names no server or tool")
 	}
 
 	mcpInput, err := materializeMCPInput(entry.Input, in)
 	if err != nil {
 		componentLog().Warn("build mcp input failed; failing open", "event", in.Event, "err", err)
-		return agent.HookOutput{}
+		return failOpen("build the tool input: %v", err)
 	}
 
 	callCtx, cancel := context.WithTimeout(ctx, resolveTimeout(entry.Timeout))
@@ -58,7 +58,7 @@ func (d *MCPDriver) Run(ctx context.Context, entry corehook.Entry, in agent.Hook
 			"tool", entry.Tool,
 			"err", err,
 		)
-		return agent.HookOutput{}
+		return failOpen("tool call failed: %v", err)
 	}
 
 	out, ok := parseHookOutput([]byte(result))

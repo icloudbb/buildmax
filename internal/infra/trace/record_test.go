@@ -202,3 +202,56 @@ func TestRecordFromEvent_RedactsSecretValuesFromErrorsAndDenials(t *testing.T) {
 		}
 	}
 }
+
+// A hook_run record says which hook ran and what it decided. Its identity is
+// configuration an operator wrote and its reason is the hook's own output, so
+// both are free text that can carry a secret.
+func TestRecordFromEvent_HookRun(t *testing.T) {
+	blocked, ok := recordFromEvent(agent.Event{
+		Kind:       agent.EventHookRun,
+		ToolName:   "Bash",
+		ToolCallID: "c1",
+		Hook: &agent.HookRun{
+			Event:    agent.HookPreToolUse,
+			Type:     "command",
+			Matcher:  "^Bash$",
+			Hook:     "check --token Bearer secrettoken123456",
+			Decision: agent.HookDecisionBlock,
+			Reason:   strings.Repeat("r", 100) + " Bearer secrettoken123456",
+			Duration: 1500 * time.Millisecond,
+		},
+	}, 64, nil)
+	if !ok || blocked.Type != "hook_run" {
+		t.Fatalf("record = %+v, ok = %v", blocked, ok)
+	}
+	if blocked.HookEvent != "PreToolUse" || blocked.HookType != "command" || blocked.Matcher != "^Bash$" ||
+		blocked.Decision != "block" || blocked.DurationMS != 1500 || blocked.Tool != "Bash" || blocked.ToolCallID != "c1" {
+		t.Errorf("record = %+v", blocked)
+	}
+	if strings.Contains(blocked.Hook, "secrettoken123456") {
+		t.Errorf("hook identity not redacted: %q", blocked.Hook)
+	}
+	if !strings.Contains(blocked.Reason, "truncated") {
+		t.Errorf("reason not bounded: %q", blocked.Reason)
+	}
+
+	allowed, _ := recordFromEvent(agent.Event{Kind: agent.EventHookRun, Hook: &agent.HookRun{Event: agent.HookStop}}, 64, nil)
+	if allowed.Decision != "allow" {
+		t.Errorf("an allowing hook's decision = %q, want allow", allowed.Decision)
+	}
+
+	failed, _ := recordFromEvent(agent.Event{Kind: agent.EventHookRun, Hook: &agent.HookRun{
+		Event: agent.HookPreToolUse,
+		Error: "exited with code 3: Bearer secrettoken123456",
+	}}, defaultMaxFieldBytes, nil)
+	if failed.Decision != "" {
+		t.Errorf("a hook that failed open decided %q, want no decision", failed.Decision)
+	}
+	if failed.Error == "" || strings.Contains(failed.Error, "secrettoken123456") {
+		t.Errorf("error = %q, want it present and redacted", failed.Error)
+	}
+
+	if _, ok := recordFromEvent(agent.Event{Kind: agent.EventHookRun}, defaultMaxFieldBytes, nil); ok {
+		t.Error("a hook_run event without a hook should not be recorded")
+	}
+}

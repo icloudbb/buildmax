@@ -1,6 +1,9 @@
 package agent
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // HookEvent names the lifecycle point at which a hook fires.
 //
@@ -156,6 +159,31 @@ const (
 type HookOutput struct {
 	Decision HookDecision `json:"decision,omitempty"`
 	Reason   string       `json:"reason,omitempty"`
+
+	// Error is why a single hook failed open: it could not run or its answer
+	// could not be read, so it decided nothing and the action went ahead. Set
+	// by a driver, never read from a hook's own output.
+	Error string `json:"-"`
+	// Runs is every hook that executed for this event, in order, set by the
+	// runner that dispatched them. It is what lets a trace say a hook ran
+	// rather than only that something was blocked.
+	Runs []HookRun `json:"-"`
+}
+
+// HookRun is one configured hook's execution for one event.
+type HookRun struct {
+	Event HookEvent
+	// Type is the transport: command, http, mcp_tool, or prompt.
+	Type    string
+	Matcher string
+	// Hook identifies which configured hook ran: its command, URL, server and
+	// tool, or model. It can carry a secret, so a recorder redacts it.
+	Hook     string
+	Decision HookDecision
+	Reason   string
+	Duration time.Duration
+	// Error is set when the hook failed open.
+	Error string
 }
 
 // Blocked reports whether the output asks the caller to stop the upcoming action.
@@ -173,11 +201,38 @@ type HookRunner interface {
 
 // runHook is a small helper that respects a nil runner (treating it as Noop) so call
 // sites in agent.go stay compact.
-func runHook(ctx context.Context, runner HookRunner, in HookInput) HookOutput {
-	if runner == nil {
+//
+// Every hook that ran is reported on the run's event stream, so its trace
+// records hook execution and not only the denials a hook caused.
+func runHook(ctx context.Context, opts RunLoopOpts, in HookInput) HookOutput {
+	if opts.Hooks == nil {
 		return HookOutput{}
 	}
-	return runner.Run(ctx, in)
+	out := opts.Hooks.Run(ctx, in)
+	for _, e := range HookRunEvents(in, out) {
+		emit(opts.EventSink, e)
+	}
+	return out
+}
+
+// HookRunEvents converts the hooks that ran for one event into EventHookRun
+// events. A caller dispatching hooks outside RunLoop uses it to put them in the
+// same run's trace.
+func HookRunEvents(in HookInput, out HookOutput) []Event {
+	if len(out.Runs) == 0 {
+		return nil
+	}
+	events := make([]Event, 0, len(out.Runs))
+	for i := range out.Runs {
+		run := out.Runs[i]
+		events = append(events, Event{
+			Kind:       EventHookRun,
+			ToolName:   in.ToolName,
+			ToolCallID: in.ToolCallID,
+			Hook:       &run,
+		})
+	}
+	return events
 }
 
 // baseHookInput builds a HookInput pre-populated with the per-run attribution

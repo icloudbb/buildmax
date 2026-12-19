@@ -161,7 +161,8 @@ terminal `run_end`:
 | `plugins` | Always — which plugins the run loaded, and for one installed from a Git checkout its commit and whether the working tree was dirty |
 | `llm_start` / `llm_end` | Each model call |
 | `tool_start` / `tool_end` | Each tool call: its arguments on `tool_start`, its result on `tool_end`, paired by `tool_call_id` |
-| `tool_denied` | A tool call was blocked — by a hook, or by permission |
+| `tool_denied` | A tool call was blocked. `deny_reason` says by what: `hook`, `policy` (a permission rule), `user` (refused at the approval prompt), `loop_guard` (the same call repeated), or `unknown_tool` |
+| `hook_run` | A configured hook ran: which event and hook, how long it took, and its `decision` (`allow` or `block`) with the hook's reason. A hook that failed has `error` instead of a decision, and the run went ahead without it |
 | `context_compacted` | The conversation was compacted, with what the summarization itself cost |
 | `run_end` | The run finished, with its totals, an error message if it failed, and a `delegated` breakdown when it started subagent runs |
 
@@ -174,6 +175,9 @@ jq -r 'select(.type=="tool_start") | .tool' \
 
 # what got blocked
 jq 'select(.type=="tool_denied")' ~/.buildmax/sessions/<session>/traces/*.jsonl
+
+# which hooks ran, and any that failed
+jq 'select(.type=="hook_run") | {hook_event, hook, decision, error}' ~/.buildmax/sessions/<session>/traces/*.jsonl
 
 # how the run ended
 jq 'select(.type=="run_end")' ~/.buildmax/sessions/<session>/traces/<run>.jsonl

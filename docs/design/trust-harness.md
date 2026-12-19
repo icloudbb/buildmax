@@ -176,8 +176,10 @@ Coverage against the full §3.3 target (✅ = in phase 1):
 - context compaction — ✅ `context_compacted`
 - errors — ✅ `run_end.error`; retries are not surfaced by the event stream yet
 - token usage and timing — ✅ per-call tokens, tool duration, record timestamps
-- approval decisions — partial: only `tool_denied` (reason `hook`/`user`)
-- hook execution — ❌ needs dedicated hook events
+- approval decisions — partial: a refusal is `tool_denied` with
+  `deny_reason` `user`, apart from `policy` and `hook`; a grant is not recorded
+- hook execution — ✅ `hook_run`, one per hook that ran, with its decision,
+  duration, and the error of one that failed open
 - file changes — ❌ needs file-change events
 - subagent parent/child relationships — ✅ each subagent trace carries its
   immediate parent's `parent_run_id`
@@ -187,7 +189,7 @@ Coverage against the full §3.3 target (✅ = in phase 1):
   Per-command boundary decisions and violations are still ❌ (see §3.2)
 - memory and instruction sources used for the run — ❌ deferred
 
-The records marked ❌ above (hook execution, file changes, per-command boundary
+The records marked ❌ above (file changes, per-command boundary
 decisions, and the memory/instruction sources a run loaded) are the trace work
 that genuinely remains; see [durable-run-trace.md](./durable-run-trace.md) §7.
 They enrich diagnostics but are not R0 acceptance gates (§6). A trace

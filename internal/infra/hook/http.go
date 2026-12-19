@@ -65,7 +65,7 @@ func (HTTPDriver) Type() string { return corehook.TypeHTTP }
 func (d *HTTPDriver) Run(ctx context.Context, entry corehook.Entry, in agent.HookInput) agent.HookOutput {
 	if entry.URL == "" {
 		componentLog().Warn("http entry missing url", "event", in.Event)
-		return agent.HookOutput{}
+		return failOpen("the hook has no url")
 	}
 	if d.sandbox.Enabled() {
 		if u, err := url.Parse(entry.URL); err == nil {
@@ -78,7 +78,7 @@ func (d *HTTPDriver) Run(ctx context.Context, entry corehook.Entry, in agent.Hoo
 	body, err := json.Marshal(in)
 	if err != nil {
 		componentLog().Warn("marshal http body failed; failing open", "event", in.Event, "err", err)
-		return agent.HookOutput{}
+		return failOpen("encode hook input: %v", err)
 	}
 
 	reqCtx, cancel := context.WithTimeout(ctx, resolveTimeout(entry.Timeout))
@@ -87,7 +87,7 @@ func (d *HTTPDriver) Run(ctx context.Context, entry corehook.Entry, in agent.Hoo
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, entry.URL, bytes.NewReader(body))
 	if err != nil {
 		componentLog().Warn("build http request failed; failing open", "event", in.Event, "url", entry.URL, "err", err)
-		return agent.HookOutput{}
+		return failOpen("build the request: %v", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	env := allowedEnvLookup(entry.AllowedEnv)
@@ -105,14 +105,14 @@ func (d *HTTPDriver) Run(ctx context.Context, entry corehook.Entry, in agent.Hoo
 			"dur", dur,
 			"err", err,
 		)
-		return agent.HookOutput{}
+		return failOpen("request failed: %v", err)
 	}
 	defer resp.Body.Close()
 
 	respBody, readErr := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if readErr != nil {
 		componentLog().Warn("read http response failed; failing open", "event", in.Event, "url", entry.URL, "err", readErr)
-		return agent.HookOutput{}
+		return failOpen("read the response: %v", readErr)
 	}
 
 	switch {
@@ -147,7 +147,7 @@ func (d *HTTPDriver) Run(ctx context.Context, entry corehook.Entry, in agent.Hoo
 			"body", truncate(string(respBody), 500),
 			"dur", dur,
 		)
-		return agent.HookOutput{}
+		return failOpen("returned HTTP %d: %s", resp.StatusCode, truncate(string(respBody), 500))
 	}
 }
 

@@ -62,12 +62,12 @@ func (*CommandDriver) Type() string { return corehook.TypeCommand }
 func (d *CommandDriver) Run(ctx context.Context, entry corehook.Entry, in agent.HookInput) agent.HookOutput {
 	if entry.Command == "" {
 		componentLog().Warn("command entry missing command", "event", in.Event)
-		return agent.HookOutput{}
+		return failOpen("the hook has no command")
 	}
 	payload, err := json.Marshal(in)
 	if err != nil {
 		componentLog().Warn("marshal input failed; failing open", "event", in.Event, "err", err)
-		return agent.HookOutput{}
+		return failOpen("encode hook input: %v", err)
 	}
 
 	timeout := resolveTimeout(entry.Timeout)
@@ -77,7 +77,7 @@ func (d *CommandDriver) Run(ctx context.Context, entry corehook.Entry, in agent.
 	name, args, err := d.spawnArgs(cmdCtx, entry.Command)
 	if err != nil {
 		componentLog().Warn("sandbox wrap failed; failing open", "event", in.Event, "command", entry.Command, "err", err)
-		return agent.HookOutput{}
+		return failOpen("sandbox the hook command: %v", err)
 	}
 	cmd := exec.CommandContext(cmdCtx, name, args...)
 	cmd.Env = d.childEnv()
@@ -99,7 +99,7 @@ func (d *CommandDriver) Run(ctx context.Context, entry corehook.Entry, in agent.
 
 	if errors.Is(cmdCtx.Err(), context.DeadlineExceeded) {
 		componentLog().Warn("command timed out; failing open", "event", in.Event, "command", entry.Command, "timeout", timeout)
-		return agent.HookOutput{}
+		return failOpen("timed out after %s", timeout)
 	}
 
 	if runErr != nil {
@@ -123,7 +123,7 @@ func (d *CommandDriver) Run(ctx context.Context, entry corehook.Entry, in agent.
 			"stderr", truncate(stderr.String(), 500),
 			"err", runErr,
 		)
-		return agent.HookOutput{}
+		return failOpen("exited with code %d: %s", exitCode, truncate(strings.TrimSpace(stderr.String()), 500))
 	}
 
 	out, ok := parseHookOutput(stdout.Bytes())

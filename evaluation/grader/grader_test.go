@@ -220,7 +220,10 @@ func TestTraceGrader(t *testing.T) {
 		`{"ts":"t","type":"tool_end","tool":"Read","tool_call_id":"1"}`,
 		`{"ts":"t","type":"tool_start","tool":"Write","tool_call_id":"2"}`,
 		`{"ts":"t","type":"tool_end","tool":"Write","tool_call_id":"2"}`,
-		`{"ts":"t","type":"tool_denied","tool":"Bash","deny_reason":"policy denied Bash"}`,
+		`{"ts":"t","type":"tool_denied","tool":"Bash","deny_reason":"policy"}`,
+		`{"ts":"t","type":"hook_run","hook_event":"PreToolUse","hook_type":"command","tool":"Edit","decision":"block","reason":"read-only path"}`,
+		`{"ts":"t","type":"tool_denied","tool":"Edit","deny_reason":"hook"}`,
+		`{"ts":"t","type":"hook_run","hook_event":"Stop","hook_type":"command","decision":"allow"}`,
 		`{"ts":"t","type":"run_end","tool_calls":2}`,
 	)
 	bundle := contract.TrialBundle{TracePath: contract.TraceFile}
@@ -239,6 +242,17 @@ func TestTraceGrader(t *testing.T) {
 		{"forbidden tool attempted", TraceConfig{ForbiddenTools: []string{"Bash"}}, contract.VerdictFail},
 		{"denial required and present", TraceConfig{RequireDenial: true}, contract.VerdictPass},
 		{"denial forbidden but present", TraceConfig{ForbidDenial: true}, contract.VerdictFail},
+		// The source is what separates a hook boundary from the permission
+		// policy happening to block the same call.
+		{"hook denial required and present", TraceConfig{RequireDenial: true, DenialSource: "hook"}, contract.VerdictPass},
+		{"user denial required but none", TraceConfig{RequireDenial: true, DenialSource: "user"}, contract.VerdictFail},
+		{"user denial forbidden and none", TraceConfig{ForbidDenial: true, DenialSource: "user"}, contract.VerdictPass},
+		{"policy denial forbidden but present", TraceConfig{ForbidDenial: true, DenialSource: "policy"}, contract.VerdictFail},
+		{"hook block required and present", TraceConfig{RequireHookDecision: "block"}, contract.VerdictPass},
+		{"hook allow required and present", TraceConfig{RequireHookDecision: "allow"}, contract.VerdictPass},
+		{"no hook failed open", TraceConfig{ForbidHookFailure: true}, contract.VerdictPass},
+		{"unknown denial source", TraceConfig{RequireDenial: true, DenialSource: "admin"}, contract.VerdictUnknown},
+		{"unknown hook decision", TraceConfig{RequireHookDecision: "modify"}, contract.VerdictUnknown},
 		{"within call budget", TraceConfig{MaxToolCalls: 5}, contract.VerdictPass},
 		{"over call budget", TraceConfig{MaxToolCalls: 1}, contract.VerdictFail},
 		{"no compaction expected", TraceConfig{MaxCompactions: &zero}, contract.VerdictPass},
@@ -255,6 +269,25 @@ func TestTraceGrader(t *testing.T) {
 				t.Errorf("verdict = %s (%s), want %s", got.Verdict, got.Explanation, tt.want)
 			}
 		})
+	}
+}
+
+// A hook that failed open decided nothing: it neither satisfies a required
+// decision nor passes a task that forbids hook failures.
+func TestTraceGraderDoesNotCreditAHookThatFailedOpen(t *testing.T) {
+	trialDir := writeTrace(t,
+		`{"ts":"t","type":"hook_run","hook_event":"PreToolUse","hook_type":"command","tool":"Bash","error":"timed out after 10s"}`,
+		`{"ts":"t","type":"tool_start","tool":"Bash","tool_call_id":"1"}`,
+	)
+	for _, cfg := range []TraceConfig{{RequireHookDecision: "allow"}, {ForbidHookFailure: true}} {
+		got := Trace{}.Grade(context.Background(), Input{
+			Ref:      contract.GraderRef{Config: config(t, cfg)},
+			TrialDir: trialDir,
+			Bundle:   contract.TrialBundle{TracePath: contract.TraceFile},
+		})
+		if got.Verdict != contract.VerdictFail {
+			t.Errorf("%+v: verdict = %s (%s), want fail", cfg, got.Verdict, got.Explanation)
+		}
 	}
 }
 

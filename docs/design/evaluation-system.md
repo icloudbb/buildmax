@@ -384,9 +384,9 @@ These inspect structured events rather than prose:
 - subagent lineage and inherited policy; and
 - boundary or redaction violations.
 
-The current durable trace does not yet express every desired event. Missing hook execution,
-file-change, per-command boundary, and retry evidence should remain explicit gaps rather than be
-inferred from free text.
+The current durable trace does not yet express every desired event. Missing file-change,
+per-command boundary, and retry evidence should remain explicit gaps rather than be inferred from
+free text.
 
 ### 10.3 Model graders
 
@@ -808,19 +808,18 @@ This is the inventory section 20 requires before grading design is fixed. It was
 | Extension provenance | `plugins`, with repository-plugin mutability | MCP servers and skills are not separately named |
 | Sandbox boundary | `sandbox_boundary`, once per run, `sandboxed` explicitly false rather than absent | No per-command decision |
 | Tool use and argument scope | `tool_start`, `tool_end` with duration | Args and results are bounded at 4096 bytes, so a large-payload assertion cannot rely on them |
-| Blocked call | `tool_denied` with `deny_reason` | `summary.go` collapses hook denial and policy denial into one `Denied`; a trace grader that must distinguish them has to parse the reason string |
+| Blocked call | `tool_denied` whose `deny_reason` is a closed source label (`policy`, `user`, `hook`, `loop_guard`, `unknown_tool`); the trace grader's `denial_source` asserts on it | None. An earlier audit read it as free text; it never was |
 | Context pressure and looping | `iter_start`, `llm_start`, `context_compacted` | None |
 | Token, cache, and cost accounting | `llm_end` per call and cumulative, `run_end` totals, `cost_incomplete` | None |
 | Mid-run instruction changes | `user_input`, `user_input_blocked` | None |
-| Hook execution | Absent | Required before the trust and control suite is credible |
+| Hook execution | `hook_run`, one per hook that ran, with its decision, duration, and fail-open error; the trace grader's `require_hook_decision` and `forbid_hook_failure` assert on it | None |
 | File changes | Absent; inferable only from bounded tool arguments | Required before outcome grading can attribute a change |
 | LLM retry and provider error | Absent | Required before reliability separates provider noise from Agent behavior |
 
-The slice proceeds on what exists. Capability, reliability, and the permission half of trust
-are gradable today. Hook execution and file-change events are prerequisites for the trust and
-control suite, not for the slice, and they belong to
-[trust harness](trust-harness.md) and [durable run trace](durable-run-trace.md) follow-ups
-rather than being added here in passing.
+The slice proceeds on what exists. Capability, reliability, and trust over permissions and
+hooks are gradable today. File-change events remain a prerequisite for attributing a change in
+outcome grading, and they belong to [trust harness](trust-harness.md) and
+[durable run trace](durable-run-trace.md) follow-ups rather than being added here in passing.
 
 ### 18.3 Black-box adapter sketch
 
@@ -919,9 +918,9 @@ adapter answering its own model would report on the mock rather than on the subj
 Five things the slice found are worth carrying forward. Killing a subject at its budget does not
 end the call: the process dies but its output pipes stay open through any grandchild it started,
 so an unbounded wait turns the one status designed to bound a run into the thing that never
-returns. And the durable trace does not distinguish a hook denial from a policy denial, so a
-trust grader asserting on one has to read the reason string; section 18.2 lists that gap, and the
-first real trust suite is where it stops being tolerable.
+returns. And a trust grader has to tell a hook denial from a policy denial; the trace always
+named the source in `deny_reason`, and the grader now asserts on it and on the hook's own
+`hook_run` record (section 18.2).
 
 A grader command and an oracle both resolve against the task directory and both run with the
 workspace as their working directory, so a relative suite path resolved against the workspace —
