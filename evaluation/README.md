@@ -81,7 +81,11 @@ than the agent, and is rejected without spending a token.
 ```
 
 `turns` is a list because a task may be a conversation; a single-turn task has
-one entry. `limits` are stop conditions, not targets — exhausting one is
+one entry. `local-revise-on-second-turn` is the example of two: its graders
+check the state the second turn asked for, so a run that kept the first turn's
+answer fails. `environment` names what a task needs from the host beyond the
+subject, such as the POSIX tools `local-query-a-background-service` uses;
+changing it is a new task version. `limits` are stop conditions, not targets — exhausting one is
 recorded as `timed_out`, not as a grader failure. A `required: false` grader
 reports a dimension without deciding the outcome.
 
