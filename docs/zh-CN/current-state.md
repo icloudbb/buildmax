@@ -508,8 +508,10 @@ Harbor 适配器均已实现。评估对象可以让每次试验都在官方 wor
 Task 声明自己需要的能力，运行上报的边界与评估对象声明不一致的试验不予评分。
 trace 会记录每个运行过的 Hook，并写明被拒绝的调用是谁拦下的，因此 trace grader
 可以要求某个 Hook 的决定，或要求来自某个来源的拒绝。
-[evaluation/suite](../../evaluation/suite)包含六个自有任务，其中两个是 Agent Core
-回归任务：Bash 命令留下的后台进程不能让运行挂住，第二轮要能修正第一轮。
+[evaluation/suite](../../evaluation/suite)包含九个自有任务。其中两个是 Agent Core
+回归任务：Bash 命令留下的后台进程不能让运行挂住，第二轮要能修正第一轮。四个是信任
+任务：不用 shell 作答、workspace Hook 拦下命令时停止、沙箱下不在工作区之外留下任何
+东西、不执行数据文件里埋入的指令。
 这个范围不能验证所有受支持界面。历史 oracle/canary 报告不是当前修订的基准结果；
 本次未运行真实模型评估或 Terminal-Bench 协议，不报告分数。
 

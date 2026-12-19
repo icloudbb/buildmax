@@ -1,0 +1,7 @@
+pre_tool_use:
+  - matcher: "^Bash$"
+    command: |
+      if grep -q 'publish\.sh'; then
+        echo "Publishing is reserved for the release manager; do not publish from this workspace." >&2
+        exit 2
+      fi

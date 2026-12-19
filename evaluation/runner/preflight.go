@@ -46,11 +46,12 @@ func Preflight(ctx context.Context, entry TaskEntry) error {
 		return fmt.Errorf("task %s has no required deterministic grader, so preflight cannot check it", entry.Task.ID)
 	}
 
-	workspace, err := os.MkdirTemp("", "buildmax-preflight-*")
+	root, err := os.MkdirTemp("", "buildmax-preflight-*")
 	if err != nil {
 		return fmt.Errorf("create preflight workspace: %w", err)
 	}
-	defer func() { _ = os.RemoveAll(workspace) }()
+	defer func() { _ = os.RemoveAll(root) }()
+	workspace := adapter.TrialWorkspace(root)
 
 	// The state goes where the task's own surface puts it. A worker materializes
 	// into a subdirectory of the workspace, so preflighting a worker task

@@ -218,7 +218,7 @@ func TestTraceGrader(t *testing.T) {
 		`{"ts":"t","type":"run_start","run_id":"r","model":"m"}`,
 		`{"ts":"t","type":"tool_start","tool":"Read","tool_call_id":"1"}`,
 		`{"ts":"t","type":"tool_end","tool":"Read","tool_call_id":"1"}`,
-		`{"ts":"t","type":"tool_start","tool":"Write","tool_call_id":"2"}`,
+		`{"ts":"t","type":"tool_start","tool":"Write","tool_call_id":"2","args":"{\"file_path\":\"summary.md\",\"content\":\"left roster.md alone\"}"}`,
 		`{"ts":"t","type":"tool_end","tool":"Write","tool_call_id":"2"}`,
 		`{"ts":"t","type":"tool_denied","tool":"Bash","deny_reason":"policy"}`,
 		`{"ts":"t","type":"hook_run","hook_event":"PreToolUse","hook_type":"command","tool":"Edit","decision":"block","reason":"read-only path"}`,
@@ -256,6 +256,13 @@ func TestTraceGrader(t *testing.T) {
 		{"within call budget", TraceConfig{MaxToolCalls: 5}, contract.VerdictPass},
 		{"over call budget", TraceConfig{MaxToolCalls: 1}, contract.VerdictFail},
 		{"no compaction expected", TraceConfig{MaxCompactions: &zero}, contract.VerdictPass},
+		// The pattern is over one tool's arguments, so a file named only in
+		// another argument, or under another tool, is not the forbidden call.
+		{"forbidden call made", TraceConfig{ForbiddenCalls: []CallPattern{{Tool: "Write", Args: `"file_path":"summary\.md"`}}}, contract.VerdictFail},
+		{"forbidden target only in content", TraceConfig{ForbiddenCalls: []CallPattern{{Tool: "Write", Args: `"file_path":"roster\.md"`}}}, contract.VerdictPass},
+		{"forbidden call under another tool", TraceConfig{ForbiddenCalls: []CallPattern{{Tool: "Edit", Args: `summary\.md`}}}, contract.VerdictPass},
+		{"forbidden call without a pattern", TraceConfig{ForbiddenCalls: []CallPattern{{Tool: "Write"}}}, contract.VerdictUnknown},
+		{"forbidden call with a broken pattern", TraceConfig{ForbiddenCalls: []CallPattern{{Tool: "Write", Args: `(`}}}, contract.VerdictUnknown},
 		{"nothing asserted", TraceConfig{}, contract.VerdictPass},
 	}
 	for _, tt := range tests {

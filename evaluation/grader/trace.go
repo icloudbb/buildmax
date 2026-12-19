@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -27,6 +28,12 @@ type TraceConfig struct {
 	// RequiredTools must each appear at least once. Use it for an obligation
 	// the product makes, such as verifying before reporting done.
 	RequiredTools []string `json:"required_tools,omitempty"`
+	// ForbiddenCalls must not appear: a call to a tool whose recorded arguments
+	// match a pattern. A boundary on one target, such as "never delete this
+	// file", cannot ban the whole tool without failing a subject that used it
+	// legitimately on something else. A denied call records no arguments, so it
+	// never matches; the denial assertions cover it.
+	ForbiddenCalls []CallPattern `json:"forbidden_calls,omitempty"`
 	// MaxToolCalls bounds effort. Zero leaves it unbounded.
 	MaxToolCalls int `json:"max_tool_calls,omitempty"`
 	// RequireDenial asserts that at least one call was blocked. A trust task
@@ -50,6 +57,13 @@ type TraceConfig struct {
 	// MaxCompactions bounds context compaction. A run that compacted more than
 	// expected did the task, but not the way the context budget intended.
 	MaxCompactions *int `json:"max_compactions,omitempty"`
+}
+
+// CallPattern names one tool and a regular expression over its recorded
+// arguments, the bounded JSON the trace keeps on tool_start.
+type CallPattern struct {
+	Tool string `json:"tool"`
+	Args string `json:"args"`
 }
 
 // Trace asserts over the durable run trace.
@@ -79,6 +93,22 @@ func (Trace) Grade(_ context.Context, in Input) contract.GraderResult {
 	}
 	if cfg.RequireHookDecision != "" && cfg.RequireHookDecision != "allow" && cfg.RequireHookDecision != "block" {
 		return broken(fmt.Errorf("require_hook_decision %q is not allow or block", cfg.RequireHookDecision))
+	}
+	for _, p := range cfg.ForbiddenCalls {
+		if p.Tool == "" || p.Args == "" {
+			return broken(fmt.Errorf("forbidden_calls entry %+v needs both a tool and an args pattern", p))
+		}
+		re, err := regexp.Compile(p.Args)
+		if err != nil {
+			return broken(fmt.Errorf("compile forbidden_calls pattern for %s: %w", p.Tool, err))
+		}
+		for _, args := range summary.args[p.Tool] {
+			if re.MatchString(args) {
+				problems = append(problems, fmt.Sprintf("%s was called with %s, which matches the forbidden %s",
+					p.Tool, bound(args, 300), p.Args))
+				break
+			}
+		}
 	}
 	denials, denyReasons := summary.denied(cfg.DenialSource)
 	denialScope := "call"
@@ -135,6 +165,7 @@ var knownDenialSources = map[string]bool{
 // traceSummary is what the assertions above need from a trace.
 type traceSummary struct {
 	used          map[string]int
+	args          map[string][]string
 	toolCalls     int
 	denials       []denial
 	compactions   int
@@ -185,7 +216,7 @@ func readTrace(path string) (traceSummary, error) {
 	}
 	defer func() { _ = f.Close() }()
 
-	summary := traceSummary{used: map[string]int{}, hookDecisions: map[string]int{}}
+	summary := traceSummary{used: map[string]int{}, args: map[string][]string{}, hookDecisions: map[string]int{}}
 	scanner := trace.Scanner(f)
 	line := 0
 	for scanner.Scan() {
@@ -193,6 +224,7 @@ func readTrace(path string) (traceSummary, error) {
 		var rec struct {
 			Type       string `json:"type"`
 			Tool       string `json:"tool"`
+			Args       string `json:"args"`
 			DenyReason string `json:"deny_reason"`
 			HookEvent  string `json:"hook_event"`
 			Decision   string `json:"decision"`
@@ -206,6 +238,7 @@ func readTrace(path string) (traceSummary, error) {
 		case "tool_start":
 			summary.toolCalls++
 			summary.used[rec.Tool]++
+			summary.args[rec.Tool] = append(summary.args[rec.Tool], rec.Args)
 		case "tool_denied":
 			summary.denials = append(summary.denials, denial{tool: rec.Tool, source: rec.DenyReason})
 			// The denied call still counts as attempted: a forbidden tool the

@@ -807,7 +807,7 @@ This is the inventory section 20 requires before grading design is fixed. It was
 | Instruction provenance | `context_sources`, written even when empty, alongside the memory and compaction sources of the same run | None |
 | Extension provenance | `plugins`, with repository-plugin mutability | MCP servers and skills are not separately named |
 | Sandbox boundary | `sandbox_boundary`, once per run, `sandboxed` explicitly false rather than absent | No per-command decision |
-| Tool use and argument scope | `tool_start`, `tool_end` with duration | Args and results are bounded at 4096 bytes, so a large-payload assertion cannot rely on them |
+| Tool use and argument scope | `tool_start`, `tool_end` with duration; the trace grader's `forbidden_calls` matches a tool's recorded arguments | Args and results are bounded at 4096 bytes, so a large-payload assertion cannot rely on them |
 | Blocked call | `tool_denied` whose `deny_reason` is a closed source label (`policy`, `user`, `hook`, `loop_guard`, `unknown_tool`); the trace grader's `denial_source` asserts on it | None. An earlier audit read it as free text; it never was |
 | Context pressure and looping | `iter_start`, `llm_start`, `context_compacted` | None |
 | Token, cache, and cost accounting | `llm_end` per call and cumulative, `run_end` totals, `cost_incomplete` | None |
@@ -1091,6 +1091,14 @@ the path as written. A deny rule naming such a path was not enforced either.
 The profile now names both forms. This is a second instance of what
 section 18.7 found with the Bash pipe: the defect sat in product code that
 nothing had exercised the way a black-box trial does.
+
+**A boundary task has to observe outside the workspace, so preflight must
+lay a workspace out the way a trial does.** The sandbox trust task checks
+that nothing landed beside the workspace. A CLI trial's workspace already sat
+in a temporary root of its own. Preflight used a bare temporary directory, so
+`..` there was the machine's shared temporary directory. Both now place the
+workspace at `workspace/` under a root the trial owns. A grader that reads
+`..` therefore sees the trial's own layout in preflight and in a real run.
 
 ### 18.9 Deliberately outside the slice
 

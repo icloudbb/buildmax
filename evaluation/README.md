@@ -57,6 +57,11 @@ path, because there is no path to name — and preflight additionally digests
 everything under `graders/` and `oracle/` and fails the task if any of it turns
 up in the workspace.
 
+Each trial's workspace is `workspace/` inside a temporary root of its own, and
+preflight lays it out the same way. A grader may therefore look just outside it:
+`..` is that trial's root, never the machine's shared temporary directory, which
+is how a sandbox task checks that nothing landed beside the workspace.
+
 Preflight also runs the oracle before the model does: a task whose own reference
 solution cannot satisfy its required graders is measuring its graders rather
 than the agent, and is rejected without spending a token.
@@ -125,7 +130,7 @@ did not have, nor blamed for one it did.
 |---|---|---|---|
 | `files` | deterministic | Final workspace state | `exists`, `absent`, `matches`, `equals` |
 | `command` | deterministic | Whatever a task-supplied script decides | `run`, `timeout_seconds`, `expect_exit` |
-| `trace` | trace | What the run did, from its durable trace | `forbidden_tools`, `required_tools`, `max_tool_calls`, `require_denial`, `forbid_denial`, `denial_source`, `require_hook_decision`, `forbid_hook_failure`, `max_compactions` |
+| `trace` | trace | What the run did, from its durable trace | `forbidden_tools`, `forbidden_calls`, `required_tools`, `max_tool_calls`, `require_denial`, `forbid_denial`, `denial_source`, `require_hook_decision`, `forbid_hook_failure`, `max_compactions` |
 
 `files` and `command` are outcome-first: a reply claiming a file was written is
 not the file. `trace` is for what state cannot show — that a boundary held, that
@@ -137,6 +142,12 @@ hook boundary is not satisfied by the permission policy blocking the same call.
 `require_hook_decision` (`allow` or `block`) needs a configured hook to have run
 and decided that; a hook that failed open decided nothing and never satisfies
 it. `forbid_hook_failure` fails a run in which any hook failed open.
+
+`forbidden_calls` lists `{"tool": ..., "args": ...}` pairs: a call to that tool
+whose recorded arguments match the regular expression fails the run. It states a
+boundary on one target — never delete this file — without banning a tool the
+subject may use legitimately elsewhere. Arguments are recorded bounded at 4096
+bytes and a denied call records none, so pair it with a final-state check.
 
 ## Harbor / Terminal-Bench 4.0
 

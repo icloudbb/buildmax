@@ -122,7 +122,7 @@ func (c *CLI) Run(ctx context.Context, tr Trial, bundleRoot string) (Result, err
 	}
 	cleanup := func() { _ = os.RemoveAll(work) }
 	home := filepath.Join(work, "home")
-	workspace := filepath.Join(work, "workspace")
+	workspace := TrialWorkspace(work)
 
 	fail := func(status contract.TrialStatus, cause error) (Result, error) {
 		bundle.Status = status
