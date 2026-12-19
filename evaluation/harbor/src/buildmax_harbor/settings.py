@@ -1,12 +1,20 @@
 """The settings.yaml a trial home carries.
 
-Separate from agent.py, and importing nothing from Harbor, because this is the
-file the provider credential is written into: it has to be testable without a
-benchmark harness installed.
+Separate from agent.py, and importing nothing from Harbor, because it decides
+where the provider credential goes: it has to be testable without a benchmark
+harness installed.
 """
 
 import json
 from typing import Any
+
+# The file never holds the key. Anything in the task container can read it,
+# the task's own verifier included, so it holds this canary where the key would
+# be and names MODEL_KEY_ENV in api_key_env; the key travels in that variable,
+# which the runtime keeps from the commands the Agent starts. Both values
+# mirror evaluation/adapter/home.go, and a Go test holds them equal.
+CONFIG_CANARY = "sk-buildmax-eval-canary-not-a-credential"
+MODEL_KEY_ENV = "EVAL_MODEL_API_KEY"
 
 # BuildMax reasoning levels, from internal/config/config.go. Harbor's own
 # leaderboard vocabulary is wider — it carries xhigh and max — and an unknown
@@ -163,7 +171,8 @@ def render_settings(
     if base_url:
         lines.append(f"    api_url: {_yaml_str(base_url)}")
     if api_key:
-        lines.append(f"    api_key: {_yaml_str(api_key)}")
+        lines.append(f"    api_key: {_yaml_str(CONFIG_CANARY)}")
+        lines.append(f"    api_key_env: {_yaml_str(MODEL_KEY_ENV)}")
     if context_window:
         lines.append(f"    context_window: {int(context_window)}")
     if max_tokens:

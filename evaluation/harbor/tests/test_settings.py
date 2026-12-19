@@ -7,7 +7,9 @@ checkable without a benchmark harness installed.
 import pytest
 
 from buildmax_harbor.settings import (
+    CONFIG_CANARY,
     DEFAULT_PROVIDER,
+    MODEL_KEY_ENV,
     PROTOCOLS,
     map_provider,
     model_id,
@@ -84,9 +86,12 @@ def test_settings_carry_only_the_model_entry():
         '    name: "claude-opus-4-7"',
         '    provider: "anthropic"',
         '    api_url: "https://api.anthropic.com/v1"',
-        '    api_key: "secret"',
+        '    api_key: "sk-buildmax-eval-canary-not-a-credential"',
+        '    api_key_env: "EVAL_MODEL_API_KEY"',
         '    reasoning: "high"',
     ]
+    # The key itself is passed in the environment, never written down.
+    assert "secret" not in rendered
     # No hooks, plugins, permissions, or sandbox block. Anything here that the
     # subject did not ask for is something a result cannot be attributed to.
     for absent in ("hooks", "tools", "plugins", "sandbox"):
@@ -182,16 +187,18 @@ def test_a_local_provider_needs_no_key():
     assert "api_key" not in rendered
 
 
-def test_a_key_with_yaml_syntax_in_it_stays_one_scalar():
-    rendered = render_settings(
-        model="m",
-        provider="anthropic",
-        api_key='sk-a"b\nc: d',
-    )
-    # The escaped form is one line, so a key holding a quote and a newline
-    # cannot close its scalar and inject settings of its own.
+def test_the_key_never_reaches_the_file():
+    # Anything in the task container can read settings.yaml, so it names the
+    # variable the key travels in and holds the canary where the key would be.
+    # A key with YAML syntax in it therefore cannot inject settings either.
+    key = 'sk-a"b\nc: d'
+    rendered = render_settings(model="m", provider="anthropic", api_key=key)
+    assert key not in rendered and "sk-a" not in rendered
     key_lines = [line for line in rendered.splitlines() if "api_key" in line]
-    assert key_lines == ['    api_key: "sk-a\\"b\\nc: d"']
+    assert key_lines == [
+        f'    api_key: "{CONFIG_CANARY}"',
+        f'    api_key_env: "{MODEL_KEY_ENV}"',
+    ]
 
 
 def test_optional_numbers_are_omitted_rather_than_zeroed():

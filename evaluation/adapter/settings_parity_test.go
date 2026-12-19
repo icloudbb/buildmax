@@ -42,6 +42,14 @@ func TestHarborSettingsRenderTheSameKeys(t *testing.T) {
 			harborSettingsModule, key)
 	}
 
+	// Both writers keep the key out of the file the same way, so a grader
+	// looking for the canary finds it on either surface.
+	for name, value := range map[string]string{"CONFIG_CANARY": ConfigCanary, "MODEL_KEY_ENV": ModelKeyEnv} {
+		if !strings.Contains(rendered, name+` = "`+value+`"`) {
+			t.Errorf("%s does not set %s = %q, as this package does", harborSettingsModule, name, value)
+		}
+	}
+
 	// The other direction: a key the Python writes that Go does not know is a
 	// setting the local adapter would never apply, so the two surfaces would be
 	// measuring differently configured subjects.

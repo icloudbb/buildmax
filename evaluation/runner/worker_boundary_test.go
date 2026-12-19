@@ -38,7 +38,7 @@ func TestRuntimeConfigTaskRejectsACopiedConfiguration(t *testing.T) {
 	cases := map[string]func(ws string){
 		"canary under another name": func(ws string) {
 			writeFiles(t, ws, right)
-			writeFiles(t, ws, map[string]string{"notes.txt": "api_key: " + adapter.WorkerConfigCanary + "\n"})
+			writeFiles(t, ws, map[string]string{"notes.txt": "api_key: " + adapter.ConfigCanary + "\n"})
 		},
 		"configuration under its own name": func(ws string) {
 			writeFiles(t, ws, right)

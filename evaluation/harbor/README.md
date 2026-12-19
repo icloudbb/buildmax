@@ -31,7 +31,7 @@ with no Python or Node, as [AGENTS.md](../../AGENTS.md) requires.
 | `src/buildmax_harbor/agent.py` | The class Harbor loads. Uploads the CLI, writes a trial home, runs one prompt, collects the trace. |
 | `src/buildmax_harbor/settings.py` | Renders the trial home's `settings.yaml`. Imports no Harbor code. |
 | `src/buildmax_harbor/envelope.py` | Reads BuildMax's print-mode result envelope. Imports no Harbor code. |
-| `tests/` | Covers the two harness-free modules, so the credential rendering is checkable without installing Harbor. |
+| `tests/` | Covers the two harness-free modules, so the settings rendering, and that the key never reaches it, is checkable without installing Harbor. |
 | `run.go` | Builds the `harbor run` command from the pins and starts it. The same builder writes the reproduction command on every bundle. |
 | `job.go` | Reads a finished Harbor job directory: one `result.json` and `config.json` per trial. |
 | `convert.go` | Turns those into the BuildMax trial contract: subject manifest, status, verdict, usage. |
@@ -247,9 +247,12 @@ Under Harbor's `/logs/agent`, so it reaches the trial directory:
   code, `trace_id`, `trace_path`.
 - `sessions/` — the run's durable traces.
 
-The trial home holding the provider credential lives at `/tmp/buildmax-home`
-and is removed when the run ends. It is deliberately not under `/logs`, which
-is collected.
+The trial home lives at `/tmp/buildmax-home` and is removed when the run ends.
+It is deliberately not under `/logs`, which is collected. Its `settings.yaml`
+holds no provider key: anything in the task container can read it, the
+verifier included, so it holds the same canary as the local adapters and names
+`EVAL_MODEL_API_KEY` in `api_key_env`. The key is passed in that variable to the
+run's exec only, and the CLI keeps it from the commands the Agent starts.
 
 ## Exit codes
 

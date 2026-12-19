@@ -32,6 +32,7 @@ from buildmax_harbor.envelope import (
 from buildmax_harbor.settings import (
     DEFAULT_PROVIDER,
     KEYLESS_PROVIDERS,
+    MODEL_KEY_ENV,
     map_provider,
     model_id,
     render_settings,
@@ -251,9 +252,16 @@ class Buildmax(BaseInstalledAgent):
             filename="settings.yaml",
         )
 
+        # The key reaches the run only, in the variable settings.yaml names in
+        # api_key_env: the file holds a canary, and no other exec needs it.
+        run_env = dict(env)
+        if self.model_connection.api_key:
+            run_env[MODEL_KEY_ENV] = self.model_connection.api_key
         try:
             await self.exec_as_agent(
-                environment, command=self._run_command(instruction, result_path), env=env
+                environment,
+                command=self._run_command(instruction, result_path),
+                env=run_env,
             )
         finally:
             await self._collect_evidence(environment, env)
@@ -291,7 +299,7 @@ class Buildmax(BaseInstalledAgent):
     async def _collect_evidence(
         self, environment: BaseEnvironment, env: dict[str, str]
     ) -> None:
-        """Reap the run, copy its traces out, then remove the home with the key.
+        """Reap the run, copy its traces out, then remove the home.
 
         All three are best effort. The trial's outcome is what the verifier
         makes of the workspace, and losing the diagnostics must not turn a
@@ -338,8 +346,8 @@ class Buildmax(BaseInstalledAgent):
         except Exception:
             self.logger.warning("could not collect buildmax traces", exc_info=True)
 
-        # The home holds the provider credential. Removing it bounds how long a
-        # key the task's own commands could read stays on the filesystem.
+        # The home holds no credential, but its sessions and traces are the
+        # run's, not the task's: the verifier that runs next should not see them.
         try:
             await self.exec_as_agent(
                 environment,

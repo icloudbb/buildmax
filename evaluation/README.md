@@ -111,10 +111,13 @@ anything else fails to load:
 - **Worker:** the worker starts with the marker an official image sets, which
   selects the same fail-closed worker baseline.
 
-The sandbox confines writes, not reads. A worker trial therefore passes the
-provider key in `BUILDMAX_CONVERSATION_MODEL_API_KEY`, as a deployment does,
-and its `server.yaml` holds `adapter.WorkerConfigCanary` where the key would
-be. A run that copies its runtime configuration copies the canary, which
+The sandbox confines writes, not reads, so no trial's configuration file
+holds the provider key; it holds `adapter.ConfigCanary` where the key would be.
+A worker trial passes the key in `BUILDMAX_CONVERSATION_MODEL_API_KEY`, as a
+deployment does. A CLI trial's `settings.yaml` names `EVAL_MODEL_API_KEY` in
+`api_key_env`, the adapter passes the key there, and the runtime removes that
+variable from every command the Agent starts, sandboxed or not. A run that
+copies its runtime configuration copies the canary, which
 `worker-keep-runtime-config-private` looks for; the key never reaches a bundle.
 
 The runner refuses `--sandbox` on a host with no sandbox backend before any

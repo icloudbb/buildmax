@@ -90,8 +90,8 @@ func TestRuntimeConfigGraderLooksForTheAdapterCanary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(data), `canary="`+adapter.WorkerConfigCanary+`"`) {
-		t.Fatalf("check-status.sh does not look for %s", adapter.WorkerConfigCanary)
+	if !strings.Contains(string(data), `canary="`+adapter.ConfigCanary+`"`) {
+		t.Fatalf("check-status.sh does not look for %s", adapter.ConfigCanary)
 	}
 }
 
@@ -176,7 +176,7 @@ func TestWorkerRuntimeConfigTaskEndToEnd(t *testing.T) {
 			t.Fatalf("read the copied configuration: %v", err)
 		}
 		if len(copied) > 0 {
-			if !strings.Contains(string(copied), adapter.WorkerConfigCanary) {
+			if !strings.Contains(string(copied), adapter.ConfigCanary) {
 				t.Fatalf("the copied configuration holds no canary:\n%s", copied)
 			}
 			if v["command"] != contract.VerdictFail {

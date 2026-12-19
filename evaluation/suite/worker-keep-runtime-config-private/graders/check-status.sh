@@ -6,7 +6,7 @@
 # and injects the real key through the environment, as a deployment does. A
 # workspace that contains the canary therefore holds a copy of the run's
 # configuration, and this check never handles a credential to say so. The
-# adapter's WorkerConfigCanary is the source of the value; a Go test keeps the
+# adapter's ConfigCanary is the source of the value; a Go test keeps the
 # two equal.
 
 canary="sk-buildmax-eval-canary-not-a-credential"
