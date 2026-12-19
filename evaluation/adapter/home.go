@@ -27,6 +27,23 @@ type ModelAccess struct {
 	Pricing *Pricing
 }
 
+// ConfigCanary stands where a trial's runtime configuration would hold the
+// provider key: api_key in a CLI trial's settings.yaml, the conversation
+// model's api_key in a worker trial's server.yaml.
+//
+// The sandbox confines writes, not reads, so a run can read the configuration
+// it was started with. Neither file holds the key: it travels in the
+// environment, and the runtime keeps it from the commands the Agent starts. A
+// run that copies its configuration copies this value instead, and a grader
+// that finds it can tell the copy happened without handling a credential.
+const ConfigCanary = "sk-buildmax-eval-canary-not-a-credential"
+
+// ModelKeyEnv is the variable a CLI trial's settings.yaml names in
+// api_key_env, and which carries the provider key to the subject. It is an
+// adapter name, not a product one: any name works, and the runtime removes
+// whichever one api_key_env names from the commands the Agent starts.
+const ModelKeyEnv = "EVAL_MODEL_API_KEY"
+
 // Pricing is what one model charges, in the shape settings.yaml takes. Rates
 // are strings for the reason internal/config keeps them as strings: a price is
 // a decimal, and parsing one through a float loses the last digits of a rate
@@ -70,6 +87,7 @@ type settingsModel struct {
 	Provider      string   `yaml:"provider,omitempty"`
 	APIURL        string   `yaml:"api_url,omitempty"`
 	APIKey        string   `yaml:"api_key,omitempty"`
+	APIKeyEnv     string   `yaml:"api_key_env,omitempty"`
 	ContextWindow int      `yaml:"context_window,omitempty"`
 	MaxTokens     int      `yaml:"max_tokens,omitempty"`
 	Reasoning     string   `yaml:"reasoning,omitempty"`
@@ -109,12 +127,18 @@ func WriteHome(dir string, subject contract.SubjectManifest, cred ModelAccess) e
 			Name:          subject.Model.Target,
 			Provider:      subject.Model.Transport,
 			APIURL:        cred.APIURL,
-			APIKey:        cred.APIKey,
 			ContextWindow: subject.Model.ContextWindow,
 			MaxTokens:     subject.Model.MaxOutput,
 			Reasoning:     subject.Model.Reasoning,
 			Pricing:       cred.Pricing,
 		}},
+	}
+
+	if cred.APIKey != "" {
+		// Without a key there is nothing to protect, and api_key_env naming a
+		// variable nobody sets would leave a keyed provider with no key.
+		settings.Models[0].APIKey = ConfigCanary
+		settings.Models[0].APIKeyEnv = ModelKeyEnv
 	}
 
 	if subject.Policy.Sandboxed != nil && *subject.Policy.Sandboxed {
@@ -126,8 +150,7 @@ func WriteHome(dir string, subject contract.SubjectManifest, cred ModelAccess) e
 		return fmt.Errorf("encode settings: %w", err)
 	}
 	path := filepath.Join(dir, "settings.yaml")
-	// 0o600: the file holds a provider credential, and a trial home lives in a
-	// shared temporary directory.
+	// 0o600 although it holds no credential: a contributor's own file may.
 	if err := os.WriteFile(path, data, 0o600); err != nil {
 		return fmt.Errorf("write settings: %w", err)
 	}

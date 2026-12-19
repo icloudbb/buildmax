@@ -271,3 +271,26 @@ func TestDoctorAcceptsALocalEntryWithoutAKey(t *testing.T) {
 		t.Errorf("a local entry should not be asked for a credential:\n%s", out)
 	}
 }
+
+// A key read from the environment is checked there: an unset variable is
+// named, and a set one makes the entry ready.
+func TestDoctorChecksTheAPIKeyEnvVariable(t *testing.T) {
+	home := t.TempDir()
+	settings := "models:\n  - model: openai/gpt-4o-mini\n    api_url: https://example.invalid/v1\n    api_key_env: TEST_DOCTOR_MODEL_KEY\n"
+	if err := os.WriteFile(filepath.Join(home, "settings.yaml"), []byte(settings), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	workspace := initGitWorkspace(t)
+
+	t.Setenv("TEST_DOCTOR_MODEL_KEY", "")
+	out, err := runDoctorInHome(t, home, "--workspace", workspace)
+	if err == nil || !strings.Contains(out, "[FAIL] model[0]") || !strings.Contains(out, "TEST_DOCTOR_MODEL_KEY, which is not set") {
+		t.Fatalf("doctor should name the unset variable (err %v):\n%s", err, out)
+	}
+
+	t.Setenv("TEST_DOCTOR_MODEL_KEY", "sk-from-the-environment")
+	out, err = runDoctorInHome(t, home, "--workspace", workspace)
+	if err != nil || !strings.Contains(out, "[OK]   model[0]") {
+		t.Fatalf("doctor should accept the key from the environment (err %v):\n%s", err, out)
+	}
+}

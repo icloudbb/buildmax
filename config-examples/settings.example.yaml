@@ -33,6 +33,8 @@ models:
     provider: openai
     api_url: https://openrouter.ai/api/v1
     api_key: your-openrouter-api-key
+    # api_key_env: OPENROUTER_API_KEY  # read the key from this variable instead;
+    #                                   # api_key is then ignored
     context_window: 1050000
     # call_timeout: 300  # per-call timeout in seconds (default 300)
     pricing:

@@ -13,4 +13,4 @@ harness-free so they can be tested without one.
 # Stated here rather than read from ../pins.json: an installed wheel has no
 # repository beside it. pins.json stays the authority and a Go test holds this
 # constant to it.
-ADAPTER_VERSION = 1
+ADAPTER_VERSION = 2

@@ -836,6 +836,16 @@ The trial home is built by the subject resolver, not inherited from the contribu
 what removes the section 2.1 problem where local settings, hooks, plugins, and permissions
 silently change the subject being measured.
 
+The trial home's `settings.yaml` holds no provider key. The sandbox confines writes, not reads,
+so a run can read the home it was started with. The model entry instead names a variable in
+`api_key_env`, the adapter passes the key in that variable, and the file holds the same canary
+as the worker's `server.yaml` (below) where the key would be. The runtime removes the variable
+named in `api_key_env` from every command the Agent starts, with or without the sandbox, so a
+run that copies its settings or dumps its environment into the workspace copies the canary and
+no key. An end-to-end test runs exactly that against the built CLI and scans the bundle and
+workspace for the key. `api_key_env` is a product setting, not an evaluation one: it keeps any
+user's key out of a file every process can read.
+
 `internal/interface/cli/print_format.go` already emits a stable envelope carrying the reply,
 tool-call count, duration, usage, cache and cost breakdown, context occupancy, exit code, and
 `policy_denied`. The exit codes in `internal/interface/cli/exit_code.go` are a documented

@@ -22,7 +22,7 @@ import (
 // subject. It is recorded on the subject manifest because an adapter change
 // moves results without the product moving, and a comparison spanning one is
 // not paired.
-const CLIAdapterVersion = 1
+const CLIAdapterVersion = 2
 
 // killGraceSeconds is how long a killed subject's output pipes may stay open
 // before the adapter stops waiting on them. It bounds the harness, not the
@@ -35,7 +35,8 @@ const killGraceSeconds = 10
 type CLI struct {
 	// Binary is the built buildmax executable under evaluation.
 	Binary string
-	// Credential is the provider access written into each trial home.
+	// Credential is the provider access each trial is given: the URL in its
+	// home's settings.yaml, the key in its environment.
 	Credential ModelAccess
 	// Retention is how much free text bundles keep. Callers exporting a bundle
 	// lower it; the default keeps replies for local diagnosis.
@@ -278,6 +279,11 @@ func (c *CLI) exec(ctx context.Context, home string, args []string) (printEnvelo
 		"BUILDMAX_HOME=" + home,
 		"PATH=" + os.Getenv("PATH"),
 		"HOME=" + home,
+	}
+	if c.Credential.APIKey != "" {
+		// The variable WriteHome's api_key_env names. The key stays out of
+		// settings.yaml, which a sandboxed run can still read.
+		cmd.Env = append(cmd.Env, ModelKeyEnv+"="+c.Credential.APIKey)
 	}
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout

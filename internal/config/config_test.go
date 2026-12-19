@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -522,5 +523,39 @@ func TestLoadSettings_LocalEntryNeedsNoKey(t *testing.T) {
 		t.Errorf("api_key = %q, want none", m.APIKey)
 	case m.KeepAlive != "30m":
 		t.Errorf("keep_alive = %q, want 30m", m.KeepAlive)
+	}
+}
+
+// api_key_env replaces api_key with the variable's value, and an unset
+// variable leaves the key empty rather than falling back to the file.
+func TestLoadSettings_APIKeyEnv(t *testing.T) {
+	t.Setenv(EnvKeyBuildmaxHome, t.TempDir())
+	const settings = `models:
+  - model: a
+    api_key: in-the-file
+    api_key_env: TEST_MODEL_A_KEY
+  - model: b
+    api_key_env: TEST_MODEL_UNSET_KEY
+  - model: c
+    api_key: c-key
+  - model: d
+    api_key_env: TEST_MODEL_A_KEY
+`
+	if err := os.WriteFile(SettingsPath(), []byte(settings), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TEST_MODEL_A_KEY", "from-the-environment")
+	s, err := LoadSettings()
+	if err != nil {
+		t.Fatalf("LoadSettings: %v", err)
+	}
+	want := []string{"from-the-environment", "", "c-key", "from-the-environment"}
+	for i, m := range s.Models {
+		if m.APIKey != want[i] {
+			t.Errorf("model %s key = %q, want %q", m.Model, m.APIKey, want[i])
+		}
+	}
+	if got := s.CredentialEnvNames(); !slices.Equal(got, []string{"TEST_MODEL_A_KEY", "TEST_MODEL_UNSET_KEY"}) {
+		t.Errorf("CredentialEnvNames() = %v", got)
 	}
 }

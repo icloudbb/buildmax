@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/spf13/viper"
@@ -65,6 +66,13 @@ type ModelEntry struct {
 	APIKey        string `mapstructure:"api_key"`
 	ContextWindow int    `mapstructure:"context_window"` // 0 = uses DefaultContextWindow
 	CallTimeout   int    `mapstructure:"call_timeout"`   // seconds; 0 = uses DefaultCallTimeoutSecs
+	// APIKeyEnv names the environment variable that holds this model's key.
+	// When set, LoadSettings reads the key from it and ignores api_key, so the
+	// credential need not sit in a file every process on the machine, a
+	// sandboxed command included, can read. The runtime also removes the
+	// variable from the commands the Agent starts, sandboxed or not; see
+	// CredentialEnvNames.
+	APIKeyEnv string `mapstructure:"api_key_env"`
 	// MaxTokens caps one response; 0 = uses the adapter's own default. The
 	// Anthropic Messages protocol requires the field, so its adapter substitutes
 	// DefaultMaxTokens; the OpenAI protocols send it only when set.
@@ -308,7 +316,8 @@ func RunGlobalDir(workspacesDir, spaceID, taskID, taskRunID string) string {
 // ---------------------------------------------------------------------------
 
 // LoadSettings reads BUILDMAX_HOME/settings.yaml via Viper.
-// BUILDMAX_SERVER_URL overrides server_url. A missing file is not an error;
+// BUILDMAX_SERVER_URL overrides server_url, and a model's api_key_env replaces
+// its api_key with that variable's value. A missing file is not an error;
 // environment overrides are still returned so callers can run from deploy-time
 // configuration alone.
 func LoadSettings() (Settings, error) {
@@ -324,7 +333,29 @@ func LoadSettings() (Settings, error) {
 	if err := v.Unmarshal(&s); err != nil {
 		return Settings{}, fmt.Errorf("parse settings: %w", err)
 	}
+	// Resolved here, once, so every reader of APIKey sees the key in use. An
+	// unset variable leaves the key empty rather than falling back to api_key:
+	// the missing credential is then reported as missing, instead of whatever
+	// the file holds being sent to the provider.
+	for i, m := range s.Models {
+		if m.APIKeyEnv != "" {
+			s.Models[i].APIKey = os.Getenv(m.APIKeyEnv)
+		}
+	}
 	return s, nil
+}
+
+// CredentialEnvNames returns the variables the models' api_key_env name. They
+// hold the runtime's own credentials, so no command the Agent starts may
+// inherit them.
+func (s Settings) CredentialEnvNames() []string {
+	var names []string
+	for _, m := range s.Models {
+		if m.APIKeyEnv != "" && !slices.Contains(names, m.APIKeyEnv) {
+			names = append(names, m.APIKeyEnv)
+		}
+	}
+	return names
 }
 
 // ---------------------------------------------------------------------------

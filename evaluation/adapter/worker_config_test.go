@@ -28,7 +28,7 @@ func TestWorkerConfigHoldsTheCanaryNotTheKey(t *testing.T) {
 	if strings.Contains(string(data), key) {
 		t.Fatalf("server.yaml holds the provider key:\n%s", data)
 	}
-	if !strings.Contains(string(data), WorkerConfigCanary) {
+	if !strings.Contains(string(data), ConfigCanary) {
 		t.Fatalf("server.yaml holds no canary where the key would be:\n%s", data)
 	}
 

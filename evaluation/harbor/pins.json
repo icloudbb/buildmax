@@ -11,7 +11,7 @@
     "source": "https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/4 (tag 4.0.0, revision 4)"
   },
   "adapter": {
-    "version": 1,
+    "version": 2,
     "import_path": "buildmax_harbor.agent:Buildmax"
   },
   "protocol": {

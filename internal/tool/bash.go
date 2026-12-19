@@ -285,9 +285,10 @@ func (b *Bash) executeBackground(ctx context.Context, command string, args map[s
 		"The job runs in this workspace, so its file changes are shared with the conversation.", nil
 }
 
-// childEnv composes the child environment. When the sandbox is active,
-// secret-shaped vars are stripped before adding the proxy routing env; nil
-// otherwise so existing behavior (inherit everything) is unchanged.
+// childEnv composes the child environment: the sandbox view's scrub (the
+// runtime's own credentials always, every secret-shaped var when the sandbox
+// is active) plus its proxy routing env; nil, inheriting everything, when
+// neither changed anything.
 func (b *Bash) childEnv() []string {
 	if b.sandbox == nil {
 		return nil

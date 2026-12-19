@@ -38,6 +38,10 @@ type resolvedAgentAppConfig struct {
 	hooks             corehook.Config
 	pluginHooks       corehook.Config
 	sandbox           config.SandboxResolution
+	// credentialEnvNames are the variables settings.yaml's models read their
+	// keys from, taken before ModelEntries replaces those models: a managed
+	// session calls no local model, but the variable is still a credential.
+	credentialEnvNames []string
 }
 
 func resolveAgentAppConfig(cfg AppConfig) (resolvedAgentAppConfig, error) {
@@ -52,6 +56,7 @@ func resolveAgentAppConfig(cfg AppConfig) (resolvedAgentAppConfig, error) {
 	if err != nil {
 		return resolvedAgentAppConfig{}, fmt.Errorf("load settings: %w", err)
 	}
+	credentialEnvNames := settings.CredentialEnvNames()
 	if len(cfg.ModelEntries) > 0 {
 		settings.Models = append([]config.ModelEntry(nil), cfg.ModelEntries...)
 		settings.DefaultModel = cfg.DefaultModel
@@ -113,6 +118,7 @@ func resolveAgentAppConfig(cfg AppConfig) (resolvedAgentAppConfig, error) {
 		pluginHooks:       pluginHooks.Config,
 		sandbox: config.ResolveSandboxForRun(settings.Sandbox, cfg.SandboxRunOverride, policySandbox, surface,
 			config.TierSandboxConfig(cfg.SandboxNetworkTier, cfg.SandboxFilesystemTier, cfg.SandboxSharedPaths)),
+		credentialEnvNames: credentialEnvNames,
 	}, nil
 }
 
@@ -127,6 +133,9 @@ func buildAgentApp(cfg AppConfig, resolved resolvedAgentAppConfig) (_ *AgentApp,
 	// This run's Secret grant names pass env scrubbing; BuildMax's own
 	// credentials never do, whatever is passed. See docs/design/space-secrets.md.
 	sandboxManager.AllowEnvNames(cfg.SecretEnvNames)
+	// The variables holding model keys leave every command the Agent starts,
+	// with or without a sandbox.
+	sandboxManager.DenyEnvNames(resolved.credentialEnvNames)
 
 	app := &AgentApp{
 		workspace:                   workspace,

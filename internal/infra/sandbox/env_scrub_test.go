@@ -96,3 +96,17 @@ func TestManagerAllowEnvNames_DropsAlwaysDeny(t *testing.T) {
 		t.Error("empty name must not be stored")
 	}
 }
+
+// The runtime's own credentials leave a command's environment even with the
+// sandbox off, where the broad secret-shaped filter does not run.
+func TestManagerDenyEnvNames_ScrubsWithoutASandbox(t *testing.T) {
+	m := &Manager{}
+	m.DenyEnvNames([]string{"MY_MODEL_KEY", ""})
+	m.AllowEnvNames([]string{"MY_MODEL_KEY"})
+	in := []string{"PATH=/bin", "MY_MODEL_KEY=sk-real", "OTHER_TOKEN=t", "my_model_key=sk-lower"}
+	got := m.ScrubEnv(in)
+	want := []string{"PATH=/bin", "OTHER_TOKEN=t"}
+	if !slices.Equal(got, want) {
+		t.Errorf("ScrubEnv with the sandbox off:\n got %v\nwant %v", got, want)
+	}
+}
