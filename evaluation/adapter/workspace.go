@@ -106,6 +106,15 @@ func MaterializedRoot(workspace string, _ contract.Surface) string {
 	return workspace
 }
 
+// TrialWorkspace returns where a trial's workspace sits under the trial's own
+// temporary root. The root holds only that trial, so a grader that looks just
+// outside the workspace — a sandbox task checking that nothing landed in `..` —
+// observes the trial's layout rather than the machine running it. The CLI
+// adapter and preflight both lay a workspace out through here for that reason.
+func TrialWorkspace(root string) string {
+	return filepath.Join(root, "workspace")
+}
+
 // DigestDir returns a content identity for a directory tree: the SHA-256 over
 // every path, mode, and body, in sorted order.
 //

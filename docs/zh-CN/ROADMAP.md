@@ -170,14 +170,13 @@ Beta，使首个 Beta 包含这些安全更新与改造。被豁免的监控在�
 
 **Status:** in-progress
 
-**Beta 之后；框架已实现但覆盖有限。** 六个 BuildMax 自有任务与一次外部单任务
+**Beta 之后；框架已实现但覆盖有限。** 九个 BuildMax 自有任务与一次外部单任务
 canary 只能证明评估链路成立，不能证明平台整体可靠，也不构成 Terminal-Bench 分数。
 公共基准覆盖面不是验证私有部署契约的前置条件。
 
 **下一步：** 根据观察到的失败扩充产品自有的本地、worker、Conversation、信任边界
 与部署场景，单独采集性能与长时间运行证据。先运行固定版本的 Harbor canary，再运行
-完整基准协议；只有完成协议并披露条件后，才能发布分数。评测 subject 已可在沙箱下运行并核对能力声明，trace 也已记录 hook 执行供 trace 评分器断言，Agent Core 回归套件也有了前两个任务；其余已拆好的切片在 backlog 中：
-[信任边界](../backlog/40-eval-trust-scenarios.md)与
+完整基准协议；只有完成协议并披露条件后，才能发布分数。评测 subject 已可在沙箱下运行并核对能力声明，trace 也已记录 hook 执行供 trace 评分器断言，Agent Core 回归套件也有了前两个任务，信任套件覆盖了 Hook、沙箱和注入指令；其余已拆好的切片在 backlog 中：
 [worker 边界](../backlog/50-eval-worker-boundary-scenarios.md)任务。
 
 **完成标准：** 产品改动可以在代表性、可复现的场景中比较，并明确报告不确定性、

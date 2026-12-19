@@ -31,7 +31,7 @@ func gradeCommittedTask(t *testing.T, id string, prepare func(workspace string))
 	if entry == nil {
 		t.Fatalf("the committed suite has no task %s", id)
 	}
-	workspace := t.TempDir()
+	workspace := adapter.TrialWorkspace(t.TempDir())
 	if err := adapter.Materialize(entry.Dir, adapter.MaterializedRoot(workspace, entry.Task.Surface)); err != nil {
 		t.Fatalf("materialize: %v", err)
 	}
