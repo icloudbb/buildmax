@@ -362,6 +362,7 @@ sandbox: {}                          # see guide/sandbox.md
 | `web_search.api_key` | — | Optional Firecrawl key for built-in `WebSearch`. With no key, the tool tries keyless access. Queries go to Firecrawl when the tool is called. A worker uses a run-scoped `FIRECRAWL_API_KEY` Secret grant instead of this local setting. |
 | `models[]` | — | One model the CLI can run while signed out. Select one per run with `--model <id or name>`. |
 | `default_model` | first entry | Which entry a new session starts with, by name or model id. Applies while signed out; a deployment names its own default. |
+| `models[].api_key_env` | — | The environment variable holding this model's key. When set, the key is read from it and `api_key` is ignored, so the credential need not sit in a file every process on the machine can read, a sandboxed command included. Commands the Agent starts (Bash, Monitor, command hooks) never inherit the variable, with or without the sandbox; MCP servers and your own terminal still do. `buildmax doctor` reports a variable that is unset. |
 | `models[].provider` | `openai_compatible` | The wire protocol the endpoint speaks — see below. |
 | `models[].max_tokens` | `0` | Cap on one response. `0` means the protocol's default; `anthropic` requires the field, so `0` there sends the built-in 8192. |
 | `models[].reasoning` | `off` | How much the model reasons before answering: `off`, `low`, `medium`, or `high` — see below. No effect on `openai_compatible`, which carries none. |

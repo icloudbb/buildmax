@@ -355,6 +355,11 @@ func checkModelConfig() error {
 	// A local provider carries no credential, so an empty key there is the
 	// configured state rather than an unfinished one.
 	first := s.Models[0]
+	if llm.ProviderNeedsCredential(first.LLMProvider()) && strings.TrimSpace(first.APIKey) == "" && first.APIKeyEnv != "" {
+		fmt.Fprintf(os.Stderr, "The first model in %s reads its key from %s, which is not set.\n\n"+
+			"Set %s, or point api_key_env at the variable that holds the key.\n", path, first.APIKeyEnv, first.APIKeyEnv)
+		return errors.New("api key not set")
+	}
 	if llm.ProviderNeedsCredential(first.LLMProvider()) && strings.TrimSpace(first.APIKey) == "" {
 		fmt.Fprintf(os.Stderr, "The first model in %s has no api_key.\n\n"+
 			"Add one, or use a local model with `buildmax init --ollama`.\n", path)

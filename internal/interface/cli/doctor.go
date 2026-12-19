@@ -200,6 +200,15 @@ func checkModels(ctx context.Context, settings config.Settings) []doctorCheck {
 			checks = append(checks, checkOllamaModel(ctx, i, title, display, sev, m))
 			continue
 		}
+		if strings.TrimSpace(m.APIKey) == "" && m.APIKeyEnv != "" {
+			checks = append(checks, doctorCheck{
+				Severity: sev,
+				Title:    title,
+				Detail:   fmt.Sprintf("%s reads its key from %s, which is not set", display, m.APIKeyEnv),
+				Next:     fmt.Sprintf("Set %s, or point api_key_env at the variable that holds the key.", m.APIKeyEnv),
+			})
+			continue
+		}
 		if strings.TrimSpace(m.APIKey) == "" || m.APIKey == APIKeyPlaceholder {
 			checks = append(checks, doctorCheck{
 				Severity: sev,

@@ -73,8 +73,8 @@ type SandboxView interface {
 	// ScrubEnv returns env with secret-shaped variables removed. Applied
 	// by the Bash tool before composing the sandboxed child env so
 	// agent-process secrets (API keys, tokens, worker auth) do not
-	// leak into untrusted subprocesses. Returns input unchanged when
-	// Enabled() is false.
+	// leak into untrusted subprocesses. When Enabled() is false only the
+	// runtime's own model credentials are removed.
 	ScrubEnv(env []string) []string
 
 	// AllowUnsandboxed reports whether the per-call

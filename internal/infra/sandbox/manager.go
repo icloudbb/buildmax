@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/icloudbb/buildmax/internal/config"
 	"github.com/icloudbb/buildmax/internal/core/agent"
@@ -75,6 +76,11 @@ type Manager struct {
 	// secret-shaped. BuildMax's own credentials are never admitted. Empty on
 	// every surface that consumes no Secret. See docs/design/space-secrets.md.
 	allowedEnvNames map[string]bool
+	// deniedEnvNames hold this runtime's own credentials, such as the
+	// variables a model's api_key_env names. ScrubEnv drops them whether or
+	// not the sandbox is on, and no Secret grant re-admits them. Keys are
+	// upper-cased, matching how the other deny lists compare.
+	deniedEnvNames map[string]bool
 	// isolateNetwork is true when wrapped commands get their own network
 	// namespace whose only way out is the proxy. Decided once, after a probe
 	// proved the backend can do it here; see NetworkIsolated.
@@ -306,14 +312,42 @@ func (m *Manager) Proxy() *Proxy {
 	return m.proxy
 }
 
-// ScrubEnv removes secret-shaped variables from env, keeping the names this
-// run declared as Secret grants (AllowEnvNames). When the sandbox is disabled
-// this returns env unchanged (no enforcement).
+// ScrubEnv removes this runtime's credentials (DenyEnvNames) from env, and,
+// when the sandbox is enabled, every other secret-shaped variable except the
+// names this run declared as Secret grants (AllowEnvNames). The credentials
+// go even without a sandbox: the broad filter is a sandbox policy a user
+// opts into, but no command needs the key the runtime itself calls with.
 func (m *Manager) ScrubEnv(env []string) []string {
+	if m == nil {
+		return env
+	}
+	if len(m.deniedEnvNames) > 0 {
+		kept := make([]string, 0, len(env))
+		for _, e := range env {
+			if k, _, ok := strings.Cut(e, "="); ok && m.deniedEnvNames[strings.ToUpper(k)] {
+				continue
+			}
+			kept = append(kept, e)
+		}
+		env = kept
+	}
 	if !m.Enabled() {
 		return env
 	}
 	return ScrubEnvList(env, m.allowedEnvNames)
+}
+
+// DenyEnvNames records variables that hold this runtime's own credentials, so
+// ScrubEnv drops them from every command it composes an environment for.
+// Called once as the runtime is assembled.
+func (m *Manager) DenyEnvNames(names []string) {
+	denied := make(map[string]bool, len(names))
+	for _, n := range names {
+		if n != "" {
+			denied[strings.ToUpper(n)] = true
+		}
+	}
+	m.deniedEnvNames = denied
 }
 
 // AllowEnvNames records the environment variable names this run declared as

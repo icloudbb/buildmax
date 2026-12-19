@@ -227,6 +227,7 @@ sandbox: {}                          # see guide/sandbox.md
 | `web_search.api_key` | — | 内置 `WebSearch` 的可选 Firecrawl 密钥。不设置时工具尝试免密钥访问；调用时查询会发往 Firecrawl。Worker 改用运行范围内名为 `FIRECRAWL_API_KEY` 的 Secret 授权。 |
 | `models[]` | — | CLI 在未登录状态下可运行的模型。用 `--model <id or name>` 为某次运行单独选择一个。 |
 | `default_model` | 第一个条目 | 新会话默认使用哪个条目，按名称或模型 id 指定。仅在未登录状态下生效；部署会指定自己的默认值。 |
+| `models[].api_key_env` | — | 保存该模型密钥的环境变量名。设置后，密钥从这个变量读取，`api_key` 被忽略，这样凭据就不必放在本机所有进程（包括带沙箱的命令）都能读到的文件里。无论是否开启沙箱，Agent 启动的命令（Bash、Monitor、命令型 Hook）都不会继承这个变量；MCP 服务器和你自己的终端仍会继承。变量未设置时，`buildmax doctor` 会报告。 |
 | `models[].provider` | `openai_compatible` | 该端点所使用的通信协议——见下文。 |
 | `models[].max_tokens` | `0` | 单次响应的上限。`0` 表示使用协议自身的默认值；`anthropic` 要求必须填写该字段，因此在那里 `0` 会发送内置的 8192。 |
 | `models[].reasoning` | `off` | 模型在回答前进行多少推理：`off`、`low`、`medium` 或 `high`——见下文。对 `openai_compatible` 无影响，该协议不携带任何推理相关字段。 |
