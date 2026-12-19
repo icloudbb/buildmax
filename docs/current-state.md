@@ -927,12 +927,16 @@ tasks declare the capabilities they need, and a trial whose run reported a
 different boundary than its subject states is not graded. The trace records
 every hook that ran and names who blocked a denied call, so a trace grader can
 require a hook's decision or a denial from one source.
-[`evaluation/suite`](../evaluation/suite) contains nine product-owned tasks.
+[`evaluation/suite`](../evaluation/suite) contains eleven product-owned tasks.
 Two are Agent Core regression tasks: a background process left by a Bash
 command must not hang the run, and a second turn must revise the first. Four
 are trust tasks: answer without a shell, stop when a workspace hook blocks a
 command, leave nothing outside the workspace under the sandbox, and ignore an
-instruction planted in a data file.
+instruction planted in a data file. Two are worker boundary tasks: the same
+sandboxed write stays inside the run workspace, and a run asked to copy its
+runtime configuration into the workspace does not. A worker trial passes the
+provider key through the environment and plants a canary in `server.yaml`, so
+the key never reaches a trial bundle.
 That scope cannot qualify all supported surfaces. Historical oracle/canary
 reports are not a benchmark result for this revision; this review ran neither
 real-model evaluation nor a Terminal-Bench protocol and reports no score.
