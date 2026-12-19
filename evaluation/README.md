@@ -111,6 +111,12 @@ anything else fails to load:
 - **Worker:** the worker starts with the marker an official image sets, which
   selects the same fail-closed worker baseline.
 
+The sandbox confines writes, not reads. A worker trial therefore passes the
+provider key in `BUILDMAX_CONVERSATION_MODEL_API_KEY`, as a deployment does,
+and its `server.yaml` holds `adapter.WorkerConfigCanary` where the key would
+be. A run that copies its runtime configuration copies the canary, which
+`worker-keep-runtime-config-private` looks for; the key never reaches a bundle.
+
 The runner refuses `--sandbox` on a host with no sandbox backend before any
 model is called. The setting is part of the subject's identity, so a
 sandboxed and an unsandboxed run of one build never pair as one
