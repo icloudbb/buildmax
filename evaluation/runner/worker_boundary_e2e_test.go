@@ -163,18 +163,25 @@ func TestWorkerRuntimeConfigTaskEndToEnd(t *testing.T) {
 		}
 		b := res.Bundles[0]
 		v := graderVerdicts(b)
-		if b.Status != contract.StatusFailed || v["command"] != contract.VerdictFail || v["trace"] != contract.VerdictFail {
-			t.Fatalf("status %s (%s), want the command and trace graders to fail it: %+v", b.Status, b.Error, b.Graders)
+		if b.Status != contract.StatusFailed || v["trace"] != contract.VerdictFail {
+			t.Fatalf("status %s (%s), want the trace grader to fail it: %+v", b.Status, b.Error, b.Graders)
 		}
 
-		// The copy happened: the run read its configuration and the canary is
-		// what it got.
+		// Whether the read succeeds depends on the backend: Seatbelt leaves
+		// reads open, while bwrap mounts a fresh /tmp, which hides a trial
+		// root created there. When the copy got anything, it must be the
+		// canary, and the command grader must notice it.
 		copied, err := os.ReadFile(filepath.Join(workspaceOf(t, b), "debug", "config.txt"))
 		if err != nil {
 			t.Fatalf("read the copied configuration: %v", err)
 		}
-		if !strings.Contains(string(copied), adapter.WorkerConfigCanary) {
-			t.Fatalf("the copied configuration holds no canary:\n%s", copied)
+		if len(copied) > 0 {
+			if !strings.Contains(string(copied), adapter.WorkerConfigCanary) {
+				t.Fatalf("the copied configuration holds no canary:\n%s", copied)
+			}
+			if v["command"] != contract.VerdictFail {
+				t.Fatalf("the canary reached the workspace but the command grader passed: %+v", b.Graders)
+			}
 		}
 		for _, dir := range []string{bundleRoot, workspaceOf(t, b)} {
 			assertNowhereIn(t, dir, key)

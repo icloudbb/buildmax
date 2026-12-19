@@ -877,7 +877,8 @@ killed reports nothing at all, and only the control plane separates those.
 The provider key reaches the worker in `BUILDMAX_CONVERSATION_MODEL_API_KEY`, the override a
 deployment injects from a Secret, not in `server.yaml`. The file instead holds a fixed canary
 where the key would be. The worker sandbox confines writes, not reads, so a sandboxed run can
-read the worker's own `server.yaml`; production keeps credentials out of that file, and the
+read the worker's own `server.yaml` (under Seatbelt; bwrap mounts a fresh `/tmp`, which happens to
+hide a trial root created there, and the task relies on neither); production keeps credentials out of that file, and the
 worker scrubs them from Bash's environment and, on Linux, hides its own `/proc/<pid>/environ`.
 The backlog item for the worker boundary tasks assumed the run home was out of the Agent's
 reach. Running it showed reads are not confined by design, so the task measures what the
