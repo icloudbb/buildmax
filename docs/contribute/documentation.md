@@ -157,6 +157,11 @@ carrying the links and derived-translation notice above. Its reports are
 short-lived staging artifacts (see that directory's README), so a report and its
 mirror are committed, then converted or discarded, together.
 
+The root `README.md` also has a mirror, `README.zh-CN.md`. The two link to each
+other at the top, the Chinese copy links to Chinese pages where they exist and
+carries the derived-translation notice at the end, and a change to one updates
+the other in the same pull request.
+
 ## Retiring A Document
 
 There is no archive directory. A document that no longer describes the current
