@@ -3,6 +3,11 @@
 [![CI](https://github.com/icloudbb/buildmax/actions/workflows/ci.yml/badge.svg)](https://github.com/icloudbb/buildmax/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
+> **📣 Maintainers wanted.** BuildMax has one maintainer, who no longer has the
+> time to carry it alone. If you would like to help run an open-source Agent
+> runtime, not only send it patches, see
+> [Maintainers Wanted](#maintainers-wanted).
+
 **An open-source Agent runtime for local work and private space deployment.**
 
 Run BuildMax locally through CLI/TUI or Desktop with your own model endpoint,
@@ -117,6 +122,37 @@ boundaries; do not expose a deployment before reading the
 | [Configuration](docs/reference/configuration.md) · [CLI](manual/cli.md) · [Webhook](docs/reference/webhook.md) | Reference |
 | [docs/ROADMAP.md](docs/ROADMAP.md) · [Design records](docs/design/README.md) · [简体中文设计文档](docs/zh-CN/design/设计文档索引.md) | Where it is going, and why |
 | [Contributing](CONTRIBUTING.md) · [Support](.github/SUPPORT.md) · [Changelog](CHANGELOG.md) | Project participation and releases |
+
+## Maintainers Wanted
+
+BuildMax is looking for developers to take it forward. It has one maintainer
+today, with little time left for it, so its future depends on people who want a
+real say in where it goes. You could own one area or help lead the whole
+project.
+
+Help is most needed from people who know one of these:
+
+- **Go** — the Agent Core, CLI/TUI, server, and workers
+- **React and TypeScript** — Portal, Desktop, and their shared components
+- **Kubernetes and security** — deployment, sandboxing, and credentials
+- **Project care** — triage, review, tests, documentation, and releases
+
+What you would be joining:
+
+- a working Alpha with regular releases, not a blank repository
+- [architecture](docs/contribute/architecture/README.md) and
+  [design records](docs/design/README.md) that explain how it works and why
+- tests and checks that run locally without a model API key
+- an Apache 2.0 license and an [AI-first workflow](CONTRIBUTING.md#ai-first-development-and-accountability)
+  that welcomes Agent-assisted contributions
+
+**To step up,** start a
+[Discussion](https://github.com/icloudbb/buildmax/discussions/new?category=general)
+that says which area interests you, what you have worked on, and roughly how
+much time you have. You can also begin with a pull request: maintainers are
+added on the strength of sustained contributions, review quality, and
+reliability, as [MAINTAINERS.md](.github/MAINTAINERS.md) describes. Replies are
+best effort.
 
 ## Help Shape BuildMax
 
