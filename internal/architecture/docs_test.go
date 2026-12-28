@@ -45,6 +45,7 @@ func markdownFiles(t *testing.T, root string) []string {
 	}
 	for _, name := range []string{
 		"README.md",
+		"README.zh-CN.md",
 		"CHANGELOG.md",
 		"CONTRIBUTING.md",
 		"SECURITY.md",
